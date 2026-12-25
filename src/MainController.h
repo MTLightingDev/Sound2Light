@@ -67,6 +67,7 @@ class EnvelopeTriggerGuiController;
 class MainController : public QObject
 {
 	Q_OBJECT
+	friend struct TestAccess;  // used by the automated tests, see tests/TestApp.h
 
 	// this property is used to show and hide the dB label and to activate the dB checkbox:
 	Q_PROPERTY(bool decibelConversion READ getDecibelConversion NOTIFY decibelConversionChanged)

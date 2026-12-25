@@ -77,7 +77,7 @@ If the package was not notarized, macOS blocks a downloaded copy. Try to open it
 
 ### Not tested yet
 
-The Windows build and package are untested, and this version has not been checked with every supported console.
+The Windows and Linux builds have not been checked with live audio, and this version has not been checked with every supported console.
 
 ### Older ETCLabs versions
 

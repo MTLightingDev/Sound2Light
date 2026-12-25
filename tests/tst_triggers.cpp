@@ -1,0 +1,141 @@
+// On and off messages of a trigger, muting, and the remote control of mute and BPM
+#include "TestApp.h"
+
+class TestTriggers : public QObject
+{
+	Q_OBJECT
+
+	std::unique_ptr<TestApp> m_app;
+	MainController& c() { return m_app->c; }
+	TriggerGenerator& bass() { return TestAccess::bass(c()); }
+
+	void setMessages(const QString& on, const QString& off)
+	{
+		bass().getOscParameters().setOnMessage(on);
+		bass().getOscParameters().setOffMessage(off);
+	}
+	void on() { bass().getTriggerFilter().triggerOn(); QTest::qWait(20); }
+	void off() { bass().getTriggerFilter().triggerOff(); QTest::qWait(20); }
+	void osc(const QString& path, int argument = -1)
+	{
+		TestAccess::mapping(c()).handleMessage(OSCMessage(oscPacket(path, argument)));
+	}
+	bool bpmState(bool automatic, bool active)
+	{
+		return c().getAutoBpm() == automatic && c().getBPMActive() == active
+				&& TestAccess::bpmTimerIsActive(c()) == active;
+	}
+
+private slots:
+	void init()
+	{
+		m_app.reset(new TestApp);
+		setMessages("/t/on", "/t/off");
+	}
+	void cleanup() { m_app.reset(); }
+
+	void onAndOff()
+	{
+		on(); off();
+		QCOMPARE(m_app->sent(), QStringList({"/t/on", "/t/off"}));
+		setMessages("", "/t/off");
+		on(); off();
+		QCOMPARE(m_app->sent(), QStringList({"/t/off"}));
+	}
+
+	// a light must not stay on because its band was muted
+	void muteWhileOn()
+	{
+		on();
+		bass().setMute(true);
+		QCOMPARE(m_app->sent(), QStringList({"/t/on", "/t/off"}));
+		off(); on(); off();
+		QCOMPARE(m_app->sent(), QStringList());
+		bass().toggleMute();
+		on();
+		bass().toggleMute();
+		off();
+		QCOMPARE(m_app->sent(), QStringList({"/t/on", "/t/off"}));
+	}
+
+	void disableOutputWhileOn()
+	{
+		on();
+		c().setOscEnabled(false);
+		QCOMPARE(m_app->sent(), QStringList({"/t/on", "/t/off"}));
+		off(); on(); off();
+		QCOMPARE(m_app->sent(), QStringList());
+		c().setOscEnabled(true);
+		on(); off();
+		QCOMPARE(m_app->sent(), QStringList({"/t/on", "/t/off"}));
+	}
+
+	void loadPresetWhileOn()
+	{
+		QVERIFY(c().savePresetAs(m_app->path("open.s2l")));
+		bass().setMute(true);
+		setMessages("/t/other", "/t/otherOff");
+		QVERIFY(c().savePresetAs(m_app->path("muted.s2l")));
+		c().loadPreset(m_app->path("open.s2l"));
+		QVERIFY(!bass().getMute());
+		m_app->sent();
+		on();
+		c().loadPreset(m_app->path("muted.s2l"));
+		QVERIFY(bass().getMute());
+		off(); on(); off();
+		QCOMPARE(m_app->sent(), QStringList({"/t/on", "/t/off"}));
+	}
+
+	void remoteMute_data()
+	{
+		QTest::addColumn<QString>("name");
+		for (const char* name : {"bpm", "bass", "lo_mid", "hi_mid", "high", "level", "silence"}) QTest::newRow(name) << name;
+	}
+
+	void remoteMute()
+	{
+		QFETCH(QString, name);
+		QMap<QString, TriggerGuiController*> bands{{"bass", c().m_bassController}, {"lo_mid", c().m_loMidController},
+			{"hi_mid", c().m_hiMidController}, {"high", c().m_highController},
+			{"level", c().m_envelopeController}, {"silence", c().m_silenceController}};
+		auto muted = [&] { return name == "bpm" ? c().getBPMMute() : bands[name]->getMute(); };
+		QString path = "/s2l/" + name + "/mute";
+		osc(path, 1);
+		QVERIFY(muted());
+		osc(path, 0);  // releasing the button does nothing
+		QVERIFY(muted());
+		osc(path, 1);
+		QVERIFY(!muted());
+		osc(path);  // without argument
+		QVERIFY(muted());
+	}
+
+	void remoteBpm_data()
+	{
+		QTest::addColumn<bool>("waveform");
+		QTest::newRow("waveform off") << false;
+		QTest::newRow("waveform on") << true;
+	}
+
+	void remoteBpm()
+	{
+		QFETCH(bool, waveform);
+		const QString feedback = "/s2l/out/bpm/enabled=";
+		c().setWaveformVisible(waveform);
+		m_app->sent();
+		osc("/s2l/bpm/enabled", 1);
+		QVERIFY(bpmState(true, true));
+		QCOMPARE(m_app->sent(feedback), QStringList(feedback + "1"));
+		osc("/s2l/bpm/enabled", 0);
+		QVERIFY(bpmState(false, waveform));
+		QCOMPARE(m_app->sent(feedback), QStringList(feedback + "0"));
+		osc("/s2l/bpm/enabled/toggle", 1);
+		osc("/s2l/bpm/enabled/toggle", 0);
+		QVERIFY(bpmState(true, true));
+		c().triggerBeat();  // tapping turns the detection off
+		QVERIFY(bpmState(false, waveform));
+	}
+};
+
+SOUND2LIGHT_TEST_MAIN(TestTriggers)
+#include "tst_triggers.moc"

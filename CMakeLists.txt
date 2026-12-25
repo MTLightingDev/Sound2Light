@@ -30,9 +30,8 @@ find_package(Qt5 REQUIRED COMPONENTS
     Widgets
 )
 
-# Source files
+# Source files (all but main.cpp, which is not used by the tests)
 set(SOURCES
-    src/main.cpp
     src/FFTAnalyzer.cpp
     src/MainController.cpp
     src/MonoAudioBuffer.cpp
@@ -104,15 +103,15 @@ set(RESOURCES
     src/images.qrc
 )
 
-# Create the executable
-add_executable(${PROJECT_NAME}
+# Everything except main() is compiled once and used by both the app and the tests
+add_library(Sound2LightCore OBJECT
     ${SOURCES}
     ${HEADERS}
     ${RESOURCES}
 )
 
 # Link Qt5 libraries
-target_link_libraries(${PROJECT_NAME} PRIVATE
+target_link_libraries(Sound2LightCore PUBLIC
     Qt5::Core
     Qt5::Qml
     Qt5::Quick
@@ -123,14 +122,25 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 )
 
 # Include directories
-target_include_directories(${PROJECT_NAME} PRIVATE
+target_include_directories(Sound2LightCore PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ffft
 )
 
 # Compiler flags
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(${PROJECT_NAME} PRIVATE -Wall)
+    target_compile_options(Sound2LightCore PUBLIC -Wall)
+endif()
+
+# Create the executable
+add_executable(${PROJECT_NAME} src/main.cpp)
+target_link_libraries(${PROJECT_NAME} PRIVATE Sound2LightCore)
+
+# Tests, run them with "ctest" in the build directory
+option(BUILD_TESTING "Build the automated tests" ON)
+if(BUILD_TESTING)
+    enable_testing()
+    add_subdirectory(tests)
 endif()
 
 # ------------------------------ Packaging ------------------------------

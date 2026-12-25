@@ -19,12 +19,14 @@ Sound2Light listens to live audio and turns it into [OSC](https://opensoundcontr
 
 | | |
 |---|---|
-| Current version | 0.0.4.0.0.0, see the [changelog](doc/s2l_changelog.md) |
-| macOS | Apple Silicon, macOS 26 or later. Built, packaged and tested. |
-| Windows | Build and packaging scripts are included but have not been tested yet |
-| Linux | Can be built from source. Not tested with this version. |
+| Current version | [![Version](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2FMTLightingDev%2FSound2Light%2Fmaster%2Fsrc%2FversionInfo.h&search=VERSION_STRING%20%3D%20%22(%5B0-9.%5D%2B)%22&replace=%241&label=version)](doc/s2l_changelog.md) See the [changelog](doc/s2l_changelog.md). |
+| macOS | [![macOS](https://github.com/MTLightingDev/Sound2Light/actions/workflows/macos.yml/badge.svg?branch=master)](https://github.com/MTLightingDev/Sound2Light/actions/workflows/macos.yml?query=branch%3Amaster) Apple Silicon, macOS 26 or later. |
+| Windows | [![Windows](https://github.com/MTLightingDev/Sound2Light/actions/workflows/windows.yml/badge.svg?branch=master)](https://github.com/MTLightingDev/Sound2Light/actions/workflows/windows.yml?query=branch%3Amaster) 64-bit. Not yet checked with live audio. |
+| Linux | [![Linux](https://github.com/MTLightingDev/Sound2Light/actions/workflows/linux.yml/badge.svg?branch=master)](https://github.com/MTLightingDev/Sound2Light/actions/workflows/linux.yml?query=branch%3Amaster) Build from source. Not yet checked with live audio. |
 | Consoles | OSC output is tested in software. This version has not been checked with every supported console, so test yours before a show. |
 | License | [MIT](LICENSE.txt) |
+
+The badges show the latest automatic build and test of the source code. See [Tests](doc/building.md#tests) for what they cover.
 
 ## Quick start
 

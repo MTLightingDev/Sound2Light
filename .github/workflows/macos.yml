@@ -1,0 +1,48 @@
+# Builds, tests and packages on macOS. The badge in README.md shows the result for master.
+name: macOS
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      # Actions are pinned to a commit, because a tag can be changed later.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Homebrew will disable qt@5 on 2027-05-19, see doc/building.md
+      - name: Install Qt
+        run: brew install qt@5
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Package
+        run: cmake --build build --target package_app
+
+      # Test packages, not releases. They can be downloaded from the page of the workflow run.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: Sound2Light-macOS
+          path: build/package/*.dmg
+          if-no-files-found: error
+          retention-days: 14
