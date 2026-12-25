@@ -1,0 +1,146 @@
+#ifndef TESTAPP_H
+#define TESTAPP_H
+
+#include "MainController.h"
+#include "QAudioInputWrapper.h"
+#include "TriggerGenerator.h"
+#include "TriggerGuiController.h"
+
+#include <QApplication>
+#include <QBuffer>
+#include <QQmlContext>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include <functional>
+#include <memory>
+
+// Gives the tests access to a few internals (it is a friend of these classes).
+struct TestAccess
+{
+	static OSCMapping& mapping(MainController& c) { return c.m_oscMapping; }
+	static QMap<QString, QObject*>& dialogs(MainController& c) { return c.m_dialogs; }
+	static TriggerGenerator& bass(MainController& c) { return *c.m_bass; }
+	static void setModified(MainController& c, bool value) { c.m_presetChangedButNotSaved = value; }
+	static void setTappedBpm(MainController& c, float value) { c.m_bpmTap.restoreBpm(value); }
+	static float tappedBpm(MainController& c) { return c.m_bpmTap.getBpm(); }
+	static bool bpmTimerIsActive(MainController& c) { return c.m_bpmUpdatetimer.isActive(); }
+
+	// passes audio data to the app as if it was recorded
+	static void record(MainController& c, const QAudioFormat& format, const QByteArray& data)
+	{
+		auto* input = static_cast<QAudioInputWrapper*>(c.m_audioInput);
+		QBuffer device;
+		device.setData(data);
+		device.open(QIODevice::ReadOnly);
+		input->m_actualAudioFormat = format;
+		input->m_audioIODevice = &device;
+		input->audioDataReady();
+		input->m_audioIODevice = nullptr;
+	}
+
+	// number of connections of the timers that drive the analysis
+	static QList<int> updateConnections(MainController& c)
+	{
+		struct Timer : QTimer { using QObject::receivers; };
+		auto count = [](QTimer& t) { return (t.*(&Timer::receivers))(SIGNAL(timeout())); };
+		return {count(c.m_fftUpdateTimer), count(c.m_bpmUpdatetimer)};
+	}
+};
+
+// A complete app without main window. It sends to an unused local UDP port.
+struct TestApp
+{
+	std::unique_ptr<QQmlApplicationEngine> engine{new QQmlApplicationEngine};
+	std::unique_ptr<MainController> controller{new MainController(engine.get())};
+	MainController& c = *controller;
+	QTemporaryDir dir;
+
+	TestApp()
+	{
+		c.setUseTcp(false);
+		c.setOscIpAddress("127.0.0.1");
+		c.setOscUdpTxPort(48001);
+		c.setOscUdpRxPort(0);  // any free port
+		c.setOscEnabled(true);
+		c.enableOscLogging(true, true);
+		engine->rootContext()->setContextProperty("controller", &c);
+	}
+
+	~TestApp()
+	{
+		qDeleteAll(TestAccess::dialogs(c));  // an open modal dialog would block the next test
+		TestAccess::dialogs(c).clear();
+		engine.reset();  // the user interface uses the controller
+	}
+
+	// returns the messages sent since the last call that start with the prefix, oldest first
+	QStringList sent(const QString& prefix = "/t/")
+	{
+		QStringList result;
+		for (const QString& line : c.getOscLog()) {
+			int index = line.indexOf("[Out] " + prefix);
+			if (index >= 0) result.prepend(line.mid(index + 6));
+		}
+		c.clearOscLog();
+		return result;
+	}
+
+	QString path(const QString& name) const { return dir.filePath(name); }
+};
+
+// creates an OSC packet with an optional float argument
+inline QByteArray oscPacket(const QString& path, int argument = -1)
+{
+	QByteArray data = path.toLatin1() + '\0';
+	while (data.size() % 4) data += '\0';
+	if (argument < 0) return data + QByteArray(",\0\0\0", 4);
+	return data + QByteArray(",f\0\0", 4) + (argument ? QByteArray("\x3f\x80\0\0", 4) : QByteArray(4, '\0'));
+}
+
+inline QQuickItem* findItem(QQuickItem* item, const std::function<bool(QQuickItem*)>& matches)
+{
+	if (!item || matches(item)) return item;
+	for (QQuickItem* child : item->childItems()) {
+		if (QQuickItem* result = findItem(child, matches)) return result;
+	}
+	return nullptr;
+}
+
+inline QQuickItem* contentItem(QObject* dialog)
+{
+	return dialog ? qobject_cast<QQuickItem*>(dialog->property("contentItem").value<QObject*>()) : nullptr;
+}
+
+inline QQuickItem* findByType(QObject* dialog, const QString& type, const QString& text = QString())
+{
+	return findItem(contentItem(dialog), [&](QQuickItem* i) {
+		return QString(i->metaObject()->className()).startsWith(type)
+				&& (text.isNull() || i->property("text").toString() == text);
+	});
+}
+
+// Settings and presets of the installed app are never touched, and the microphone is never opened.
+inline void prepareTests(QTemporaryDir& settingsDir)
+{
+	QCoreApplication::setOrganizationName("Sound2LightTests");
+	QCoreApplication::setApplicationName("Sound2LightTests");
+	QStandardPaths::setTestModeEnabled(true);
+	QSettings::setDefaultFormat(QSettings::IniFormat);
+	QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir.path());
+	QCoreApplication::setLibraryPaths({});  // no audio plugins
+}
+
+#define SOUND2LIGHT_TEST_MAIN(TestClass) \
+	int main(int argc, char** argv) \
+	{ \
+		QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs); \
+		QApplication app(argc, argv); \
+		QTemporaryDir settingsDir; \
+		prepareTests(settingsDir); \
+		TestClass test; \
+		return QTest::qExec(&test, argc, argv); \
+	}
+
+#endif // TESTAPP_H

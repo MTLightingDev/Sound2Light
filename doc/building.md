@@ -15,10 +15,12 @@ All other code, including the FFTReal library in `src/ffft/`, is in the reposito
 | Platform | Status |
 |---|---|
 | macOS 26 or later, Apple Silicon | Built, packaged and tested with Qt 5.15 from Homebrew |
-| Windows | The build and packaging scripts have not been tested yet |
-| Linux | Not tested with the current version. There is no packaging script. |
+| Windows, 64-bit | Built, packaged and tested automatically with Qt 5.15.2 and Visual Studio. Not yet checked with live audio. |
+| Linux | Built and tested automatically on Ubuntu 24.04. Not yet checked with live audio. There is no packaging script. |
 
 Intel Macs and older macOS versions are not supported.
+
+Homebrew will [disable its Qt 5 package](https://formulae.brew.sh/formula/qt@5) on May 19, 2027. After that, building on a Mac needs another source of Qt 5, or a port to Qt 6.
 
 ## macOS
 
@@ -95,4 +97,34 @@ The drawings are the SVG files in `src/images/icons/`. After changing them, run 
 
 ## Tests
 
-The repository has no automated tests. The OSC side can be tested without audio hardware: choose UDP, send commands to the Rx port and read the replies on the Tx port. With no input signal the Silence trigger is active, which gives you a trigger to test with.
+```bash
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+With Visual Studio, add `--config Release` to the first command and `-C Release` to the second. On Windows, the Qt `bin` folder has to be in the `PATH`.
+
+The tests need no screen, audio device or console. They use their own settings folder, so your settings and presets are not changed.
+
+| Suite | Covers |
+|---|---|
+| `osc` | OSC over UDP and TCP, both TCP formats, reconnecting |
+| `triggers` | On and off messages, muting, remote control |
+| `presets` | Saving, loading, resetting, unsaved changes |
+| `dialogs` | The main window and all dialogs, message templates of each console type |
+| `audio` | Generated tones and beats, from the audio samples to the OSC message |
+
+To add a suite, create `tests/tst_<name>.cpp` and add the name in `tests/CMakeLists.txt`.
+
+### Automatic builds
+
+GitHub builds the project and runs the tests on macOS, Windows and Linux, for each pull request and each change of `master`. The files are in `.github/workflows/`. The macOS and Windows runs also create a package, which signed-in GitHub users can download from the page of the run for 14 days. These are unsigned test packages, not releases.
+
+### What to check by hand
+
+The automatic tests can't check these, so do it before a release:
+
+1. Start the packaged app on a computer without Qt.
+2. Select an audio input and play music. On macOS, allow microphone access when asked.
+3. Choose a target in the menus of the OSC dialogs. macOS uses its own menus there, which the tests don't.
+4. Connect to a console and check that triggers and tempo arrive.

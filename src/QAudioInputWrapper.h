@@ -37,6 +37,7 @@
 class QAudioInputWrapper : public QObject, public AudioInputInterface
 {
 	Q_OBJECT
+	friend struct TestAccess;  // used by the automated tests, see tests/TestApp.h
 
 public:
 	explicit QAudioInputWrapper(MonoAudioBuffer* m_buffer);

@@ -11,7 +11,9 @@ First version of the independently maintained project.
 
 - Moved to Qt 5.15, C++17 and CMake
 
-- Added packaging for macOS (Apple Silicon, macOS 26 or later) and Windows (not tested yet)
+- Added packaging for macOS (Apple Silicon, macOS 26 or later) and Windows
+
+- Added automated tests, which GitHub runs on macOS, Windows and Linux for each change
 
 - Packages now include all required QML modules. Some windows could silently fail to open without them.
 
