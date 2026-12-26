@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/MTLightingDev/Sound2Light/blob/master/doc/troubleshooting.md
+    about: Common problems and known issues. Please look here first.

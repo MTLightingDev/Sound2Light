@@ -1,0 +1,90 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. **Issues are public.** Please leave out personal information, passwords and network addresses.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Also say what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Settings and choose ...
+        2. Click ...
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Sometimes
+        - Once
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown in the About window.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: system-version
+    attributes:
+      label: Version of the operating system
+  # Specific to the project from here. Change or remove these:
+  - type: dropdown
+    id: console
+    attributes:
+      label: Console type
+      options:
+        - Eos
+        - Cobalt 7.2
+        - Cobalt 7.3+
+        - ColorSource
+        - Hog 4
+        - Something else
+        - No console connected
+  - type: dropdown
+    id: protocol
+    attributes:
+      label: Protocol
+      options:
+        - TCP 1.0
+        - TCP 1.1
+        - UDP
+        - Not sure
+  - type: input
+    id: audio
+    attributes:
+      label: Audio input
+      description: The kind or model of device, and its sample rate if you know it.
+      placeholder: USB audio interface, 48 kHz
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostic report
+      description: >-
+        If your version has it, use Settings > Save Diagnostic Report, read the file, and drop it here.
+        For a crash, please add the crash report of the operating system.
