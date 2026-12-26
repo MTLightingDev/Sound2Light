@@ -131,7 +131,7 @@ ctest --test-dir build --output-on-failure
 
 With Visual Studio, add `--config Release` to the first command and `-C Release` to the second. On Windows, the Qt `bin` folder has to be in the `PATH`.
 
-The tests need no screen, audio device or console. They use their own settings folder, so your settings and presets are not changed.
+The tests need no audio device or console, and no screen except on Windows, where the `dialogs` suite briefly opens windows. They use their own settings folder, so your settings and presets are not changed.
 
 | Suite | Covers |
 |---|---|
