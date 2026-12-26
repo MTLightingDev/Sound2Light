@@ -8,7 +8,7 @@ Everything for a submission to [Partner Center](https://partner.microsoft.com/da
 | `screenshots/`, `logos/` | Pictures for the Store page |
 | [Privacy policy](../../../doc/privacy.md) | Required, because the app uses the microphone |
 | `Assets/`, `AppxManifest.xml.in`, `PackageStore.cmake` | Icons, manifest and script for the MSIX package |
-| `identity.cmake` | Your values from Partner Center, still empty |
+| `identity.cmake` | Your values from Partner Center and the reserved app name |
 | `make.sh` | Creates all pictures again after a change of the app or the icon |
 
 ## Before the first submission
@@ -21,15 +21,17 @@ Everything for a submission to [Partner Center](https://partner.microsoft.com/da
 
 ## Steps
 
-1. In Partner Center, create a new **MSIX or PWA app** and reserve the name `Sound2Light`.
-2. Open **Product identity** and copy the three values into `identity.cmake`.
+1. In Partner Center, create a new **MSIX or PWA app** and reserve a name. This was done: the name is `Sound 2 Light`.
+2. Open **Product identity** and copy the three values into `identity.cmake`, together with the reserved name as `DISPLAY_NAME`. This was done too.
+
+   Raise `VERSION_STRING` in `src/versionInfo.h` for every submission. The Store rejects a version that isn't higher than the last one.
 3. Create the package on Windows, or push the change and download it from the Windows workflow run:
 
    ```bash
    cmake --build build --config Release --target package_store
    ```
 
-   Without the values from step 2, this makes an unsigned test package with a different name.
+   Without the values from step 2, this makes an unsigned test package with a different name. To make one now, empty the values in `identity.cmake` for that build.
 4. Test the package, see below.
 5. Fill in the submission with the answers below and [listing.md](listing.md), upload `Sound2Light_<version>_Store.msix` and submit it.
 
