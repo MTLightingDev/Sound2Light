@@ -22,6 +22,10 @@ if(NOT AUDIO_PLUGINS)
     message(FATAL_ERROR "Package is incomplete, missing audio plugin")
 endif()
 
+# the licenses require their texts to be part of every copy:
+set(SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/../..")
+file(COPY "${SOURCE_DIR}/LICENSE.txt" "${SOURCE_DIR}/packaging/licenses" DESTINATION "${PACKAGE_DIR}")
+
 set(ZIP "${OUTPUT_DIR}/Sound2Light_${VERSION}_Windows.zip")
 file(REMOVE "${ZIP}")
 execute_process(COMMAND "${CMAKE_COMMAND}" -E tar cf "${ZIP}" --format=zip Sound2Light

@@ -28,6 +28,6 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Sound2Light analyzes the audio input to control your lights.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Sound2Light communicates with your lighting console over the network.</string>
+	<string>Sound2Light communicates with your lighting console over the network.</string>${UPDATE_SETTINGS}
 </dict>
 </plist>

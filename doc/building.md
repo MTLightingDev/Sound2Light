@@ -71,10 +71,12 @@ cmake --build build --config Release --target package_app
 
 The result is in `build/package`: a DMG on macOS, a ZIP file on Windows. Packaging stops with an error if a required Qt module is missing.
 
+On Windows, the `package_store` target also creates an MSIX package for the Microsoft Store. See [Publishing in the Microsoft Store](../packaging/windows/store/README.md).
+
 ### macOS signing
 
 - The app is only signed ad hoc by default. macOS then blocks a downloaded copy until the user allows it in *System Settings > Privacy & Security*.
-- To avoid this, sign the app with a Developer ID and notarize it. Set the identity with `-DCODESIGN_IDENTITY=<identity>`. Notarization is not part of the script.
+- To avoid this, set `-DCODESIGN_IDENTITY=<Developer ID identity>` and `-DNOTARY_PROFILE=<notarytool profile>`. The app and the DMG are then signed and notarized. `release.sh` does this for releases.
 - If the Qt libraries need a newer macOS version than the app, so does the package. The required version is shown at the end of the packaging.
 
 ## The qmake project
@@ -92,8 +94,33 @@ The drawings are the SVG files in `src/images/icons/`. After changing them, run 
 1. Set `VERSION_STRING` in `src/versionInfo.h`. The app bundle and package names use it too.
 2. Increase `SETTINGS_FORMAT_VERSION` only if old presets can no longer be read. Files with a lower number are rejected.
 3. Update [the changelog](s2l_changelog.md).
-4. Tag the commit as `v<version>`.
-5. Build the packages with `package_app` and attach them to a release in this repository.
+4. Write the release notes in `doc/releases/<version>.md`. Users see them before they update.
+5. Build the macOS release, then test the DMG in `release/<version>/`. Nothing is published yet.
+
+   ```bash
+   packaging/macos/release.sh build
+   ```
+
+6. Commit, merge, and tag the commit as `v<version>`.
+7. Publish the update for installed copies:
+
+   ```bash
+   packaging/macos/release.sh publish
+   ```
+
+8. Create the GitHub release for the tag. Attach the DMG, and use the text in `release/<version>/github-release.md`.
+9. Submit the Windows version, see [Publishing in the Microsoft Store](../packaging/windows/store/README.md). Don't attach a Windows package to the GitHub release: it would be unsigned.
+
+### Setup for macOS releases
+
+Once, on the Mac that publishes. The settings are in `packaging/macos/release.env`.
+
+- **Certificate:** a *Developer ID Application* certificate in the keychain
+- **Notarization:** `xcrun notarytool store-credentials <profile>`
+- **Update key:** in the login keychain, account `sound2light`. Its public half is in `packaging/macos/sparkle.pub`. Keep a backup of the private key: without it, installed copies can't be updated any more. Export it with `third_party/Sparkle/bin/generate_keys --account sound2light -x <file>`, and import it on another Mac with `-f <file>`.
+- **Storage:** a Linode Object Storage bucket `sound2light` in the region `us-ord-1`, and an access key for it, stored with `aws configure --profile sound2light`
+
+The automatic updates use [Sparkle](https://sparkle-project.org), which is in `third_party/Sparkle`. Only builds with `-DENABLE_UPDATES=ON` contain it.
 
 ## Tests
 
@@ -118,7 +145,7 @@ To add a suite, create `tests/tst_<name>.cpp` and add the name in `tests/CMakeLi
 
 ### Automatic builds
 
-GitHub builds the project and runs the tests on macOS, Windows and Linux, for each pull request and each change of `master`. The files are in `.github/workflows/`. The macOS and Windows runs also create a package, which signed-in GitHub users can download from the page of the run for 14 days. These are unsigned test packages, not releases.
+GitHub builds the project and runs the tests on macOS, Windows and Linux, for each pull request and each change of `master`. The files are in `.github/workflows/`. The macOS run also keeps an unsigned test package for 14 days, the Windows run the package for the Microsoft Store. Neither is a release. Windows users should install from the Store, because only that version is signed.
 
 ### What to check by hand
 

@@ -1,0 +1,19 @@
+Sound2Light uses the following software.
+
+Qt 5.15
+  Copyright (C) The Qt Company Ltd. and other contributors.
+  Used under the GNU Lesser General Public License, version 3. The texts are in LGPL-3.0.txt and GPL-3.0.txt.
+  Qt is included as separate, unmodified libraries, which you may replace with your own build.
+  Source code: https://download.qt.io/archive/qt/5.15/
+  Qt itself contains other open source software: https://doc.qt.io/qt-5/licenses-used-in-qt.html
+
+FFTReal
+  Copyright (C) Laurent de Soras. Used under the WTFPL, version 2 (http://www.wtfpl.net/).
+  Source code: src/ffft in the Sound2Light repository.
+
+Sparkle (macOS version only)
+  Copyright (C) Andy Matuschak and other contributors. The license texts are in Sparkle.txt.
+  Source code: https://github.com/sparkle-project/Sparkle
+
+Sound2Light itself is available under the MIT license, see LICENSE.txt.
+Source code: https://github.com/MTLightingDev/Sound2Light

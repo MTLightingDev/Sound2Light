@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: windows-latest
+    # windows-latest has Visual Studio 2026, which can't compile the headers of Qt 5.15.2
+    runs-on: windows-2022
     timeout-minutes: 45
     steps:
       # Actions are pinned to a commit, because a tag can be changed later.
@@ -31,8 +32,10 @@ jobs:
           arch: win64_msvc2019_64
           cache: true
 
+      # shows compiler errors on the page of the workflow run
       - name: Build
         run: |
+          echo "::add-matcher::.github/msvc.json"
           cmake -S . -B build -A x64
           cmake --build build --config Release --parallel
 
@@ -44,12 +47,19 @@ jobs:
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
           $env:VCINSTALLDIR = "$vs\VC\"
-          cmake --build build --config Release --target package_app
+          cmake --build build --config Release --target package_store
 
-      # Test packages, not releases. They can be downloaded from the page of the workflow run.
+      # Users get the app from the Microsoft Store, which signs it. So only the unsigned package for
+      # submitting it to the Store is kept, and no ZIP file that Windows would warn about.
+      - name: Summary
+        run: |
+          "**To install Sound2Light on Windows, get it from the Microsoft Store.** See the [README](https://github.com/MTLightingDev/Sound2Light#install) for the link." >> $env:GITHUB_STEP_SUMMARY
+          "" >> $env:GITHUB_STEP_SUMMARY
+          "The file below is unsigned and only for maintainers, who submit it to the Store." >> $env:GITHUB_STEP_SUMMARY
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: Sound2Light-Windows
-          path: build/package/*.zip
+          name: Microsoft-Store-submission-unsigned
+          path: build/package/*.msix
           if-no-files-found: error
           retention-days: 14

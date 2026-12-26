@@ -19,6 +19,9 @@
 // THE SOFTWARE.
 
 #include "MainController.h"
+#ifdef ENABLE_UPDATES
+#include "Updater.h"
+#endif
 
 #include <QApplication>
 #include <QQmlApplicationEngine>
@@ -75,6 +78,10 @@ int main(int argc, char *argv[]) {
 
 	// ---------- Hide Splash Screen ---------
 	splash.hide();
+
+	#ifdef ENABLE_UPDATES
+	startUpdater();
+	#endif
 
 	// start main application loop:
 	return app.exec();

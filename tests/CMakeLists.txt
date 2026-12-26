@@ -11,3 +11,7 @@ foreach(SUITE osc triggers presets dialogs audio)
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
     )
 endforeach()
+
+# Takes the screenshots for the Microsoft Store, not part of a normal build
+add_executable(screenshots EXCLUDE_FROM_ALL screenshots.cpp TestApp.h)
+target_link_libraries(screenshots PRIVATE Sound2LightCore Qt5::Test)

@@ -13,24 +13,30 @@ Sound2Light listens to live audio and turns it into [OSC](https://opensoundcontr
 
 ![Sound2Light main window](doc/screenshot_main_window.png)
 
-*The screenshot is from an older version. The checkbox labelled "BPM Detection" is now "Auto BPM".*
-
 ## Project status
 
 | | |
 |---|---|
 | Current version | [![Version](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2FMTLightingDev%2FSound2Light%2Fmaster%2Fsrc%2FversionInfo.h&search=VERSION_STRING%20%3D%20%22(%5B0-9.%5D%2B)%22&replace=%241&label=version)](doc/s2l_changelog.md) See the [changelog](doc/s2l_changelog.md). |
 | macOS | [![macOS](https://github.com/MTLightingDev/Sound2Light/actions/workflows/macos.yml/badge.svg?branch=master)](https://github.com/MTLightingDev/Sound2Light/actions/workflows/macos.yml?query=branch%3Amaster) Apple Silicon, macOS 26 or later. |
-| Windows | [![Windows](https://github.com/MTLightingDev/Sound2Light/actions/workflows/windows.yml/badge.svg?branch=master)](https://github.com/MTLightingDev/Sound2Light/actions/workflows/windows.yml?query=branch%3Amaster) 64-bit. Not yet checked with live audio. |
+| Windows | [![Windows](https://github.com/MTLightingDev/Sound2Light/actions/workflows/windows.yml/badge.svg?branch=master)](https://github.com/MTLightingDev/Sound2Light/actions/workflows/windows.yml?query=branch%3Amaster) 64-bit, from the Microsoft Store. Not yet checked with live audio. |
 | Linux | [![Linux](https://github.com/MTLightingDev/Sound2Light/actions/workflows/linux.yml/badge.svg?branch=master)](https://github.com/MTLightingDev/Sound2Light/actions/workflows/linux.yml?query=branch%3Amaster) Build from source. Not yet checked with live audio. |
 | Consoles | OSC output is tested in software. This version has not been checked with every supported console, so test yours before a show. |
 | License | [MIT](LICENSE.txt) |
 
 The badges show the latest automatic build and test of the source code. See [Tests](doc/building.md#tests) for what they cover.
 
+## Install
+
+| System | How to get it |
+|---|---|
+| Mac | Download the DMG from the [releases page](https://github.com/MTLightingDev/Sound2Light/releases), open it and drag Sound2Light to Applications. The app is signed and notarized, and tells you about new versions. |
+| Windows | From the Microsoft Store, which signs the app and keeps it up to date. **The Store is still reviewing it. The link will be added here when it is available.** The releases page has no Windows download. |
+| Linux | [Build it from source](doc/building.md) |
+
 ## Quick start
 
-1. Get the tool from this repository's [releases page](https://github.com/MTLightingDev/Sound2Light/releases). If there is no package for your system yet, [build it from source](doc/building.md).
+1. [Install](#install) Sound2Light.
 2. Set up OSC on your console: [Console setup](doc/console-setup.md).
 3. In Sound2Light, open **Settings**. Enter the console's IP address, then choose the protocol, console type and audio input. On macOS, allow microphone access when asked.
 4. Check the first dot in the status line above the spectrum. With TCP, red means not connected.
@@ -52,6 +58,7 @@ Continue with the [User guide](doc/user-guide.md).
 | [Building from source](doc/building.md) | Developers | Dependencies, build steps, packaging |
 | [Architecture](doc/architecture.md) | Developers | Signal chain, classes, how to extend |
 | [Changelog](doc/s2l_changelog.md) | Everyone | Version history |
+| [Privacy policy](doc/privacy.md) | Everyone | What the app does with audio and network access |
 
 `doc/Interactive Demo/` contains a demo with a preset, Eos show files and instructions in English and German.
 

@@ -163,6 +163,45 @@ if(APPLE)
         MACOSX_BUNDLE_SHORT_VERSION_STRING ${APP_SHORT_VERSION}
         MACOSX_BUNDLE_BUNDLE_VERSION ${APP_VERSION}
     )
+
+    # Automatic updates, see src/Updater.h and packaging/macos/release.sh:
+    option(ENABLE_UPDATES "This copy updates itself, for releases only" OFF)
+    if(ENABLE_UPDATES)
+        enable_language(OBJCXX)
+        set(UPDATE_URL "" CACHE STRING "Address of the folder with appcast.xml")
+        if(NOT UPDATE_URL)
+            message(FATAL_ERROR "ENABLE_UPDATES needs UPDATE_URL")
+        endif()
+        file(STRINGS packaging/macos/sparkle.pub UPDATE_KEY LIMIT_COUNT 1)
+        # used in Info.plist.in
+        set(UPDATE_SETTINGS "
+	<key>SUFeedURL</key>
+	<string>${UPDATE_URL}/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>${UPDATE_KEY}</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<false/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>")
+        set(SPARKLE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/Sparkle)
+        target_sources(${PROJECT_NAME} PRIVATE src/Updater.mm src/Updater.h)
+        set_source_files_properties(src/Updater.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+        target_compile_definitions(${PROJECT_NAME} PRIVATE ENABLE_UPDATES)
+        target_compile_options(${PROJECT_NAME} PRIVATE "-F${SPARKLE_DIR}")
+        target_link_options(${PROJECT_NAME} PRIVATE "-F${SPARKLE_DIR}")
+        target_link_libraries(${PROJECT_NAME} PRIVATE "-framework Cocoa" "-framework Sparkle")
+        set_target_properties(${PROJECT_NAME} PROPERTIES BUILD_RPATH "@executable_path/../Frameworks")
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND ditto ${SPARKLE_DIR}/Sparkle.framework $<TARGET_BUNDLE_CONTENT_DIR:${PROJECT_NAME}>/Frameworks/Sparkle.framework
+            VERBATIM
+        )
+    endif()
+
+    set(NOTARY_PROFILE "" CACHE STRING "Profile of \"notarytool store-credentials\", to have the package notarized by Apple")
     set(CODESIGN_IDENTITY "-" CACHE STRING "Identity used to sign the packaged app, \"-\" for an ad-hoc signature")
     set(PACKAGED_TARGET $<TARGET_BUNDLE_DIR:${PROJECT_NAME}>)
     set(PACKAGE_SCRIPT packaging/macos/Package.cmake)
@@ -186,8 +225,21 @@ if(PACKAGE_SCRIPT)
             -DQML_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/src/qml
             -DVERSION=${APP_VERSION}
             -DCODESIGN_IDENTITY=${CODESIGN_IDENTITY}
+            -DNOTARY_PROFILE=${NOTARY_PROFILE}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/${PACKAGE_SCRIPT}
         DEPENDS ${PROJECT_NAME}
         VERBATIM
     )
+endif()
+
+# "package_store" creates the package for the Microsoft Store, see packaging/windows/store/README.md:
+if(WIN32)
+    add_custom_target(package_store
+        COMMAND ${CMAKE_COMMAND}
+            -DOUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/package
+            -DVERSION=${APP_SHORT_VERSION}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/store/PackageStore.cmake
+        VERBATIM
+    )
+    add_dependencies(package_store package_app)
 endif()
