@@ -1,0 +1,28 @@
+IDI_ICON1 ICON "@CMAKE_CURRENT_SOURCE_DIR@/src/images/icons/sound2light.ico"
+
+// shown in the properties of the exe file
+1 VERSIONINFO
+FILEVERSION @RC_VERSION@
+PRODUCTVERSION @RC_VERSION@
+FILEOS 0x40004L
+FILETYPE 0x1L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Proactive LLC"
+            VALUE "FileDescription", "Sound2Light"
+            VALUE "FileVersion", "@APP_VERSION@"
+            VALUE "InternalName", "Sound2Light"
+            VALUE "LegalCopyright", "@APP_COPYRIGHT@"
+            VALUE "OriginalFilename", "Sound2Light.exe"
+            VALUE "ProductName", "Sound2Light"
+            VALUE "ProductVersion", "@APP_VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

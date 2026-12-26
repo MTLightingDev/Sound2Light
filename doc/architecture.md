@@ -87,12 +87,12 @@ A tempo is sent only if `m_transmitBpm` is set, which is the **Auto BPM** tick b
 
 ## Interface
 
-`qml/main.qml` has two halves:
+`qml/main.qml` has the menu bar (`MainMenuBar.qml`) and two halves:
 
 - `SpectrumWithControls.qml`: `BPMSettings`, `WavePlot`, `SpectrumPlot` with a `BandpassPreviewInSpectrum` for each band, and the gain controls
 - `TriggerSettingsArea.qml`: `TriggerSettingsLegend` and six `TriggerSettings` columns
 
-Dialogs are loaded by `MainController::openDialog()`, which shows an error message if a file or QML module is missing. On macOS, dialogs with drop-down lists must not be modal, because native menus are disabled while a modal window is open. Reusable controls are in `qml/style/`. QML reaches the C++ side through the global objects `controller`, `bassController`, `loMidController`, `hiMidController`, `highController`, `envelopeController` and `silenceController`.
+Dialogs are loaded by `MainController::openDialog()`, which shows an error message if a file or QML module is missing. On macOS, dialogs with drop-down lists must not be modal, because native menus are disabled while a modal window is open. Reusable controls are in `qml/style/`. All web addresses are in `qml/links.js`. QML reaches the C++ side through the global objects `controller`, `bassController`, `loMidController`, `hiMidController`, `highController`, `envelopeController` and `silenceController`.
 
 ## Extending the tool
 

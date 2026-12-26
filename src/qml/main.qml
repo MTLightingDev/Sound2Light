@@ -1,4 +1,5 @@
 // Copyright (c) 2016 Electronic Theatre Controls, Inc., http://www.etcconnect.com
+// Copyright (c) 2025 Proactive LLC
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -29,17 +30,20 @@ ApplicationWindow {
     id: window
     visible: true
     width: minimalMode ? 160 : 1200
-    height: minimalMode ? 200 : 800
+    height: minimalMode ? 200 + mainMenuBar.barHeight : 800
     minimumWidth:  160
-    minimumHeight: 200
+    minimumHeight: 200 + mainMenuBar.barHeight
 
     title: qsTr("Sound2Light")
 
     // the minimal mode property, as an alias from the bpm settings where it is manipulated
     property alias minimalMode: spectrumWithControls.minimalMode
 
+    menuBar: MainMenuBar { id: mainMenuBar }
+
     Action {
         id: tapAction
+        enabled: !mainMenuBar.menuIsOpen
         text: "Tap Tempo"
         shortcut: "Return"
         onTriggered: controller.triggerBeat()
@@ -47,6 +51,7 @@ ApplicationWindow {
 
     Action {
         id: bpmToggleAction
+        enabled: !mainMenuBar.menuIsOpen
         text: controller.autoBpm ? "Disable BPM" : "Enable BPM"
         shortcut: "Escape"
         onTriggered: controller.autoBpm = !controller.autoBpm
