@@ -48,7 +48,7 @@ This page is for the version in this repository. ETC and ETCLabs do not support 
 
 ## Known issues
 
-These apply to version 0.0.4.0.0.0. Problems fixed since the last ETCLabs release are listed in the [changelog](s2l_changelog.md).
+These apply to version 1.0.0. Problems fixed since the last ETCLabs release are listed in the [changelog](s2l_changelog.md).
 
 ### Remote mute commands only toggle
 
@@ -73,7 +73,7 @@ The analysis assumes 44.1 kHz. The tool asks for this rate and uses it whenever 
 
 ### macOS blocks the app
 
-If the package was not notarized, macOS blocks a downloaded copy. Try to open it once, then allow it in *System Settings > Privacy & Security*.
+Releases are notarized and open normally. macOS blocks a downloaded copy of a test package from an automatic build. Try to open it once, then allow it in *System Settings > Privacy & Security*.
 
 ### Not tested yet
 

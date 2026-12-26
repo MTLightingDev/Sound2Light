@@ -3,7 +3,7 @@
 
 Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [this repository](https://github.com/MTLightingDev/Sound2Light), which continues the abandoned original.
 
-### Version 0.0.4.0.0.0 - December 2026
+### Version 1.0.0 - December 2026
 
 First version of the independently maintained project.
 
@@ -11,7 +11,11 @@ First version of the independently maintained project.
 
 - Moved to Qt 5.15, C++17 and CMake
 
-- Added packaging for macOS (Apple Silicon, macOS 26 or later) and Windows
+- Added a signed and notarized macOS app (Apple Silicon, macOS 26 or later), which tells you about new versions
+
+- The Windows version is distributed through the Microsoft Store
+
+- Fixed: every start mirrored all trigger thresholds (30 % became 70 %) and showed a wrong Compressor value
 
 - Added automated tests, which GitHub runs on macOS, Windows and Linux for each change
 

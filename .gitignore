@@ -41,3 +41,6 @@ build-*
 
 # CMake build directory (see README)
 /build/
+
+# Finished releases (see packaging/macos/release.sh)
+/release/

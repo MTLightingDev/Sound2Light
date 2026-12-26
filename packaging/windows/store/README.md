@@ -1,0 +1,104 @@
+# Publishing in the Microsoft Store
+
+Everything for a submission to [Partner Center](https://partner.microsoft.com/dashboard). Store rules checked in December 2026 (Store Policies 7.20).
+
+| File | Contents |
+|---|---|
+| [listing.md](listing.md) | All texts of the Store page, and which picture goes where |
+| `screenshots/`, `logos/` | Pictures for the Store page |
+| [Privacy policy](../../../doc/privacy.md) | Required, because the app uses the microphone |
+| `Assets/`, `AppxManifest.xml.in`, `PackageStore.cmake` | Icons, manifest and script for the MSIX package |
+| `identity.cmake` | Your values from Partner Center, still empty |
+| `make.sh` | Creates all pictures again after a change of the app or the icon |
+
+## Before the first submission
+
+- [ ] The [Windows build](https://github.com/MTLightingDev/Sound2Light/actions/workflows/windows.yml) is green
+- [ ] The Windows app was tested by hand with live audio, best also with a console
+- [ ] `VERSION_STRING` in `src/versionInfo.h` is `1.0.0` or higher. The Store doesn't accept versions that start with 0.
+- [ ] You are comfortable with publishing under the name "Sound2Light". It is the name of the original ETCLabs project, and the MIT license covers its code but gives no rights to names. Ask ETC, or choose another name, if in doubt.
+- [ ] The privacy policy is on `master`, so that its address works
+
+## Steps
+
+1. In Partner Center, create a new **MSIX or PWA app** and reserve the name `Sound2Light`.
+2. Open **Product identity** and copy the three values into `identity.cmake`.
+3. Create the package on Windows, or push the change and download it from the Windows workflow run:
+
+   ```bash
+   cmake --build build --config Release --target package_store
+   ```
+
+   Without the values from step 2, this makes an unsigned test package with a different name.
+4. Test the package, see below.
+5. Fill in the submission with the answers below and [listing.md](listing.md), upload `Sound2Light_<version>_Store.msix` and submit it.
+
+Microsoft signs the package. You need no certificate.
+
+## Answers for the submission
+
+### Pricing and availability
+
+| Field | Answer |
+|---|---|
+| Markets | All |
+| Visibility | Public. For a trial run, choose a private audience first. |
+| Base price | Free |
+
+### Properties
+
+| Field | Answer |
+|---|---|
+| Category | Music |
+| Secondary category | Utilities + tools |
+| Does the product access, collect or transmit personal information? | Yes (it uses the microphone; the policy explains that nothing is collected) |
+| Privacy policy URL | `https://github.com/MTLightingDev/Sound2Light/blob/master/doc/privacy.md` |
+| Website | `https://github.com/MTLightingDev/Sound2Light` |
+| Support contact | `https://github.com/MTLightingDev/Sound2Light/issues` |
+| System requirements | Microphone: minimum. Keyboard and mouse: minimum. |
+| Accessibility declaration | Leave unchecked, this has not been tested |
+
+### Age ratings
+
+Choose the category for utilities or other apps. Sound2Light has no violence, sexual content, strong language, gambling, controlled substances, purchases, user communication, shared location or unrestricted web access, so answer these questions with **No**.
+
+### Restricted capability: runFullTrust
+
+```text
+Sound2Light is an existing Win32 desktop app, written in C++ with Qt and packaged as MSIX. It needs runFullTrust because it runs as a normal desktop process. It uses this only to read the audio input the user selects, to send and receive OSC messages over the local network, and to open and save preset files the user chooses. It does not need administrator rights, installs no drivers or services, and does not change system settings.
+```
+
+### Notes for certification
+
+```text
+No account and no lighting console are needed for a test. An audio input (microphone) is required.
+
+1. Start the app. Allow microphone access if Windows asks. If Windows Firewall asks, private networks are sufficient.
+2. Click Settings. Set OSC Protocol to UDP and OSC IP Address to 127.0.0.1. Choose the microphone under Input. Click OK.
+3. Play music or speak near the microphone. The spectrum moves.
+4. Click Show Details. In the Bass column, click the button in the OSC Message row. Choose Submaster and click OK.
+5. Make sure OSC Output is checked, then click OSC Monitor. "[Out]" lines appear while there is bass in the sound. Lower the Bass slider if necessary.
+
+With OSC Protocol set to TCP and no console connected, the dot in the status line is red. This is expected.
+
+Audio is analyzed in memory only. It is not recorded or sent.
+The app contains the Qt libraries under the LGPL version 3. License texts are in the "licenses" folder of the package.
+```
+
+## Testing the package
+
+The test package can be installed on Windows 11 in PowerShell as administrator:
+
+```powershell
+Add-AppxPackage -AllowUnsigned .\Sound2Light_<version>_StoreTest.msix
+```
+
+Check these, because Store apps differ from the ZIP version:
+
+- [ ] The app starts, and the icon is sharp in Start and on the taskbar, in light and dark mode
+- [ ] The microphone works, also after it was blocked and allowed again in the Windows privacy settings
+- [ ] The app receives OSC from another computer
+- [ ] Presets are still there after a restart and after installing a newer version. Windows may keep them in a private folder of the app and delete them when it is uninstalled.
+- [ ] Every dialog opens
+
+Also run the **Windows App Certification Kit** from the Windows SDK. The Store runs similar checks.

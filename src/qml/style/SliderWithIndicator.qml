@@ -27,6 +27,11 @@ Slider {
 	property real indicator: 0.0
 	property bool showIndicator: true
 	property color handleActiveColor: "#B5B7BA"
+	// While a vertical slider is created, Qt reads the not yet updated position of the handle back as its value,
+	// which mirrors it (0.3 -> 0.7). So the handle must not change the value until everything is loaded:
+	property bool ready: false
+	updateValueWhileDragging: ready
+	Component.onCompleted: ready = true
 	orientation: Qt.Vertical
 	minimumValue: 0.0
 	maximumValue: 1.0

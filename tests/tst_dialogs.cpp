@@ -115,6 +115,42 @@ private slots:
 		QTest::qWait(100);
 	}
 
+	// Loading the window once mirrored all thresholds (0.3 -> 0.7)
+	void slidersKeepValues()
+	{
+		QList<TriggerGuiController*> triggers{c().m_bassController, c().m_loMidController, c().m_hiMidController,
+					c().m_highController, c().m_envelopeController, c().m_silenceController};
+		for (int i = 0; i < triggers.size(); ++i) triggers[i]->setThreshold(0.1 + i * 0.15);
+		c().setFftCompression(1.3);
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		auto* window = qobject_cast<QQuickWindow*>(m_app->engine->rootObjects().value(0));
+		QVERIFY(window);
+		auto check = [&] {
+			QTest::qWait(100);
+			for (int i = 0; i < triggers.size(); ++i) QCOMPARE(triggers[i]->getThreshold(), 0.1 + i * 0.15);
+			QVERIFY(qAbs(c().getFftCompression() - 1.3) < 1e-6);
+			QVERIFY(findItem(window->contentItem(), [](QQuickItem* i) {
+				return i->property("text").toString() == "1.3\nCompressor"; }));
+		};
+		check();
+		window->resize(1000, 600);
+		check();
+
+		// the sliders still work, and follow a changed value:
+		QQuickItem* slider = findItem(window->contentItem(), [](QQuickItem* i) {
+			return QString(i->metaObject()->className()).startsWith("SliderWithIndicator") && i->property("showIndicator").toBool(); });
+		QVERIFY(slider);
+		c().m_bassController->setThreshold(0.2);
+		QCOMPARE(slider->property("value").toDouble(), 0.2);
+		QPoint top = slider->mapToScene(QPointF(slider->width() / 2, 5)).toPoint();
+		QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, top);
+		QVERIFY(c().m_bassController->getThreshold() > 0.95);
+		QTest::mouseMove(window, top + QPoint(0, 40));
+		QTest::mouseMove(window, top + QPoint(0, 80));
+		QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, top + QPoint(0, 80));
+		QVERIFY(c().m_bassController->getThreshold() < 0.9);
+	}
+
 	void openWithoutError_data()
 	{
 		QTest::addColumn<QString>("name");

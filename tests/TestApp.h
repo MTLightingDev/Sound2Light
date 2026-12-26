@@ -27,6 +27,11 @@ struct TestAccess
 	static float tappedBpm(MainController& c) { return c.m_bpmTap.getBpm(); }
 	static bool bpmTimerIsActive(MainController& c) { return c.m_bpmUpdatetimer.isActive(); }
 
+	static void setInputName(MainController& c, const QString& name)
+	{
+		static_cast<QAudioInputWrapper*>(c.m_audioInput)->m_activeInputName = name;
+	}
+
 	// passes audio data to the app as if it was recorded
 	static void record(MainController& c, const QAudioFormat& format, const QByteArray& data)
 	{

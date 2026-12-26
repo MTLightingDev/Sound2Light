@@ -1,6 +1,6 @@
 # User guide
 
-Applies to version 0.0.4.0.0.0 from [this repository](../README.md). Older ETCLabs versions behave differently in places, see the [changelog](s2l_changelog.md).
+Applies to version 1.0.0 from [this repository](../README.md). Older ETCLabs versions behave differently in places, see the [changelog](s2l_changelog.md).
 
 - [How it works](#how-it-works)
 - [Main window](#main-window)

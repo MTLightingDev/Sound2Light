@@ -6,7 +6,7 @@
 - [Message syntax](#message-syntax)
 - [Transport details](#transport-details)
 
-Based on the source code. Commands and feedback marked † were also checked against a running build. It applies to version 0.0.4.0.0.0 and replaces the 2017 PDF manual, which differs in places.
+Based on the source code. Commands and feedback marked † were also checked against a running build. It applies to version 1.0.0 and replaces the 2017 PDF manual, which differs in places.
 
 ## Remote control commands
 

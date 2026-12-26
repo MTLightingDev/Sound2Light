@@ -1,0 +1,18 @@
+The macOS version also contains these libraries, which Qt uses. They are unmodified builds from Homebrew
+(https://formulae.brew.sh), where each formula names the source code it was built from.
+
+FreeType (libfreetype)       FreeType License, FreeType.txt
+                             Portions of this software are copyright (C) The FreeType Project (www.freetype.org).
+GLib (libglib, libgthread)   GNU LGPL, version 2.1 or later, LGPL-2.1.txt
+gettext (libintl)            GNU LGPL, version 2.1 or later, LGPL-2.1.txt
+libjpeg-turbo (libjpeg)      libjpeg-turbo.txt
+                             This software is based in part on the work of the Independent JPEG Group.
+libtiff                      libtiff.txt
+libpng                       libpng.txt
+libwebp                      libwebp.txt
+md4c                         md4c.txt
+PCRE2                        PCRE2.txt
+XZ Utils (liblzma)           xz.txt, 0BSD.txt
+Zstandard (libzstd)          zstd.txt
+
+The libraries with an LGPL license are separate files in Contents/Frameworks, which you may replace with your own build.
