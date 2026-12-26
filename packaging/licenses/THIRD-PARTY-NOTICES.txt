@@ -16,4 +16,6 @@ Sparkle (macOS version only)
   Source code: https://github.com/sparkle-project/Sparkle
 
 Sound2Light itself is available under the MIT license, see LICENSE.txt.
+  Copyright (c) 2016 Electronic Theatre Controls, Inc. (original software)
+  Copyright (c) 2025 Proactive LLC (changes)
 Source code: https://github.com/MTLightingDev/Sound2Light

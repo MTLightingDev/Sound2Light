@@ -77,10 +77,10 @@ Sound2Light was created at ETCLabs, Electronic Theatre Controls' open-source col
 ### Credits
 
 - **Original software:** Copyright (c) 2016 Electronic Theatre Controls, Inc. Written by Tim Henning and Hendrik Noeller at ETCLabs.
-- **Current maintenance:** [MTLightingDev](https://github.com/MTLightingDev) and contributors.
+- **Changes since the fork:** Copyright (c) 2025 Proactive LLC. Developed by [MTLightingDev](https://github.com/MTLightingDev).
 - **FFT:** the FFTReal library in `src/ffft/`, by Laurent de Soras.
 
-The original copyright and license notices are kept in [LICENSE.txt](LICENSE.txt) and in the source files. The MIT license requires them to stay in all copies, so keep them if you reuse this code.
+The code of Sound2Light is under the MIT license, see [LICENSE.txt](LICENSE.txt). This project has no connection to ETC, but it contains their code. The MIT license requires their copyright and license notices to stay in all copies, so keep both copyright lines if you reuse this code. Used libraries are listed in the [third-party notices](packaging/licenses/THIRD-PARTY-NOTICES.txt).
 
 ## Contributing
 

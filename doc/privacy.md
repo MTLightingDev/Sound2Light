@@ -26,7 +26,7 @@ The Windows version from the Microsoft Store is updated by the Store and does no
 
 The app connects to nothing else.
 
-The project website only opens, in your browser, if you click the link in the About window. The website is hosted by GitHub, which has its own [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+The project website and the pages on GitHub only open, in your browser, if you click a link in the Help menu or the About window. As with any website, their servers then see your IP address. GitHub has its own [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Files
 
