@@ -123,6 +123,15 @@ target_link_libraries(Sound2LightCore PUBLIC
     Qt5::Widgets
 )
 
+# Debug symbols for release builds. They are kept apart from the app, see "Debug symbols" in doc/building.md
+if(MSVC)
+    target_compile_options(Sound2LightCore PUBLIC $<$<CONFIG:Release>:/Zi>)
+    # /DEBUG turns the two optimizations off, so they have to be set again
+    target_link_options(Sound2LightCore PUBLIC $<$<CONFIG:Release>:/DEBUG> $<$<CONFIG:Release>:/OPT:REF> $<$<CONFIG:Release>:/OPT:ICF>)
+elseif(APPLE)
+    target_compile_options(Sound2LightCore PUBLIC $<$<CONFIG:Release>:-g>)
+endif()
+
 # Include directories
 target_include_directories(Sound2LightCore PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src

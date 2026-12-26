@@ -48,6 +48,8 @@ This page is for the version in this repository. ETC and ETCLabs do not support 
 
 ### Reporting a problem
 
+For a security problem, don't open a public issue. [Report it privately](https://github.com/MTLightingDev/Sound2Light/security/advisories/new) instead. For anything else:
+
 1. Open **Settings** and click **Save Diagnostic Report**. If the tool crashed, start it again first: the log of the previous run is kept. Version 1.0.0 doesn't have this button yet.
 2. Read the file. Addresses and your home folder are masked, but issues are public, so remove anything else you don't want to share.
 3. Open an [issue](https://github.com/MTLightingDev/Sound2Light/issues/new/choose) and drop the file into the form.

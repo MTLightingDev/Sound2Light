@@ -7,6 +7,8 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 
 - Added **Save Diagnostic Report** to the Settings. It saves a text file with a log that you can attach to an issue. The log stays on your computer and is never sent.
 
+- Releases now come with debug symbols, so that crash reports can be read
+
 ### Version 1.0.0 - December 2026
 
 First version of the independently maintained project.

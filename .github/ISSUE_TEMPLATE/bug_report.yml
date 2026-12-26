@@ -6,6 +6,8 @@ body:
     attributes:
       value: |
         Thank you for the report. **Issues are public.** Please leave out personal information, passwords and network addresses.
+
+        Please report security problems [privately](https://github.com/MTLightingDev/Sound2Light/security/advisories/new) instead.
   - type: textarea
     id: what-happened
     attributes:
