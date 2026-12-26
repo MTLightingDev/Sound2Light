@@ -1,6 +1,27 @@
+// Copyright (c) 2026 Proactive LLC
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+
 // The main window and all dialogs
 #include "TestApp.h"
 
+#include <QDesktopServices>
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QSignalSpy>
@@ -28,6 +49,7 @@ class TestDialogs : public QObject
 	std::unique_ptr<TestApp> m_app;
 	QTimer m_messageTimer;
 	QStringList m_messages;  // text of all message boxes, they are closed immediately
+	QStringList m_urls;  // addresses that would have been opened in the web browser
 	MainController& c() { return m_app->c; }
 
 	QObject* open(const QString& name, const QString& property = QString(), const QVariant& value = QVariant())
@@ -75,7 +97,20 @@ class TestDialogs : public QObject
 				bass->getOffMessage(), bass->getLevelMessage());
 	}
 
+	// returns the menu item with this text (without the "&" of the shortcut key)
+	static QObject* menuItem(QQuickWindow* window, const QString& text)
+	{
+		QObject* bar = window->property("menuBar").value<QObject*>();
+		if (!bar) return nullptr;
+		for (QObject* object : bar->findChildren<QObject*>()) {
+			if (object->property("shortcut").isValid() && object->property("text").toString().remove('&') == text) return object;
+		}
+		return nullptr;
+	}
+
 private slots:
+	void openUrl(const QUrl& url) { m_urls << url.toString(); }
+
 	void initTestCase()
 	{
 		connect(&m_messageTimer, &QTimer::timeout, this, [this] {
@@ -93,6 +128,8 @@ private slots:
 	{
 		m_messages.clear();
 		m_app.reset(new TestApp);
+		// closing the message about missing audio inputs quits the app, all later dialogs would close immediately:
+		m_app->engine->disconnect(qApp);
 		connect(&c(), SIGNAL(presetChanged()), &c(), SLOT(onPresetChanged()));
 	}
 	void cleanup() { m_app.reset(); }
@@ -250,6 +287,109 @@ private slots:
 		QTest::mouseMove(window, top + QPoint(0, 80));
 		QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, top + QPoint(0, 80));
 		QVERIFY(c().m_bassController->getThreshold() < 0.9);
+	}
+
+	void menuShortcuts()
+	{
+		c().savePresetAs(m_app->path("Show.s2l"));
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		auto* window = qobject_cast<QQuickWindow*>(m_app->engine->rootObjects().value(0));
+		QVERIFY(window);
+		window->requestActivate();
+		QVERIFY(QTest::qWaitForWindowActive(window));
+
+		auto key = [&](const char* text) { return QKeySequence(menuItem(window, text)->property("shortcut").toString(), QKeySequence::NativeText); };
+		QCOMPARE(key("Open..."), QKeySequence(Qt::CTRL + Qt::Key_O));
+		QCOMPARE(key("Save"), QKeySequence(Qt::CTRL + Qt::Key_S));
+		QCOMPARE(key("Save As..."), QKeySequence(Qt::CTRL + Qt::SHIFT + Qt::Key_S));
+
+		// Save writes to the loaded preset:
+		c().setFftCompression(1.7);
+		QVERIFY(c().getPresetChangedButNotSaved());
+		QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+		QTRY_VERIFY(!c().getPresetChangedButNotSaved());
+		QSettings saved(m_app->path("Show.s2l"), QSettings::IniFormat);
+		QVERIFY(qAbs(saved.value("fftCompression").toDouble() - 1.7) < 1e-6);
+
+		// Open and Save As show a file dialog, close it again:
+		QStringList titles;
+		QTimer closer;
+		connect(&closer, &QTimer::timeout, this, [&] {
+			auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+			if (!dialog) return;
+			titles << dialog->windowTitle();
+			dialog->reject();
+		});
+		closer.start(20);
+		QMetaObject::invokeMethod(menuItem(window, "Open..."), "trigger");
+		QTRY_COMPARE(titles, QStringList({"Open Preset"}));
+		QMetaObject::invokeMethod(menuItem(window, "Save As..."), "trigger");
+		QTRY_COMPARE(titles, QStringList({"Open Preset", "Save Preset As"}));
+
+		// Open asks first if there are unsaved changes:
+		c().setFftCompression(1.8);
+		QObject* question = window->property("menuBar").value<QObject*>()->property("unsavedChangesDialog").value<QObject*>();
+		QVERIFY(question);
+		QMetaObject::invokeMethod(menuItem(window, "Open..."), "trigger");
+		QTRY_VERIFY(question->property("visible").toBool());
+		QCOMPARE(titles.size(), 2);
+		QMetaObject::invokeMethod(question, "close");
+	}
+
+	// the keys used in an open menu must not change the tempo
+	void menuKeepsKeys()
+	{
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		auto* window = qobject_cast<QQuickWindow*>(m_app->engine->rootObjects().value(0));
+		QVERIFY(window);
+		window->requestActivate();
+		QVERIFY(QTest::qWaitForWindowActive(window));
+		QObject* bar = window->property("menuBar").value<QObject*>();
+		bool before = c().getAutoBpm();
+		bar->setProperty("menuIsOpen", true);
+		QTest::keyClick(window, Qt::Key_Escape);
+		QCOMPARE(c().getAutoBpm(), before);
+		bar->setProperty("menuIsOpen", false);
+		QTest::keyClick(window, Qt::Key_Escape);
+		QCOMPARE(c().getAutoBpm(), !before);
+	}
+
+	void links()
+	{
+		const QString website = "https://www.sound2light.app", repository = "https://github.com/MTLightingDev/Sound2Light";
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		auto* window = qobject_cast<QQuickWindow*>(m_app->engine->rootObjects().value(0));
+		QVERIFY(window);
+		m_urls.clear();
+		QDesktopServices::setUrlHandler("https", this, "openUrl");
+		for (const char* text : {"Sound2Light Website", "GitHub Repository", "User Guide"}) {
+			QObject* item = menuItem(window, text);
+			QVERIFY2(item, text);
+			QMetaObject::invokeMethod(item, "trigger");
+		}
+		QObject* about = menuItem(window, "About Sound2Light");
+		QVERIFY(about);
+		QMetaObject::invokeMethod(about, "trigger");
+		QObject* dialog = TestAccess::dialogs(c()).value("qrc:/qml/AboutDialog.qml");
+		QVERIFY(dialog);
+		// the window has no size without a screen:
+		contentItem(dialog)->window()->resize(600, 540);
+		contentItem(dialog)->setSize(QSizeF(600, 540));
+		QTest::qWait(100);
+		for (const char* text : {"www.Sound2Light.app", "GitHub Repository"}) {
+			QQuickItem* link = findByType(dialog, "LinkText", text);
+			QVERIFY2(link, text);
+			QPoint center = link->mapToScene(QPointF(link->width() / 2, link->height() / 2)).toPoint();
+			QTest::mouseClick(link->window(), Qt::LeftButton, Qt::NoModifier, center);
+		}
+		QDesktopServices::unsetUrlHandler("https");
+		QCOMPARE(m_urls, QStringList({website, repository, repository + "/blob/master/doc/user-guide.md", website, repository}));
+		// nothing is cut off:
+		QQuickItem* text = findItem(contentItem(dialog), [](QQuickItem* i) { return i->property("text").toString().startsWith("Turns live audio"); });
+		QVERIFY(text);
+		for (const char* owner : {"Electronic Theatre Controls", "Proactive LLC", "The Qt Company"}) QVERIFY(text->property("text").toString().contains(owner));
+		QVERIFY2(text->property("contentHeight").toDouble() <= text->height(),
+				 qPrintable(QString("%1 > %2").arg(text->property("contentHeight").toDouble()).arg(text->height())));
 	}
 
 	void openWithoutError_data()

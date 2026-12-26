@@ -5,6 +5,12 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 
 ### Next version
 
+- Added a menu bar with a **File** menu (Open, Save, Save As, Settings, Exit) and a **Help** menu, with the usual keyboard shortcuts of Windows, macOS and Linux
+
+- The About window links to [www.Sound2Light.app](https://www.sound2light.app), the GitHub repository and the licenses, and names the libraries that are used
+
+- Added the copyright of Proactive LLC for the changes since the fork. The copyright of ETC for the original software and the MIT license stay as they are.
+
 - Added **Save Diagnostic Report** to the Settings. It saves a text file with a log that you can attach to an issue. The log stays on your computer and is never sent.
 
 - Releases now come with debug symbols, so that crash reports can be read

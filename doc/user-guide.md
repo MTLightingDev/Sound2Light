@@ -31,6 +31,7 @@ A separate BPM detector finds the tempo and sends it to console effects.
 
 | Area | Contents |
 |---|---|
+| Menu bar | **File**: open and save presets, Settings, Exit. **Help**: this guide, troubleshooting, reporting a problem, website, GitHub repository, About. On a Mac it is at the top of the screen. |
 | Top left | BPM display and controls |
 | Top centre | Waveform (optional), status line, spectrum with the four bands |
 | Top right | Gain, Compressor, Auto Gain, Convert to dB, Low Solo Mode |
@@ -232,7 +233,7 @@ The button with the arrows at the bottom of the BPM area shrinks the window to t
 
 ## Presets
 
-Open **Presets** at the bottom left.
+Open **Presets** at the bottom left, or use the **File** menu to open and save presets.
 
 | Button | Action |
 |---|---|
@@ -260,5 +261,11 @@ Lists the last 1000 messages with their times. Tick **Incoming Messages** or **O
 |---|---|
 | Return | Tap tempo |
 | Escape | Turn **Auto BPM** on or off |
+| Ctrl/Cmd + O | Open a preset |
+| Ctrl/Cmd + S | Save the preset |
+| Ctrl/Cmd + Shift + S | Save the preset as a new file |
+| Cmd + , (Mac) | Settings |
+| F1, or Cmd + ? on a Mac | User guide |
+| Alt + F4 (Windows), Ctrl + Q (Linux), Cmd + Q (Mac) | Exit |
 | Ctrl/Cmd + drag a band | Change band width |
 | Two-finger pinch on a band | Change width or threshold |

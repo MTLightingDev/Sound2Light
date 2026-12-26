@@ -161,6 +161,9 @@ file(STRINGS src/versionInfo.h VERSION_LINE REGEX "VERSION_STRING")
 string(REGEX REPLACE ".*\"([0-9.]+)\".*" "\\1" APP_VERSION "${VERSION_LINE}")
 string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" APP_SHORT_VERSION "${APP_VERSION}")
 
+# Shown in the file properties. The MIT license requires the line of ETC to stay.
+set(APP_COPYRIGHT "Copyright (c) 2016 Electronic Theatre Controls, Inc. Copyright (c) 2025 Proactive LLC")
+
 if(APPLE)
     set(APP_ICON ${CMAKE_CURRENT_SOURCE_DIR}/src/images/icons/sound2light.icns)
     target_sources(${PROJECT_NAME} PRIVATE ${APP_ICON})
@@ -217,8 +220,10 @@ if(APPLE)
     set(PACKAGED_TARGET $<TARGET_BUNDLE_DIR:${PROJECT_NAME}>)
     set(PACKAGE_SCRIPT packaging/macos/Package.cmake)
 elseif(WIN32)
-    # use the app icon and don't open a console window:
-    target_sources(${PROJECT_NAME} PRIVATE packaging/windows/Sound2Light.rc)
+    # use the app icon, set the file properties and don't open a console window:
+    string(REPLACE "." "," RC_VERSION "${APP_SHORT_VERSION}.0")
+    configure_file(packaging/windows/Sound2Light.rc.in ${CMAKE_CURRENT_BINARY_DIR}/Sound2Light.rc @ONLY)
+    target_sources(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/Sound2Light.rc)
     set_target_properties(${PROJECT_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
     set(PACKAGED_TARGET $<TARGET_FILE:${PROJECT_NAME}>)
     set(PACKAGE_SCRIPT packaging/windows/Package.cmake)

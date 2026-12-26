@@ -2,7 +2,9 @@
     <qresource prefix="/">
         <file>qml/AboutDialog.qml</file>
         <file>qml/BandpassPreviewInSpectrum.qml</file>
+        <file>qml/links.js</file>
         <file>qml/main.qml</file>
+        <file>qml/MainMenuBar.qml</file>
         <file>qml/NoInputDeviceDialog.qml</file>
         <file>qml/InputNotOpenedDialog.qml</file>
         <file>qml/OscMessageDialog.qml</file>
@@ -19,12 +21,14 @@
         <file>qml/style/DarkButton.qml</file>
         <file>qml/style/DarkCheckBox.qml</file>
         <file>qml/style/DarkComboBox.qml</file>
+        <file>qml/style/DarkMenuBar.qml</file>
         <file>qml/style/DarkRadioButton.qml</file>
         <file>qml/style/DarkSpinBox.qml</file>
         <file>qml/style/DarkSplitView.qml</file>
         <file>qml/style/DarkTabView.qml</file>
         <file>qml/style/DarkTextField.qml</file>
         <file>qml/style/GreyText.qml</file>
+        <file>qml/style/LinkText.qml</file>
         <file>qml/style/SliderWithIndicator.qml</file>
         <file>qml/style/CenterLabel.qml</file>
         <file>qml/PresetsDialog.qml</file>

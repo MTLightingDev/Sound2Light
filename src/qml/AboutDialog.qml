@@ -1,4 +1,5 @@
 // Copyright (c) 2016 Electronic Theatre Controls, Inc., http://www.etcconnect.com
+// Copyright (c) 2025 Proactive LLC
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -23,15 +24,16 @@ import QtQuick.Controls 1.4
 import QtQuick.Dialogs 1.2
 
 import "style"  // import all files in style dir
+import "links.js" as Links
 
 // ---------------------------- About Dialog ----------------------
 Dialog {
 	id: dialog
-	title: "About"
+	title: "About Sound2Light"
 
 	contentItem: Item {
 		implicitWidth: 600
-		implicitHeight: 400
+		implicitHeight: 540
 
 		DarkBlueStripedBackground {}
 
@@ -42,7 +44,7 @@ Dialog {
 
 			Row {
 				width: parent.width
-				height: parent.height - 40
+				height: parent.height - 30*2 - 40
 
 				// ------------------------ Left Area with Text --------------------
 				Column {
@@ -64,15 +66,23 @@ Dialog {
 					}
 					GreyText {
 						width: parent.width - 20
-						height: 200
+						height: parent.height - 70
 						font.pointSize: 10
+						fontSizeMode: Text.Fit  // the text is longer with some fonts
+						minimumPointSize: 6
 						wrapMode: Text.WordWrap
 						verticalAlignment: Text.AlignTop
+						// the LGPL requires the notice about Qt, because this window shows a copyright notice
 						text: "Turns live audio into OSC messages for lighting consoles.\n\n"
 							+ "Independently maintained continuation of the original Sound2Light by ETCLabs, "
 							+ "created by Tim Henning and Hendrik Noeller.\n\n"
-							+ "Copyright © 2016 Electronic Theatre Controls, Inc.\n\n"
-							+ "Unofficial software, not made or supported by ETC."
+							+ "Copyright © 2016 Electronic Theatre Controls, Inc. (original software)\n"
+							+ "Copyright © 2025 Proactive LLC, Billings, Montana, USA (changes)\n"
+							+ "Developed by MTLightingDev. Available under the MIT License.\n\n"
+							+ "Unofficial software, not made or supported by ETC.\n\n"
+							+ "Uses Qt 5.15, Copyright © The Qt Company Ltd. and other contributors, "
+							+ "under the GNU LGPL version 3, and FFTReal by Laurent de Soras. "
+							+ "The license texts are included with the app and linked below."
 					}
 				}
 
@@ -90,46 +100,57 @@ Dialog {
 						anchors.centerIn: parent
 						MouseArea {
 							anchors.fill: parent
-							onClicked: Qt.openUrlExternally("https://github.com/MTLightingDev/Sound2Light")
+							cursorShape: Qt.PointingHandCursor
+							onClicked: Qt.openUrlExternally(Links.WEBSITE)
 						}
 					}
 				}
 			}
 
-			// --------------- Bottom Area with OK Button and Copyright notes -------------
+			// ------------------------------- Links ---------------------------
 			Row {
-				id: bottomRow
 				width: parent.width
-				height: 40
-				GreyText {
+				height: 30
+				LinkText {
 					height: parent.height
-					width: parent.width * 0.4
-					text: "Project website"
-					font.underline: true
-					verticalAlignment: Text.AlignBottom
-					horizontalAlignment: Text.AlignHCenter
-					MouseArea {
-						anchors.fill: parent
-						onClicked: Qt.openUrlExternally("https://github.com/MTLightingDev/Sound2Light")
-					}
+					width: parent.width / 2
+					text: "www.Sound2Light.app"
+					url: Links.WEBSITE
 				}
-				DarkButton {
+				LinkText {
 					height: parent.height
-					width: parent.width * 0.2
-					text: "OK"
-					onClicked: {
-						dialog.close()
-						controller.dialogIsClosed(dialog)
-					}
+					width: parent.width / 2
+					text: "GitHub Repository"
+					url: Links.REPOSITORY
 				}
-				GreyText {
+			}
+			Row {
+				width: parent.width
+				height: 30
+				LinkText {
 					height: parent.height
-					width: parent.width * 0.4
+					width: parent.width / 2
 					text: "MIT License"
-					verticalAlignment: Text.AlignBottom
-					horizontalAlignment: Text.AlignHCenter
+					url: Links.LICENSE
 				}
+				LinkText {
+					height: parent.height
+					width: parent.width / 2
+					text: "Third-Party Licenses"
+					url: Links.THIRD_PARTY_LICENSES
+				}
+			}
 
+			// ------------------------------ OK Button ------------------------
+			DarkButton {
+				height: 40
+				width: parent.width * 0.2
+				anchors.horizontalCenter: parent.horizontalCenter
+				text: "OK"
+				onClicked: {
+					dialog.close()
+					controller.dialogIsClosed(dialog)
+				}
 			}
 		}
 	}

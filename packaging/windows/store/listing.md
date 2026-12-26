@@ -103,7 +103,7 @@ audio trigger
 ## Copyright and trademark info
 
 ```text
-Copyright (c) 2016 Electronic Theatre Controls, Inc. Maintained by MTLightingDev and contributors.
+Copyright (c) 2016 Electronic Theatre Controls, Inc. Copyright (c) 2025 Proactive LLC. Developed by MTLightingDev.
 ```
 
 ## Additional license terms
