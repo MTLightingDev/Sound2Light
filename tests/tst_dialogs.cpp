@@ -3,6 +3,23 @@
 
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QSignalSpy>
+
+// An audio input that can be opened or not
+struct FakeInput : AudioInputInterface
+{
+	bool works = false;
+	QStringList opened;  // names passed to setInputByName()
+
+	using AudioInputInterface::AudioInputInterface;
+	QStringList getAvailableInputs() const override { return {"Fake"}; }
+	QString getDefaultInputName() const override { return "Fake"; }
+	QString getActiveInputName() const override { return opened.value(opened.size() - 1); }
+	void setInputByName(const QString& name) override { opened << name; }
+	bool isOpen() const override { return works && !opened.isEmpty(); }
+	qreal getVolume() const override { return 1; }
+	void setVolume(const qreal&) override {}
+};
 
 class TestDialogs : public QObject
 {
@@ -125,6 +142,42 @@ private slots:
 		QVERIFY(text.contains("Console type: Eos"));
 		QVERIFY(text.contains("Protocol: UDP"));
 		QVERIFY(!text.contains("10.1.2.3"));
+	}
+
+	// Once a name was saved, the app started without audio and without telling the user
+	void savedInputCannotBeOpened()
+	{
+		{
+			QSettings settings;
+			settings.setValue("formatVersion", SETTINGS_FORMAT_VERSION);
+			settings.setValue("inputDeviceName", "Unplugged");
+		}
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		QSignalSpy quit(m_app->engine.get(), SIGNAL(quit()));
+		const QString url = "qrc:/qml/InputNotOpenedDialog.qml";
+
+		// the real input, there are no audio devices in the tests:
+		c().initAudioInput();
+		QTRY_COMPARE(m_messages, QStringList({"The audio input could not be opened."}));
+		QTest::qWait(100);
+
+		// trying again without success shows the message again:
+		auto* input = new FakeInput(TestAccess::buffer(c()));
+		TestAccess::setAudioInput(c(), input);
+		QMetaObject::invokeMethod(TestAccess::dialogs(c()).value(url), "accepted");
+		QTRY_COMPARE(m_messages.size(), 2);
+		QTest::qWait(100);
+
+		// and with success it doesn't:
+		input->works = true;
+		QMetaObject::invokeMethod(TestAccess::dialogs(c()).value(url), "accepted");
+		QTest::qWait(200);
+		QCOMPARE(m_messages.size(), 2);
+		QCOMPARE(input->opened, QStringList({"Unplugged", "Unplugged"}));
+
+		// the app can still be used without audio:
+		QCOMPARE(quit.count(), 0);
+		QSettings().clear();
 	}
 
 	void mainWindow()

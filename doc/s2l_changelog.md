@@ -9,6 +9,8 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 
 - Releases now come with debug symbols, so that crash reports can be read
 
+- Fixed: the tool started without audio and without a message if the saved audio input could not be opened
+
 ### Version 1.0.0 - December 2026
 
 First version of the independently maintained project.

@@ -49,6 +49,7 @@ public:
 
 	QString getActiveInputName() const override { return m_activeInputName; }
 	void setInputByName(const QString& name) override;
+	bool isOpen() const override { return m_audioIODevice != nullptr; }
 
 	qreal getVolume() const override;
 	void setVolume(const qreal& value) override;

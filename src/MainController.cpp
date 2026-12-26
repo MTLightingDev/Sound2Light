@@ -213,6 +213,10 @@ void MainController::initAudioInput()
 		// otherwise set the new input by its name:
 		m_audioInput->setInputByName(inputDeviceName);
 		emit inputChanged();
+		if (!m_audioInput->isOpen()) {
+			// the saved input may be unplugged, everything else still works without it:
+			openDialog("qrc:/qml/InputNotOpenedDialog.qml");
+		}
 	}
 
 	// start FFT update timer:

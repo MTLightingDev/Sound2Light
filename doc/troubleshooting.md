@@ -20,6 +20,7 @@ This page is for the version in this repository. ETC and ETCLabs do not support 
 
 ### No spectrum, or it does not move
 
+- "The audio input could not be opened" when the tool starts: connect the device and click **Retry**. **Close** continues without audio.
 - Open Settings and choose the right **Input**.
 - Check the input level and mute in the operating system.
 - Allow microphone access for the app in the Windows or macOS privacy settings. On macOS, restart the tool afterwards.

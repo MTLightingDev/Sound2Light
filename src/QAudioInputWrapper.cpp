@@ -126,6 +126,11 @@ void QAudioInputWrapper::setInputByName(const QString &inputName)
     m_audioInput = new QAudioInput(selectedDevice, m_actualAudioFormat, this);
     m_audioInput->setVolume(1.0);
     m_audioIODevice = m_audioInput->start();
+    if (!m_audioIODevice) {
+        // for example if the device was unplugged, or the system doesn't allow access to the microphone
+        qWarning() << "The audio input could not be opened, error" << m_audioInput->error();
+        return;
+    }
     connect(m_audioIODevice, &QIODevice::readyRead, this, &QAudioInputWrapper::audioDataReady);
 }
 
