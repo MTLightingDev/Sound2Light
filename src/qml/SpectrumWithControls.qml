@@ -267,6 +267,8 @@ Row {
 					width: parent.width
 					height: 40
 					font.pointSize: 10
+					fontSizeMode: Text.HorizontalFit  // the label is wider than its column with some fonts
+					minimumPointSize: 6
 					horizontalAlignment: Text.AlignHCenter
 					verticalAlignment: Text.AlignVCenter
 				}
