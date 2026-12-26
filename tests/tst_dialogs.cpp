@@ -1,6 +1,7 @@
 // The main window and all dialogs
 #include "TestApp.h"
 
+#include <QFileDialog>
 #include <QMessageBox>
 
 class TestDialogs : public QObject
@@ -78,6 +79,53 @@ private slots:
 		connect(&c(), SIGNAL(presetChanged()), &c(), SLOT(onPresetChanged()));
 	}
 	void cleanup() { m_app.reset(); }
+
+	// This has to be the first test: the message about a missing audio input quits the app, and after that
+	// file dialogs return immediately.
+	void saveDiagnosticReport()
+	{
+		c().initBeforeQmlIsLoaded();
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		c().setOscIpAddress("10.1.2.3");
+		QObject* dialog = open("SettingsDialog");
+		QQuickItem* button = findByType(dialog, "DarkButton", "Save Diagnostic Report");
+		QVERIFY(button);
+		// the layout has a fixed height, so all buttons have to fit:
+		QQuickItem* ok = findByType(dialog, "DarkButton", "OK");
+		QVERIFY(ok);
+		for (bool tcp : {true, false}) {
+			c().setUseTcp(tcp);
+			QTest::qWait(50);
+			QVERIFY(ok->mapToItem(contentItem(dialog), QPointF(0, ok->height())).y() <= contentItem(dialog)->height());
+		}
+
+		// the button asks for a file name first:
+		bool asked = false;
+		QTimer cancel;
+		connect(&cancel, &QTimer::timeout, this, [&] {
+			for (QWidget* widget : QApplication::topLevelWidgets()) {
+				auto* files = qobject_cast<QFileDialog*>(widget);
+				if (!files || !files->isVisible()) continue;
+				asked = true;
+				files->reject();
+			}
+		});
+		cancel.start(20);
+		QMetaObject::invokeMethod(button, "clicked");
+		QTRY_VERIFY(asked);
+		QVERIFY(m_messages.isEmpty());
+
+		const QString fileName = m_app->path("report.txt");
+		c().saveDiagnosticReportAs(fileName);
+		QVERIFY(m_messages.join(" ").contains("Nothing was sent"));
+
+		QFile file(fileName);
+		QVERIFY(file.open(QIODevice::ReadOnly));
+		const QString text = QString::fromUtf8(file.readAll());
+		QVERIFY(text.contains("Console type: Eos"));
+		QVERIFY(text.contains("Protocol: UDP"));
+		QVERIFY(!text.contains("10.1.2.3"));
+	}
 
 	void mainWindow()
 	{

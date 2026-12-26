@@ -118,6 +118,9 @@ void QAudioInputWrapper::setInputByName(const QString &inputName)
         m_actualAudioFormat = m_desiredAudioFormat;
     }
 
+    // without the name of the device, it can contain the name of a person:
+    qInfo() << "Audio input format:" << m_actualAudioFormat;
+
     // create new input:
     m_activeInputName = selectedDevice.deviceName();
     m_audioInput = new QAudioInput(selectedDevice, m_actualAudioFormat, this);

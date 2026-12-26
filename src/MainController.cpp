@@ -20,6 +20,7 @@
 
 #include "MainController.h"
 
+#include "DiagnosticLog.h"
 #include "QAudioInputWrapper.h"
 #include "TriggerGenerator.h"
 #include "TriggerGuiController.h"
@@ -330,7 +331,7 @@ void MainController::setBPMActive(bool value) {
 void MainController::setAutoBpm(bool value) {
     if (value == m_autoBpm) return;
     m_autoBpm = value;
-    qDebug() << m_autoBpm;
+    qDebug() << "Auto BPM:" << m_autoBpm;
     m_bpm.setTransmitBpm(m_autoBpm);
     setBPMActive(m_autoBpm || m_waveformVisible);
     emit autoBpmChanged();
@@ -606,7 +607,8 @@ bool MainController::savePresetAs(const QString &constFileName, bool isAutosave)
 	// write the file now to check if this is successful:
 	settings.sync();
 	if (settings.status() != QSettings::NoError) {
-		qWarning() << "Preset could not be saved:" << fileName;
+		// without the file name, because this ends up in the diagnostic report
+		qWarning() << (isAutosave ? "Autosave" : "Preset") << "could not be saved, status" << settings.status();
 		return false;
 	}
 
@@ -769,6 +771,38 @@ void MainController::showLoadingError(const QString& details)
 	qWarning() << "Could not load part of the user interface:" << details;
 	QMessageBox::critical(0, tr("Sound2Light"),
 						  tr("This window could not be loaded. The installation may be incomplete.") + "\n\n" + details);
+}
+
+void MainController::saveDiagnosticReport()
+{
+	QString fileName = QFileDialog::getSaveFileName(0, tr("Save Diagnostic Report"),
+		QDir::homePath() + "/Sound2Light-diagnostics.txt", tr("Text Files (*.txt)"));
+	if (!fileName.isEmpty()) saveDiagnosticReportAs(fileName);
+}
+
+void MainController::saveDiagnosticReportAs(const QString& fileName)
+{
+	// Current values, because the settings file is only written on exit.
+	// The console address, preset path and input name are left out on purpose.
+	QVariantMap state;
+	state["Console type"] = getConsoleType();
+	state["OSC output enabled"] = getOscEnabled();
+	state["OSC input enabled"] = getOscInputEnabled();
+	state["Protocol"] = getUseTcp() ? (getUseOsc_1_1() ? "TCP 1.1" : "TCP 1.0") : "UDP";
+	state["UDP Tx port"] = getOscUdpTxPort();
+	state["UDP Rx port"] = getOscUdpRxPort();
+	state["TCP port"] = getOscTcpPort();
+	state["Auto Gain"] = getAgcEnabled();
+	state["Auto BPM"] = getAutoBpm();
+	state["Low Solo Mode"] = getLowSoloMode();
+
+	QString error;
+	if (DiagnosticLog::saveReport(fileName, state, &error)) {
+		QMessageBox::information(0, tr("Sound2Light"),
+			tr("The report was saved. Nothing was sent.\n\nPlease read it before you attach it to an issue, because issues are public."));
+	} else {
+		QMessageBox::warning(0, tr("Sound2Light"), tr("The report could not be saved: %1").arg(error));
+	}
 }
 
 void MainController::dialogIsClosed(QObject *dialog)

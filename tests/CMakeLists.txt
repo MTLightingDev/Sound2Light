@@ -1,7 +1,7 @@
 find_package(Qt5 REQUIRED COMPONENTS Test)
 
 # Each suite is a separate program, so that a crash doesn't hide the results of the others.
-foreach(SUITE osc triggers presets dialogs audio)
+foreach(SUITE osc triggers presets dialogs audio diagnostics)
     add_executable(tst_${SUITE} tst_${SUITE}.cpp TestApp.h)
     target_link_libraries(tst_${SUITE} PRIVATE Sound2LightCore Qt5::Test)
     add_test(NAME ${SUITE} COMMAND tst_${SUITE})

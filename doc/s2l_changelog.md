@@ -3,6 +3,10 @@
 
 Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [this repository](https://github.com/MTLightingDev/Sound2Light), which continues the abandoned original.
 
+### Next version
+
+- Added **Save Diagnostic Report** to the Settings. It saves a text file with a log that you can attach to an issue. The log stays on your computer and is never sent.
+
 ### Version 1.0.0 - December 2026
 
 First version of the independently maintained project.

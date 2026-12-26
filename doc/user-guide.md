@@ -67,6 +67,7 @@ The receive dot flashes green when a valid message arrives. With UDP the send do
 | OSC UDP Rx Port | Shown for UDP. The port the console **sends** to. Default 8000. |
 | Console Type | `Eos`, `Cobalt 7.2`, `Cobalt 7.3+`, `ColorSource` or `Hog 4`. Decides which message templates you are offered. Messages already assigned are not changed. |
 | Input | The audio device to listen to |
+| Save Diagnostic Report | Saves a text file that helps to find the cause of a problem. Nothing is sent. See [Reporting a problem](troubleshooting.md#reporting-a-problem). |
 
 Console-side settings are in [Console setup](console-setup.md).
 

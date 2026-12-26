@@ -48,6 +48,7 @@ set(SOURCES
     src/BPMDetector.cpp
     src/BPMOscControler.cpp
     src/BPMTapDetector.cpp
+    src/DiagnosticLog.cpp
 )
 
 # Header files
@@ -95,6 +96,7 @@ set(HEADERS
     src/BPMDetector.h
     src/BPMOscControler.h
     src/BPMTapDetector.h
+    src/DiagnosticLog.h
 )
 
 # Resource files
