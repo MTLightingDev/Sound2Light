@@ -25,6 +25,8 @@ endif()
 # the licenses require their texts to be part of every copy:
 set(SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/../..")
 file(COPY "${SOURCE_DIR}/LICENSE.txt" "${SOURCE_DIR}/packaging/licenses" DESTINATION "${PACKAGE_DIR}")
+# the source files carry the notice of 2018, which differs from LICENSE.txt in the year:
+configure_file("${SOURCE_DIR}/src/LICENSE.txt" "${PACKAGE_DIR}/LICENSE-source.txt" COPYONLY)
 
 set(ZIP "${OUTPUT_DIR}/Sound2Light_${VERSION}_Windows.zip")
 file(REMOVE "${ZIP}")

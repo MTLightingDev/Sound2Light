@@ -160,6 +160,8 @@ endif()
 file(STRINGS src/versionInfo.h VERSION_LINE REGEX "VERSION_STRING")
 string(REGEX REPLACE ".*\"([0-9.]+)\".*" "\\1" APP_VERSION "${VERSION_LINE}")
 string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" APP_SHORT_VERSION "${APP_VERSION}")
+# configure again when the version changes, so that the packages get the new one:
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/versionInfo.h)
 
 # Shown in the file properties. The MIT license requires the line of ETC to stay.
 set(APP_COPYRIGHT "Copyright (c) 2016 Electronic Theatre Controls, Inc. Copyright (c) 2025 Proactive LLC")

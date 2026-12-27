@@ -3,7 +3,7 @@
 
 Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [this repository](https://github.com/MTLightingDev/Sound2Light), which continues the abandoned original.
 
-### Next version
+### Version 1.0.4 - December 2026
 
 - Added a menu bar with a **File** menu (Open, Save, Save As, Settings, Exit) and a **Help** menu, with the usual keyboard shortcuts of Windows, macOS and Linux
 
