@@ -354,6 +354,31 @@ private slots:
 		QSettings().clear();
 	}
 
+	void graphicsSetting()
+	{
+		const QByteArray environment = qgetenv("QT_OPENGL");
+		qunsetenv("QT_OPENGL");
+		QSettings().remove("useOpenGl");
+		QVERIFY(!c().getUseOpenGl());
+		QVERIFY(MainController::shouldUseDirect3D());
+
+		QQuickItem* box = findItem(contentItem(open("SettingsDialog")), [](QQuickItem* i) { return i->objectName() == "graphics"; });
+		QVERIFY(box);
+		QCOMPARE(box->property("currentIndex").toInt(), 0);
+		QVERIFY(!QSettings().contains("useOpenGl"));  // opening the dialog changes nothing
+		box->setProperty("currentIndex", 1);
+		QVERIFY(c().getUseOpenGl());
+		QVERIFY(!MainController::shouldUseDirect3D());
+
+		// Qt's own variable has priority:
+		box->setProperty("currentIndex", 0);
+		QVERIFY(MainController::shouldUseDirect3D());
+		qputenv("QT_OPENGL", "desktop");
+		QVERIFY(!MainController::shouldUseDirect3D());
+		environment.isEmpty() ? qunsetenv("QT_OPENGL") : qputenv("QT_OPENGL", environment);
+		QSettings().clear();
+	}
+
 	// both ways to draw a graph, with and without graphics card
 	void graphs()
 	{

@@ -287,6 +287,13 @@ public slots:
     bool getWaveformVisible() { return m_waveformVisible; }
     void setWaveformVisible(bool value);
 
+    // Windows only: set/get if the window is drawn with OpenGL instead of Direct3D
+    // - Direct3D is the default, because some OpenGL drivers keep a processor core busy
+    // - is saved immediately, but only used at the next start
+    // - belongs to the computer and not to the preset
+    bool getUseOpenGl() const;
+    void setUseOpenGl(bool value);
+
     // set/get if the graphs and level indicators are shown
     // - belongs to the computer and not to the preset
     bool getLiveView() const { return m_liveView; }
@@ -396,6 +403,11 @@ private:
 
 	// checks if settings format is valid
 	bool settingsFormatIsValid(QSettings& settings) const;
+
+public:
+	// Windows only: returns if this start should use Direct3D (Qt translates OpenGL to it with ANGLE)
+	// - the environment variable QT_OPENGL of Qt has priority over the setting
+	static bool shouldUseDirect3D();
 
 private slots:
 	// sends current state via OSC if connection changed

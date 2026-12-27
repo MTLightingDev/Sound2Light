@@ -42,7 +42,7 @@ Dialog {
 
 	contentItem: Item {
 		implicitWidth: 270
-		implicitHeight: 430
+		implicitHeight: graphicsRow.visible ? 480 : 430
 
 		DarkBlueStripedBackground {}
 
@@ -226,7 +226,7 @@ Dialog {
 			ExclusiveGroup { id: inputListGroup }
 			ScrollView {
 				width: parent.width
-				height: parent.height - 40*2 - 30*6 - 20 - (udpTxPort.visible ? 30 : 0)
+				height: parent.height - 40*2 - 30*6 - 20 - (udpTxPort.visible ? 30 : 0) - (graphicsRow.visible ? 50 : 0)
 				ListView {
 					id: inputList
 					model: controller.getAvailableInputs()
@@ -252,6 +252,42 @@ Dialog {
 						}
 					}
 				}
+			}
+
+			// ----------------------- Graphics (Windows only) ----------------------
+			Row {
+				id: graphicsRow
+				width: parent.width
+				height: visible ? 30 : 0
+				visible: Qt.platform.os === "windows"
+
+				CenterLabel {
+					width: parent.width  * 0.5
+					height: parent.height
+					text: "Graphics:"
+				}
+
+				DarkComboBox {
+					objectName: "graphics"
+					property bool initialized: false
+					width: parent.width  * 0.5
+					height: parent.height
+					model: ["Direct3D", "OpenGL"]
+					Component.onCompleted: {
+						currentIndex = controller.getUseOpenGl() ? 1 : 0
+						initialized = true
+					}
+					onCurrentIndexChanged: if (initialized) controller.setUseOpenGl(currentIndex === 1)
+				}
+			}
+			GreyText {
+				width: parent.width
+				height: visible ? 20 : 0
+				visible: graphicsRow.visible
+				text: "A change applies at the next start"
+				font.pointSize: 8
+				horizontalAlignment: Text.AlignRight
+				verticalAlignment: Text.AlignVCenter
 			}
 
 			// ----------------------- OK, About and Report Button ----------------------

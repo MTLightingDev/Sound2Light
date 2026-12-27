@@ -94,6 +94,8 @@ Every change on the screen draws the whole window again, so the number of redraw
 
 `PlotItem` gives its graph to the graphics card as triangles. The `software` backend of Qt Quick, which the tests and the Store screenshots use, can't draw these, so `PlotItem` paints a picture there. Change both if you change how a graph looks.
 
+On Windows, `main()` asks Qt for Direct3D (`AA_UseOpenGLES`, through the ANGLE libraries of Qt) unless the user has chosen OpenGL. Some OpenGL drivers keep a processor core busy however little is drawn. This was measured with an NVIDIA driver over Remote Desktop. With OpenGL chosen, Qt still falls back by itself if the driver is not good enough.
+
 ### Settings
 
 `QSettings` in INI format stores both the application settings and presets. `savePresetIndependentSettings()` handles the settings for the computer, and `savePresetAs()` and `loadPreset()` handle presets. The keys are listed in [Files and preset format](file-formats.md).

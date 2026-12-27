@@ -68,6 +68,7 @@ The receive dot flashes green when a valid message arrives. With UDP the send do
 | OSC UDP Rx Port | Shown for UDP. The port the console **sends** to. Default 8000. |
 | Console Type | `Eos`, `Cobalt 7.2`, `Cobalt 7.3+`, `ColorSource` or `Hog 4`. Decides which message templates you are offered. Messages already assigned are not changed. |
 | Input | The audio device to listen to |
+| Graphics | Windows only. `Direct3D` (the default) or `OpenGL`. Applies at the next start. Try the other one if the window stays empty or flickers, or if the tool uses a lot of processing power. |
 | Save Diagnostic Report | Saves a text file that helps to find the cause of a problem. Nothing is sent. See [Reporting a problem](troubleshooting.md#reporting-a-problem). |
 
 Console-side settings are in [Console setup](console-setup.md).
@@ -251,7 +252,7 @@ Open **Presets** at the bottom left, or use the **File** menu to open and save p
 
 **Saved in a preset:** gain, compressor, Auto Gain, dB conversion, Low Solo Mode, console type, all trigger settings and messages, mute states, BPM range, targets, manual tempo, Auto BPM and waveform display.
 
-**Not saved in a preset:** IP address, ports, protocol, audio input, OSC Output, OSC Input, OSC Monitor filters, Live View and window size. These belong to the computer and are remembered separately.
+**Not saved in a preset:** IP address, ports, protocol, audio input, OSC Output, OSC Input, OSC Monitor filters, Live View, Graphics and window size. These belong to the computer and are remembered separately.
 
 The current state is saved when the tool closes and restored the next time it starts, even if you did not save a preset.
 

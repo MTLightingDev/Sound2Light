@@ -35,16 +35,20 @@
 
 
 int main(int argc, char *argv[]) {
-    QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
-    QApplication app(argc, argv);
-	#ifndef Q_OS_MACOS  // macOS uses the sharper icon of the app bundle
-	app.setWindowIcon(QIcon(":/images/icons/sound2light.ico"));
-	#endif
-
 	// these parameters are used by QSettings:
 	QCoreApplication::setOrganizationName("ETC");
 	QCoreApplication::setApplicationName("Sound2Light");
 	QSettings::setDefaultFormat(QSettings::IniFormat);
+
+    QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
+	#ifdef Q_OS_WIN
+	// Without this attribute, Qt uses OpenGL if the driver is good enough. It has to be set before the app is created.
+	if (MainController::shouldUseDirect3D()) QApplication::setAttribute(Qt::AA_UseOpenGLES);
+	#endif
+    QApplication app(argc, argv);
+	#ifndef Q_OS_MACOS  // macOS uses the sharper icon of the app bundle
+	app.setWindowIcon(QIcon(":/images/icons/sound2light.ico"));
+	#endif
 
 	// the names above decide the folder of the log:
 	DiagnosticLog::install(VERSION_STRING);

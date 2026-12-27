@@ -332,6 +332,18 @@ void MainController::setLiveView(bool value) {
     emit liveViewChanged();
 }
 
+bool MainController::getUseOpenGl() const {
+    return QSettings().value("useOpenGl", false).toBool();
+}
+
+void MainController::setUseOpenGl(bool value) {
+    QSettings().setValue("useOpenGl", value);
+}
+
+bool MainController::shouldUseDirect3D() {
+    return qEnvironmentVariableIsEmpty("QT_OPENGL") && !QSettings().value("useOpenGl", false).toBool();
+}
+
 void MainController::updateDisplayTimer() {
     bool windowIsVisible = true;
     if (!m_qmlEngine->rootObjects().isEmpty()) {
@@ -788,6 +800,11 @@ void MainController::saveDiagnosticReportAs(const QString& fileName)
 	state["Auto BPM"] = getAutoBpm();
 	state["Low Solo Mode"] = getLowSoloMode();
 	state["Live View"] = getLiveView();
+	#ifdef Q_OS_WIN
+	state["Graphics setting"] = getUseOpenGl() ? "OpenGL" : "Direct3D";
+	state["Direct3D requested at start"] = QCoreApplication::testAttribute(Qt::AA_UseOpenGLES);
+	state["QT_OPENGL"] = qEnvironmentVariable("QT_OPENGL", "not set");
+	#endif
 
 	QString error;
 	if (DiagnosticLog::saveReport(fileName, state, &error)) {

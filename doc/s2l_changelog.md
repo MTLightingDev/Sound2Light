@@ -9,6 +9,8 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 
 - Added **Live View** (check box and **View** menu, Ctrl/Cmd + L). Switch it off to hide the graphs and level indicators. Each trigger is then shown as a field that says if it is enabled and lights up while it is active, which needs very little processing power.
 
+- Windows: the window is now drawn with Direct3D, because some OpenGL drivers keep a processor core busy. You can switch to OpenGL with **Graphics** in the Settings.
+
 - Triggers are checked at more even intervals, because drawing takes less time
 
 ### Version 1.0.4 - December 2026
