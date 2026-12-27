@@ -2,7 +2,11 @@
 # Creates a macOS release: a DMG for the GitHub release, and an update for installed copies (Sparkle).
 #
 #   packaging/macos/release.sh build     tests, builds, signs and notarizes. Nothing is published.
+#   packaging/macos/release.sh check     tells if "publish" can start. Nothing is published.
 #   packaging/macos/release.sh publish   uploads exactly the files made by "build"
+#
+# "publish" only works after the release pull request was merged, all tests passed and GitHub created the tag, and only
+# if the app was built from the same files as the tag. GitHub then takes the DMG from the bucket for its release.
 #
 # The version is VERSION_STRING in src/versionInfo.h, the release notes are doc/releases/<version>.md.
 # The results are in release/. See "Making a release" in doc/building.md for the setup.
@@ -19,7 +23,25 @@ OUT="release/$VERSION"
 DMG="$OUT/Sound2Light_${VERSION}_macOS_arm64.dmg"
 SYMBOLS="$OUT/Sound2Light_${VERSION}_macOS_arm64_symbols.zip"   # to read crash reports, see doc/building.md
 UPDATES=release/updates   # a mirror of releases/ in the bucket
+SOURCE="$OUT/source.txt"      # identifies the files the app was built from
 step() { echo; echo "== $*"; }
+
+# Everything that ends up in the app. Other files, such as the documentation, can change after the build.
+INPUTS=(CMakeLists.txt LICENSE.txt src third_party packaging/CheckPackage.cmake packaging/licenses packaging/macos/licenses
+	packaging/macos/Info.plist.in packaging/macos/Package.cmake packaging/macos/Sound2Light.entitlements
+	packaging/macos/sparkle.pub packaging/macos/release.env)
+source_of() { git ls-tree -r "$1" -- "${INPUTS[@]}" | shasum -a 256 | cut -d' ' -f1; }
+
+# The same for the files in the folder, committed or not. Uses its own index, so nothing is staged.
+source_of_folder() {
+	local folder tree
+	folder=$(mktemp -d)
+	GIT_INDEX_FILE="$folder/index" git read-tree HEAD
+	GIT_INDEX_FILE="$folder/index" git add -A -- "${INPUTS[@]}"
+	tree=$(GIT_INDEX_FILE="$folder/index" git write-tree)
+	rm -rf "$folder"
+	source_of "$tree"
+}
 
 build() {
 	step "Checking keys"
@@ -30,6 +52,7 @@ build() {
 	xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null || { echo "No access to notarization" >&2; exit 1; }
 
 	step "Building and testing $VERSION"
+	local built_from; built_from=$(source_of_folder)
 	cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DENABLE_UPDATES=ON "-DUPDATE_URL=$PUBLIC_URL" \
 		"-DCODESIGN_IDENTITY=$ID" "-DNOTARY_PROFILE=$NOTARY_PROFILE" >/dev/null
 	cmake --build build-release --parallel 8 | tail -1
@@ -53,20 +76,32 @@ build() {
 
 	ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT/Sound2Light-$VERSION-$BUILD.zip"
 
-	# text for the GitHub release
-	{
-		cat "$NOTES"
-		printf '\n## Download\n\n'
-		printf -- '- **Mac** (Apple Silicon, macOS 26 or later): `%s` below. Open it and drag Sound2Light to Applications. The app is signed and notarized, and tells you about new versions.\n' "$(basename "$DMG")"
-		printf -- '- **Windows:** from the Microsoft Store, which signs the app and keeps it up to date. See the [README](%s#install) for the link. There is no Windows download here.\n' "$REPOSITORY"
-		printf '\nSHA-256 of the Mac download: `%s`\n' "$(shasum -a 256 "$DMG" | cut -d' ' -f1)"
-	} > "$OUT/github-release.md"
+	[ "$(source_of_folder)" = "$built_from" ] || { echo "The source changed during the build. Build again." >&2; exit 1; }
+	echo "$built_from" > "$SOURCE"
 	echo; echo "Ready in $OUT, nothing is published yet:"; ls "$OUT"
 }
 
-publish() {
+check() {
+	step "Checking $VERSION"
 	ZIP=$(ls "$OUT"/Sound2Light-"$VERSION"-*.zip)
 	NAME=$(basename "$ZIP" .zip); BUILD=${NAME##*-}
+	[ -s "$SOURCE" ] || { echo "$SOURCE is missing. Build again." >&2; exit 1; }
+
+	# GitHub creates the tag after the release pull request was merged and all tests passed. It is only read here.
+	[ -n "$(git ls-remote origin "refs/tags/v$VERSION")" ] || {
+		echo "Not yet: GitHub has no tag v$VERSION. Merge the release pull request, then wait for the tests." >&2; exit 3; }
+	git fetch --quiet --no-tags origin "refs/tags/v$VERSION"
+	TAG=$(git rev-parse 'FETCH_HEAD^{commit}')
+	[ "$(source_of "$TAG")" = "$(cat "$SOURCE")" ] || {
+		echo "The app was built from other files than the tag v$VERSION. Check out the tag, build and test again." >&2; exit 1; }
+	packaging/macos/check-dmg.sh "$DMG" "$VERSION"
+	if curl -fsS "$PUBLIC_URL/appcast.xml" | grep -F "<sparkle:shortVersionString>$VERSION<" >/dev/null; then
+		echo "Version $VERSION is already published. Nothing to do."; exit 0
+	fi
+}
+
+publish() {
+	check
 	aws_s3 s3 ls "s3://$BUCKET/" >/dev/null || { echo "Can't reach the bucket, see doc/building.md" >&2; exit 1; }
 
 	step "Fetching the published releases"
@@ -78,7 +113,7 @@ publish() {
 	fi
 
 	step "Adding the update to appcast.xml"
-	cp "$ZIP" "$UPDATES/"; cp "$NOTES" "$UPDATES/$NAME.md"
+	cp "$ZIP" "$UPDATES/"; git show "$TAG:$NOTES" > "$UPDATES/$NAME.md"
 	# generate_keys made the key, so macOS lets it read it without asking. The copy is deleted right after.
 	K=$(mktemp -d); trap 'rm -rf "$K"' EXIT
 	"$SPARKLE/generate_keys" --account "$KEY_ACCOUNT" -x "$K/key" >/dev/null
@@ -99,13 +134,15 @@ publish() {
 		curl -fsSI -o /dev/null "$PUBLIC_URL/$f" || { echo "Can't be downloaded: $PUBLIC_URL/$f" >&2; exit 1; }
 	done
 	curl -fsS "$PUBLIC_URL/appcast.xml" | cmp - "$UPDATES/appcast.xml"
+	curl -fsS "$PUBLIC_URL/$LATEST_DMG" | cmp - "$DMG"
 	echo "Published $VERSION (build $BUILD): $PUBLIC_URL/$LATEST_DMG"
-	echo "Now create the GitHub release: $REPOSITORY/releases/new?tag=v$VERSION"
-	echo "with $DMG, $SYMBOLS and the text in $OUT/github-release.md"
+	echo "GitHub now adds the DMG to its release: $REPOSITORY/actions/workflows/release.yml"
+	echo "Keep $SYMBOLS. It is needed to read crash reports, and exists only here."
 }
 
 case "${1:-}" in
 	build) build ;;
+	check) check; echo "Ready to publish" ;;
 	publish) publish ;;
-	*) echo "Usage: packaging/macos/release.sh build|publish" >&2; exit 1 ;;
+	*) echo "Usage: packaging/macos/release.sh build|check|publish" >&2; exit 1 ;;
 esac

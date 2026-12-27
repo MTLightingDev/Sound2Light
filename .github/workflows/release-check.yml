@@ -1,0 +1,35 @@
+# Checks pull requests with the label "release": higher version, release notes, changelog and Store listing.
+# Merging such a pull request publishes the version, see release.yml.
+name: Release check
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# with this, a step also fails if a command before a "|" fails
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    if: contains(github.event.pull_request.labels.*.name, 'release')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Actions are pinned to a commit, because a tag can be changed later.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check
+        run: |
+          packaging/check-release.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "**Merging this pull request publishes the version.**" >> "$GITHUB_STEP_SUMMARY"

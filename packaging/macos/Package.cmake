@@ -126,6 +126,8 @@ string(REPLACE " " "-" ARCHS "${ARCHS}")
 set(DMG "${OUTPUT_DIR}/Sound2Light_${VERSION}_macOS_${ARCHS}.dmg")
 file(CREATE_LINK /Applications "${STAGE_DIR}/Applications" SYMBOLIC)
 run(hdiutil create -volname Sound2Light -srcfolder "${STAGE_DIR}" -fs HFS+ -format UDZO -ov "${DMG}")
+# IDEs follow this link and index all installed applications as part of the project:
+file(REMOVE "${STAGE_DIR}/Applications")
 if(NOT CODESIGN_IDENTITY STREQUAL "-")
     run(codesign --sign "${CODESIGN_IDENTITY}" --timestamp "${DMG}")
 endif()

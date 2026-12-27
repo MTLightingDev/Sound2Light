@@ -38,7 +38,7 @@ body:
     attributes:
       label: Version
       description: Shown in the About window.
-      placeholder: 1.0.0
+      placeholder: 1.0.5
     validations:
       required: true
   - type: dropdown
