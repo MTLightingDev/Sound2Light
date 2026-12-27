@@ -74,7 +74,7 @@ Item {
 				Connections {
 					target: triggerController
 					function onActiveChanged() {
-						if (!triggerController.active || !controller.liveView) return
+						if (!triggerController.active || triggerController.muted || !controller.liveView) return
 						triggerFeedback.startTime = Date.now()
 						triggerFeedback.opacity = 1
 					}
@@ -195,39 +195,10 @@ Item {
 		}  // details Column
 
         // ------------------------------- Mute ---------------------------
-        DarkButton {
+        MuteButton {
             id: muteButton
             width: parent.width
-            height: 30
-            text: ""
-            highlighted: true
-            highlightColor: triggerController.getMute() ? "#FF6633" : "lightgreen"
-            Image {
-                id: playimage
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: height
-                source: "qrc:/images/play.png"
-                visible: triggerController.getMute()
-            }
-            Image {
-                id: pauseimage
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: height
-                source: "qrc:/images/pause.png"
-                visible: !triggerController.getMute()
-            }
-            Connections {
-                target: triggerController
-                function onMuteChanged() {
-                    muteButton.highlightColor = triggerController.getMute() ? "#FF6633" : "lightgreen"
-                    playimage.visible = triggerController.getMute()
-                    pauseimage.visible = !triggerController.getMute()
-                }
-            }
+            muted: triggerController.muted
             onClicked: triggerController.toggleMute()
         }
 	}  // Column

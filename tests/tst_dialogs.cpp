@@ -342,6 +342,10 @@ private slots:
 		QTRY_VERIFY(!bass->property("lit").toBool());
 		c().m_bassController->setMute(true);
 		QVERIFY(bass->property("muted").toBool());
+		filter.triggerOn();
+		QTRY_VERIFY(c().m_bassController->getActive());
+		QVERIFY(!bass->property("lit").toBool());
+		filter.triggerOff();
 
 		// the setting is remembered:
 		c().savePresetIndependentSettings();
@@ -443,6 +447,51 @@ private slots:
 		QTRY_VERIFY(question->property("visible").toBool());
 		QCOMPARE(titles.size(), 2);
 		QMetaObject::invokeMethod(question, "close");
+	}
+
+	// a muted trigger must not light up, and its button must show the state
+	void mutedTrigger()
+	{
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		auto* window = qobject_cast<QQuickWindow*>(m_app->engine->rootObjects().value(0));
+		QVERIFY(window);
+		TriggerGuiController* trigger = c().m_bassController;
+		auto items = [&](const QString& type) {
+			QList<QQuickItem*> result;
+			findItem(window->contentItem(), [&](QQuickItem* i) {
+				if (QString(i->metaObject()->className()).startsWith(type)) result << i;
+				return false;
+			});
+			return result;
+		};
+		auto lit = [&](const QString& type, const char* controller) {
+			for (QQuickItem* i : items(type)) {
+				if (i->property(controller).value<QObject*>() == trigger) return int(i->property("lit").toBool());
+			}
+			return -1;  // not found
+		};
+		auto mutedButtons = [&] {
+			int count = 0;
+			for (QQuickItem* i : items("MuteButton")) count += i->property("muted").toBool();
+			return count;
+		};
+		QCOMPARE(items("MuteButton").size(), 7);  // six triggers and the tempo
+		trigger->setMute(false);
+		const int before = mutedButtons();
+		TestAccess::bass(c()).getTriggerFilter().triggerOn();
+		QTRY_VERIFY(trigger->getActive());
+		QCOMPARE(lit("BandpassPreviewInSpectrum", "bandpassController"), 1);
+		QCOMPARE(lit("TriggerLight", "triggerController"), 1);
+		trigger->toggleMute();
+		QVERIFY(trigger->getActive());
+		QCOMPARE(lit("BandpassPreviewInSpectrum", "bandpassController"), 0);
+		QCOMPARE(lit("TriggerLight", "triggerController"), 0);
+		QCOMPARE(mutedButtons(), before + 1);
+		trigger->toggleMute();
+		QCOMPARE(lit("BandpassPreviewInSpectrum", "bandpassController"), 1);
+		QCOMPARE(mutedButtons(), before);
+		c().toggleBPMMute();
+		QCOMPARE(mutedButtons(), before + 1);
 	}
 
 	// the keys used in an open menu must not change the tempo

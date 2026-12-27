@@ -25,7 +25,7 @@ import QtQuick 2.5
 Item {
 	id: root
 	property QtObject triggerController
-	readonly property bool lit: triggerController.active || holdTimer.running
+	readonly property bool lit: !triggerController.muted && (triggerController.active || holdTimer.running)
 
 	Timer {
 		id: holdTimer

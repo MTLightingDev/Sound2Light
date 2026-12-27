@@ -83,6 +83,7 @@ class MainController : public QObject
     // this property is used for the lowSoloMode checkbox:
     Q_PROPERTY(bool lowSoloMode READ getLowSoloMode WRITE setLowSoloMode NOTIFY lowSoloModeChanged)
 
+    Q_PROPERTY(bool bpmMuted READ getBPMMute NOTIFY bpmMuteChanged)
     Q_PROPERTY(bool autoBpm READ getAutoBpm WRITE setAutoBpm NOTIFY autoBpmChanged)
     // if live view is off, the graphs and level indicators are hidden and only the active triggers are shown:
     Q_PROPERTY(bool liveView READ getLiveView WRITE setLiveView NOTIFY liveViewChanged)
