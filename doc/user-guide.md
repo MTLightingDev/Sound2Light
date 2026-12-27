@@ -31,10 +31,10 @@ A separate BPM detector finds the tempo and sends it to console effects.
 
 | Area | Contents |
 |---|---|
-| Menu bar | **File**: open and save presets, Settings, Exit. **Help**: this guide, troubleshooting, reporting a problem, website, GitHub repository, About. On a Mac it is at the top of the screen. |
+| Menu bar | **File**: open and save presets, Settings, Exit. **View**: Live View. **Help**: this guide, troubleshooting, reporting a problem, website, GitHub repository, About. On a Mac it is at the top of the screen. |
 | Top left | BPM display and controls |
-| Top centre | Waveform (optional), status line, spectrum with the four bands |
-| Top right | Gain, Compressor, Auto Gain, Convert to dB, Low Solo Mode |
+| Top centre | Waveform (optional), status line, spectrum with the four bands. Without Live View: one field for each trigger. |
+| Top right | Gain, Compressor, Auto Gain, Convert to dB, Low Solo Mode, Live View |
 | Bottom left | Settings, Presets, OSC Monitor, OSC Output, OSC Input, Hide/Show Details |
 | Bottom | One column for each of the six triggers |
 
@@ -225,9 +225,15 @@ BPM Target supports Eos and Cobalt. On Cobalt 7.3+ a target can be an effect or 
 
 The button below BPM Target mutes the tempo output.
 
+### Live View
+
+**Live View** shows the waveform, the spectrum and the level in each trigger's slider. Use it to set up frequencies and thresholds.
+
+Switch it off (check box, **View** menu, or Ctrl/Cmd + L) to use as little processing power as possible, for example during a show or on a slow computer. The graphs and levels are replaced by one field for each trigger. It shows **Enabled** or **Muted** and lights up while the trigger is active. A muted trigger only glows, because it sends nothing. Triggers, tempo and messages work the same with and without Live View.
+
 ### Waveform and minimal mode
 
-**Waveform** shows the last five seconds of audio. Colours represent frequency content (red low, green mid, blue high) and white lines mark detected beats and hits. The waveform keeps the analysis running even with Auto BPM off, but the detected tempo is then not sent.
+**Waveform** shows the last five seconds of audio. Colours represent frequency content (red low, green mid, blue high) and white lines mark detected beats and hits. The waveform keeps the analysis running even with Auto BPM off, but the detected tempo is then not sent. It is only shown with Live View.
 
 The button with the arrows at the bottom of the BPM area shrinks the window to the BPM controls only. Click it again to restore the window.
 
@@ -245,7 +251,7 @@ Open **Presets** at the bottom left, or use the **File** menu to open and save p
 
 **Saved in a preset:** gain, compressor, Auto Gain, dB conversion, Low Solo Mode, console type, all trigger settings and messages, mute states, BPM range, targets, manual tempo, Auto BPM and waveform display.
 
-**Not saved in a preset:** IP address, ports, protocol, audio input, OSC Output, OSC Input, OSC Monitor filters and window size. These belong to the computer and are remembered separately.
+**Not saved in a preset:** IP address, ports, protocol, audio input, OSC Output, OSC Input, OSC Monitor filters, Live View and window size. These belong to the computer and are remembered separately.
 
 The current state is saved when the tool closes and restored the next time it starts, even if you did not save a preset.
 
@@ -261,6 +267,7 @@ Lists the last 1000 messages with their times. Tick **Incoming Messages** or **O
 |---|---|
 | Return | Tap tempo |
 | Escape | Turn **Auto BPM** on or off |
+| Ctrl/Cmd + L | Turn **Live View** on or off |
 | Ctrl/Cmd + O | Open a preset |
 | Ctrl/Cmd + S | Save the preset |
 | Ctrl/Cmd + Shift + S | Save the preset as a new file |

@@ -25,6 +25,7 @@
 #include "TriggerGenerator.h"
 #include "TriggerGuiController.h"
 #include "OSCNetworkManager.h"
+#include "PlotItem.h"
 
 #include <QtMath>
 #include <QQmlContext>
@@ -54,11 +55,16 @@ MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent
     , m_bpmActive(false)
     , m_waveformVisible(true)
     , m_autoBpm(false)
+    , m_liveView(true)
 {
+	PlotItem::registerType();
 	m_audioInput = new QAudioInputWrapper(&m_buffer);
 
 	initializeGenerators();
 	connectGeneratorsWithGui();
+
+	connect(&m_displayTimer, &QTimer::timeout, this, &MainController::displayUpdate);
+	updateDisplayTimer();
 }
 
 MainController::~MainController()
@@ -226,7 +232,7 @@ void MainController::initAudioInput()
 
     // set up the BPM timer and start it
     connect(&m_bpmUpdatetimer, SIGNAL(timeout()), this, SLOT(updateBPM()), Qt::UniqueConnection);
-    setBPMActive(m_autoBpm || m_waveformVisible);
+    setBPMActive(m_autoBpm || (m_waveformVisible && m_liveView));
 }
 
 void MainController::triggerBeat()
@@ -263,50 +269,6 @@ void MainController::setConsoleType(QString value)
 	emit presetChanged();
 }
 
-QList<qreal> MainController::getSpectrumPoints()
-{
-	// convert const QVector<float>& to QList<qreal> to be used in GUI:
-	QList<qreal> points;
-	const QVector<float>& spectrum = m_fft.getNormalizedSpectrum();
-	for (int i=0; i<spectrum.size(); ++i) {
-		points.append(spectrum[i]);
-	}
-	return points;
-}
-
-QList<qreal> MainController::getWavePoints()
-{
-    // convert const QVector<float>& to QList<qreal> to be used in GUI:
-    QList<qreal> points;
-    const Qt3DCore::QCircularBuffer<float>& wave = m_bpm.getWaveDisplay();
-    for (int i = 0; i < wave.size(); ++i) {
-        points.append(wave.at(i) / 350 * m_fft.getScaledSpectrum().getGain());
-    }
-    return points;
-}
-
-QList<bool> MainController::getWaveOnsets()
-{
-    // conert const QVector<bool>& to QList<bool> to be used in GUI:
-    QList<bool> points;
-    const QVector<bool>& peaks = m_bpm.getOnsets();
-    for (int i = 0; i < peaks.size(); ++i) {
-        points.append(peaks[i]);
-    }
-    return points;
-}
-
-QList<QString> MainController::getWaveColors()
-{
-    // convert const QVector<QColoer>& to QList<QString> to be used in GUI:
-    QList<QString> points;
-    const Qt3DCore::QCircularBuffer<QColor>& colors = m_bpm.getWaveColors();
-    for (int i = 0; i < colors.size(); ++i) {
-        points.append(colors.at(i).name());
-    }
-    return points;
-}
-
 void MainController::setOscEnabled(bool value) {
 	if (!value) {
 		// switch off everything that is still on, this is not possible anymore after disabling:
@@ -329,7 +291,7 @@ void MainController::setBPMActive(bool value) {
     }
     emit bpmActiveChanged();
     emit waveformVisibleChanged(); // because wavformvisible is only true if bpm is active
-    emit presetChanged();
+    // (presetChanged is emitted by the settings that lead here, because live view doesn't belong to the preset)
 }
 
 void MainController::setAutoBpm(bool value) {
@@ -337,7 +299,7 @@ void MainController::setAutoBpm(bool value) {
     m_autoBpm = value;
     qDebug() << "Auto BPM:" << m_autoBpm;
     m_bpm.setTransmitBpm(m_autoBpm);
-    setBPMActive(m_autoBpm || m_waveformVisible);
+    setBPMActive(m_autoBpm || (m_waveformVisible && m_liveView));
     emit autoBpmChanged();
     emit presetChanged();
     m_osc.sendMessage("/s2l/out/bpm/enabled", (value ? "1" : "0"), true);
@@ -356,9 +318,31 @@ void MainController::setMinBPM(int value) {
 void MainController::setWaveformVisible(bool value) {
     bool changed = (value != m_waveformVisible);
     m_waveformVisible = value;
-    setBPMActive(m_autoBpm || m_waveformVisible);
+    setBPMActive(m_autoBpm || (m_waveformVisible && m_liveView));
     emit waveformVisibleChanged();
     if (changed) emit presetChanged();
+}
+
+void MainController::setLiveView(bool value) {
+    if (value == m_liveView) return;
+    m_liveView = value;
+    // the waveform needs the bpm detection only while it is shown:
+    setBPMActive(m_autoBpm || (m_waveformVisible && m_liveView));
+    updateDisplayTimer();
+    emit liveViewChanged();
+}
+
+void MainController::updateDisplayTimer() {
+    bool windowIsVisible = true;
+    if (!m_qmlEngine->rootObjects().isEmpty()) {
+        const QWindow::Visibility visibility = getMainWindow()->visibility();
+        windowIsVisible = (visibility != QWindow::Minimized && visibility != QWindow::Hidden);
+    }
+    if (!m_liveView || !windowIsVisible) {
+        m_displayTimer.stop();
+    } else if (!m_displayTimer.isActive()) {
+        m_displayTimer.start(1000 / DISPLAY_UPDATE_RATE);
+    }
 }
 
 void MainController::onExit()
@@ -369,6 +353,8 @@ void MainController::onExit()
 
 void MainController::onVisibilityChanged()
 {
+	updateDisplayTimer();
+
 	// if main Window is minimized:
 	if (getMainWindow()->visibility() == QWindow::Minimized) {
 		// iterate over all open dialogs:
@@ -419,6 +405,7 @@ void MainController::savePresetIndependentSettings() const
 	independentSettings.setValue("oscLogSettingsValid", true);
 	independentSettings.setValue("oscLogIncomingIsEnabled", getOscLogIncomingIsEnabled());
 	independentSettings.setValue("oscLogOutgoingIsEnabled", getOscLogOutgoingIsEnabled());
+	independentSettings.setValue("liveView", m_liveView);
 	independentSettings.setValue("oscInputEnabledValid", true);
 	independentSettings.setValue("oscInputEnabled", getOscInputEnabled());
 }
@@ -437,6 +424,7 @@ void MainController::loadPresetIndependentSettings()
 	setOscEnabled(independentSettings.value("oscIsEnabled").toBool());
 	setUseTcp(independentSettings.value("oscUseTcp").toBool());
 	setUseOsc_1_1(independentSettings.value("oscUse_1_1").toBool());
+	setLiveView(independentSettings.value("liveView", true).toBool());
 	if (independentSettings.value("oscLogSettingsValid").toBool()) {
 		enableOscLogging(independentSettings.value("oscLogIncomingIsEnabled").toBool(), independentSettings.value("oscLogOutgoingIsEnabled").toBool());
 	} else {
@@ -799,6 +787,7 @@ void MainController::saveDiagnosticReportAs(const QString& fileName)
 	state["Auto Gain"] = getAgcEnabled();
 	state["Auto BPM"] = getAutoBpm();
 	state["Low Solo Mode"] = getLowSoloMode();
+	state["Live View"] = getLiveView();
 
 	QString error;
 	if (DiagnosticLog::saveReport(fileName, state, &error)) {

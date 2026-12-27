@@ -49,6 +49,9 @@ static const int FFT_UPDATE_RATE = 44; // Hz
 // Rate to send OSC Level Feedback (if activated) in Hz / FPS
 static const int OSC_LEVEL_FEEDBACK_RATE = 15; // Hz
 
+// Rate to redraw the graphs and level indicators in Hz / FPS
+static const int DISPLAY_UPDATE_RATE = 30; // Hz
+
 
 // Forward declarations:
 class TriggerGenerator;
@@ -81,6 +84,8 @@ class MainController : public QObject
     Q_PROPERTY(bool lowSoloMode READ getLowSoloMode WRITE setLowSoloMode NOTIFY lowSoloModeChanged)
 
     Q_PROPERTY(bool autoBpm READ getAutoBpm WRITE setAutoBpm NOTIFY autoBpmChanged)
+    // if live view is off, the graphs and level indicators are hidden and only the active triggers are shown:
+    Q_PROPERTY(bool liveView READ getLiveView WRITE setLiveView NOTIFY liveViewChanged)
     Q_PROPERTY(bool waveformVisible READ getWaveformVisible WRITE setWaveformVisible NOTIFY waveformVisibleChanged)
 
 public:
@@ -136,6 +141,13 @@ signals:
     // emitted if the waveform visiblity changed
     void waveformVisibleChanged();
 
+    // emitted if live view was switched on or off
+    void liveViewChanged();
+
+    // emitted when the graphs and level indicators should show the current values
+    // (a single signal for all of them, so that the window is drawn only once)
+    void displayUpdate();
+
     // emitted if the bpm mute changed
     void bpmMuteChanged();
 
@@ -156,6 +168,9 @@ public slots:
     // activates or deactivates the bpm detectin
     void activateBPM();
     void deactivateBPM();
+
+    // starts or stops the timer for the graphs, it only runs if they can be seen
+    void updateDisplayTimer();
 
 	// saves settings before application exits
 	void onExit();
@@ -235,10 +250,6 @@ public slots:
         if (changed) emit presetChanged();
     }
 
-	// returns the current spectrum outline as a list of qreal values in the range 0...1
-	// used in GUI to display SpectrumPlot
-	QList<qreal> getSpectrumPoints();
-
 	// returns the current version string
 	QString getVersionString() { return VERSION_STRING; }
 
@@ -276,12 +287,10 @@ public slots:
     bool getWaveformVisible() { return m_waveformVisible; }
     void setWaveformVisible(bool value);
 
-    // returns the last seconds of waveform as a list of qreal values in the range 0...1
-    // as well as the marks where a peak was detected as a boolean value and colors that represent the spectrum
-    // used in GUI to display the BeatPlot
-    QList<qreal> getWavePoints();
-    QList<bool> getWaveOnsets();
-    QList<QString> getWaveColors();
+    // set/get if the graphs and level indicators are shown
+    // - belongs to the computer and not to the preset
+    bool getLiveView() const { return m_liveView; }
+    void setLiveView(bool value);
 
     // Gets or sets the osc commands sent by the bpm detector
     QStringList getBPMOscCommands() { return m_bpmOSC.getCommands(); }
@@ -392,7 +401,13 @@ private slots:
 	// sends current state via OSC if connection changed
 	void onConnectedChanged();
 
-public:  // to allow access from OSCMapping class without getters
+public:
+	// returns the current spectrum outline with values in the range 0...1, used by PlotItem
+	const QVector<float>& getSpectrum() const { return m_fft.getNormalizedSpectrum(); }
+	// returns the BPMDetector, which has the data of the waveform, used by PlotItem
+	const BPMDetector& getBPMDetector() const { return m_bpm; }
+
+ // to allow access from OSCMapping class without getters
 	TriggerGuiController* m_bassController;  // GUI Controller for Bass TriggerGenerator
 	TriggerGuiController* m_loMidController;  // GUI Controller for LoMid TriggerGenerator
 	TriggerGuiController* m_hiMidController;  // GUI Controller for HiMid TriggerGenerator
@@ -422,6 +437,8 @@ protected:
     QTimer                      m_bpmUpdatetimer; // Timer to trigger bpm update
     bool                        m_waveformVisible; // true if the waveform is visible
     bool                        m_autoBpm; // true if BPM should be set automatically
+    bool                        m_liveView; // true if graphs and level indicators are shown
+    QTimer                      m_displayTimer; // Timer to redraw graphs and level indicators
 
 	TriggerGenerator* m_bass;  // pointer to Bass TriggerGenerator instance
 	TriggerGenerator* m_loMid;  // pointer to LoMid TriggerGenerator instance

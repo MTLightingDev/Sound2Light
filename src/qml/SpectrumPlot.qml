@@ -19,6 +19,7 @@
 // THE SOFTWARE.
 
 import QtQuick 2.5
+import Sound2Light 1.0
 
 import "style"  // import all files in style dir
 
@@ -53,49 +54,12 @@ Grid {
 	}
 
 	// ----------------------- Spectrum Plot -----------------------
-	Canvas {
-		id: canvas
+	PlotItem {
+		id: plot
 		width: parent.width - leftLegend.width
 		height: parent.height - bottomLegend.height
-		onPaint: {
-			// --- Prepare ---
-			var points = controller.getSpectrumPoints()
-			var pointCount = points.length;
-			var pointWidth = width / pointCount
-			var ctx = canvas.getContext('2d');
-			ctx.fillStyle = "#272727";
-			ctx.fillRect (0, 0, width, height);
-
-			// --- Spectrum Geometry ---
-			ctx.beginPath();
-			ctx.moveTo(0, height);
-			var lastValue = 1.0
-			for (var i=0; i<pointCount; i++) {
-				//if (points[i] !== lastValue) {
-				//	ctx.lineTo(pointWidth*i, height * (1 - points[i]))
-				//}
-				ctx.lineTo(pointWidth*i, height * (1 - points[i]))
-				lastValue = points[i]
-				//ctx.lineTo(pointWidth*i, height * (1 - Math.random()))
-			}
-			ctx.lineTo(width, height);
-
-			// --- Fill and Stroke Spectrum ---
-			var gradient = ctx.createLinearGradient(0, 0, 0, height);
-			gradient.addColorStop(0., '#B5B7BA');  // top
-			gradient.addColorStop(1., '#555');  // bottom
-			ctx.fillStyle = gradient;
-			ctx.fill();
-			ctx.lineWidth = 1
-			ctx.lineJoin = "bevel"
-			ctx.strokeStyle = "#B5B7BA"
-			ctx.stroke();
-		}
-		Timer {
-			// Spectrum will be updated with 50Hz:
-			interval: 20; running: true; repeat: true
-			onTriggered: canvas.requestPaint()
-        }
+		type: PlotItem.Spectrum
+		source: controller
 
 		// clip to prevent BandpassPreviews be drawn outside Spectrum:
 		clip: true

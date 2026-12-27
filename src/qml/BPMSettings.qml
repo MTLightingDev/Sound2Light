@@ -177,6 +177,7 @@ Item {
             height: 30
             x: 10
             checked: controller.waveformVisible
+            enabled: controller.liveView
             onClicked: controller.waveformVisible = checked
             text: "Waveform"
         }

@@ -12,7 +12,7 @@ The macOS and Linux paths were checked on a running build. The Windows paths fol
 
 | File | Purpose |
 |---|---|
-| `Sound2Light.ini` | Network, audio device and window settings for this computer |
+| `Sound2Light.ini` | Network, audio device, Live View and window settings for this computer |
 | `*.s2l` | Presets |
 | `autosave.ats` | Current state, in preset format. Written at startup and on exit. |
 | `logs/app.log`, `app.1.log`, `app.2.log` | Log of the app, newest first, at most about 1 MB each |
