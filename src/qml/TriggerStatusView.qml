@@ -49,7 +49,7 @@ Rectangle {
 				id: tile
 				objectName: "triggerTile"
 				property string name: modelData.name
-				property bool muted: modelData.trigger.getMute()
+				readonly property bool muted: modelData.trigger.muted
 				property alias lit: light.lit
 				width: (tiles.width - 5 * tiles.spacing) / 6
 				height: tiles.height
@@ -62,18 +62,14 @@ Rectangle {
 					id: light
 					triggerController: modelData.trigger
 				}
-				Connections {
-					target: modelData.trigger
-					function onMuteChanged() { tile.muted = modelData.trigger.getMute() }
-				}
 
-				// a muted trigger sends nothing, so it only glows
+				// a muted trigger sends nothing, so it doesn't light up
 				Rectangle {
 					anchors.fill: parent
 					anchors.margins: 1
 					radius: 2
 					color: Qt.lighter(modelData.color, 1.3)
-					opacity: tile.lit ? (tile.muted ? 0.3 : 1) : (tile.muted ? 0 : 0.15)
+					opacity: tile.lit ? 1 : (tile.muted ? 0 : 0.15)
 				}
 				Column {
 					anchors.centerIn: parent
@@ -84,13 +80,13 @@ Rectangle {
 						text: tile.name
 						font.pointSize: 14
 						horizontalAlignment: Text.AlignHCenter
-						color: tile.lit && !tile.muted ? "#222" : (tile.muted ? "#888" : "#DDD")
+						color: tile.lit ? "#222" : (tile.muted ? "#888" : "#DDD")
 					}
 					GreyText {
 						width: parent.width
 						text: tile.muted ? "Muted" : "Enabled"
 						horizontalAlignment: Text.AlignHCenter
-						color: tile.lit && !tile.muted ? "#222" : (tile.muted ? "#888" : "#b5b7ba")
+						color: tile.lit ? "#222" : (tile.muted ? "#888" : "#b5b7ba")
 					}
 				}
 			}

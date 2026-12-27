@@ -25,6 +25,8 @@ Item {
 	id: root
 	property QtObject bandpassController
 	property color color: "darkblue"
+	// a muted trigger sends nothing, so it doesn't light up
+	readonly property bool lit: bandpassController.active && !bandpassController.muted
 
 	// ----------------------------  Visuals ----------------------
 
@@ -37,7 +39,7 @@ Item {
 		width: parent.width * bandpassController.getWidth()
 		// midFreqNormalized is the position of the mid frequency in the scaled spectrum in the range 0...1
 		x: parent.width * bandpassController.getMidFreqNormalized() - (width / 2)
-		opacity: bandpassController.active ? 0.4: 0.15
+		opacity: root.lit ? 0.4: 0.15
 
 		function update() {
 			height = parent.height * bandpassController.getThreshold()
@@ -58,7 +60,7 @@ Item {
 	Rectangle {
 		id: marker
 		property bool active: false
-        color: bandpassController.active ? "#FFFFFF" : "#95979A"
+        color: root.lit ? "#FFFFFF" : "#95979A"
 		height: 2
 		width: area.width
 		y: area.y

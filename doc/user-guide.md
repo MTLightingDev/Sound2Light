@@ -118,7 +118,7 @@ Set these before you adjust thresholds, because they change the level that every
 | Off Delay | 0–20 s | The level must stay below the threshold this long before *Off* is sent |
 | Decay | Off, or up to 20 s | The longest time the trigger stays on. *Off* is then sent even if the sound continues, and the trigger fires again only after the level has dropped below the threshold and risen again. |
 | OSC Message | | What to send. Shows `---` when nothing is assigned. |
-| OSC Mute | | Stops this trigger's messages. If the trigger is on, its *Off* message is sent first. Green outline: active. Orange outline: muted. |
+| OSC Mute | | Stops this trigger's messages. If the trigger is on, its *Off* message is sent first. Speaker with a green outline: messages are sent. Crossed-out speaker with an orange outline: muted. A muted trigger does not light up, but its level is still shown. |
 
 The delays and Decay do not affect continuous *Level* messages, which are sent as the sound changes.
 
@@ -243,7 +243,7 @@ The button below BPM Target mutes the tempo output.
 
 **Live View** shows the waveform, the spectrum and the level in each trigger's slider. Use it to set up frequencies and thresholds.
 
-Switch it off (check box, **View** menu, or Ctrl/Cmd + L) to use as little processing power as possible, for example during a show or on a slow computer. The graphs and levels are replaced by one field for each trigger. It shows **Enabled** or **Muted** and lights up while the trigger is active. A muted trigger only glows, because it sends nothing. Triggers, tempo and messages work the same with and without Live View.
+Switch it off (check box, **View** menu, or Ctrl/Cmd + L) to use as little processing power as possible, for example during a show or on a slow computer. The graphs and levels are replaced by one field for each trigger. It shows **Enabled** or **Muted** and lights up while the trigger is active. A muted trigger does not light up, because it sends nothing. Triggers, tempo and messages work the same with and without Live View.
 
 ### Waveform and minimal mode
 

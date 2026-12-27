@@ -21,6 +21,7 @@
         <file>qml/TriggerStatusView.qml</file>
         <file>qml/style/DarkBlueStripedBackground.qml</file>
         <file>qml/style/DarkButton.qml</file>
+        <file>qml/style/MuteButton.qml</file>
         <file>qml/style/DarkCheckBox.qml</file>
         <file>qml/style/DarkComboBox.qml</file>
         <file>qml/style/DarkMenuBar.qml</file>

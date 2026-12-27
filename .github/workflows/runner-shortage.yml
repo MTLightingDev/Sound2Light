@@ -1,0 +1,139 @@
+# Tries again when GitHub has no free computer for the macOS or Windows build.
+#
+# GitHub gives up on a job that got no runner within 15 minutes, and reports that as a failure although
+# nothing was built or tested. This workflow stops such a run a little earlier, so that it counts as
+# cancelled instead of failed, and starts it again. Once a job has a runner, its result is left alone:
+# real build and test failures still show as failures.
+#
+# GitHub only uses the version of this file on master. Linux is not included, because this workflow
+# needs a Linux runner itself. Runs that someone started again by hand are not watched.
+name: Runner shortage
+
+on:
+  workflow_run:
+    workflows: [macOS, Windows]
+    types: [requested]
+
+permissions:
+  actions: write  # cancel and re-run
+  checks: read    # read why a job failed
+
+jobs:
+  watch:
+    name: Wait for a runner (${{ github.event.workflow_run.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      # Nothing from the watched run is checked out or executed here, because this token can write.
+      - name: Wait for a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          WAIT_SECONDS: 720  # must stay below the 15 minutes of GitHub
+          MAX_ATTEMPTS: 8    # about 1 hour and 45 minutes in total
+          POLL_SECONDS: 20
+        run: |
+          run_url="repos/$REPO/actions/runs/$RUN_ID"
+
+          # Reads from GitHub, and tries again after a short network or server problem
+          get() {
+            local try
+            for try in 1 2 3 4 5; do
+              gh api -X GET "$@" && return 0
+              sleep "$POLL_SECONDS"
+            done
+            echo "::error::Could not read from GitHub: $1" >&2
+            return 1
+          }
+
+          read_run() {
+            run=$(get "$run_url")
+            attempt=$(jq -r .run_attempt <<< "$run")
+            status=$(jq -r .status <<< "$run")
+            conclusion=$(jq -r .conclusion <<< "$run")
+            jobs=$(get "$run_url/attempts/$attempt/jobs")
+          }
+
+          finish() {
+            echo "$1"
+            echo "$1" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+
+          stop_if_started() {
+            if jq -e 'any(.jobs[]; (.runner_id // 0) > 0)' <<< "$jobs" > /dev/null; then
+              finish "Attempt $attempt got a runner. Its own result counts."
+            fi
+          }
+
+          # Other problems, such as a billing limit, also stop a job before it starts. Don't hide those.
+          no_runner_was_found() {
+            local url
+            for url in $(jq -r '.jobs[].check_run_url' <<< "$jobs"); do
+              if get "$url/annotations" | jq -e 'any(.[]; .message | contains("was not acquired by Runner"))' > /dev/null; then
+                return 0
+              fi
+            done
+            return 1
+          }
+
+          while true; do
+            read_run
+            stop_if_started
+
+            if [ "$status" = completed ]; then
+              if [ "$conclusion" != failure ] || ! no_runner_was_found; then
+                finish "Attempt $attempt ended as '$conclusion', not because of missing runners. Nothing to do."
+              fi
+            else
+              waited=$(jq '(now - (.run_started_at | fromdateiso8601)) | floor' <<< "$run")
+              queued=$(jq '.jobs | length' <<< "$jobs")
+              if [ "$waited" -lt "$WAIT_SECONDS" ] || [ "$queued" -eq 0 ]; then
+                sleep "$POLL_SECONDS"
+                continue
+              fi
+
+              echo "Attempt $attempt got no runner in $waited seconds. Cancelling it."
+              gh api -X POST "$run_url/cancel" --silent || echo "Could not cancel. It may have just ended."
+              for _ in $(seq 30); do
+                read_run
+                [ "$status" = completed ] && break
+                sleep "$POLL_SECONDS"
+              done
+              if [ "$status" != completed ]; then
+                echo "::error::Run $RUN_ID could not be cancelled."
+                exit 1
+              fi
+              # It may have got a runner in the last moment. If the cancelling stopped it, run it again.
+              [ "$conclusion" = cancelled ] || continue
+            fi
+
+            # Starting an old run again would cancel the run of a newer commit
+            newest=$(get "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs" \
+              -f branch="$BRANCH" -f event="$EVENT" -f per_page=1 | jq -r '.workflow_runs[0].id')
+            if [ "$newest" != "$RUN_ID" ]; then
+              finish "There is a newer run for this branch. Not trying again."
+            fi
+
+            if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
+              echo "::warning::GitHub had no free runner in $attempt attempts. Nothing was built or tested."
+              finish "GitHub had no free runner in $attempt attempts, so **nothing was built or tested**. Start the [run](https://github.com/$REPO/actions/runs/$RUN_ID) again later."
+            fi
+
+            echo "Starting attempt $((attempt + 1))."
+            gh api -X POST "$run_url/rerun" --silent
+            old=$attempt
+            for _ in $(seq 30); do
+              read_run
+              [ "$attempt" -gt "$old" ] && break
+              sleep "$POLL_SECONDS"
+            done
+            if [ "$attempt" -le "$old" ]; then
+              echo "::error::Run $RUN_ID did not start again."
+              exit 1
+            fi
+          done

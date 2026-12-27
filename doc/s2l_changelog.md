@@ -11,6 +11,10 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 
 - Windows: the window is now drawn with Direct3D, because some OpenGL drivers keep a processor core busy. You can switch to OpenGL with **Graphics** in the Settings.
 
+- The mute buttons show a speaker, which is crossed out when muted, instead of play and pause
+
+- Muted triggers no longer light up, neither in the spectrum nor in their column
+
 - Triggers are checked at more even intervals, because drawing takes less time
 
 ### Version 1.0.4 - December 2026
