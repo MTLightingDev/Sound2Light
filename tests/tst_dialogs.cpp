@@ -20,6 +20,7 @@
 
 // The main window and all dialogs
 #include "TestApp.h"
+#include "PlotItem.h"
 
 #include <QDesktopServices>
 #include <QFileDialog>
@@ -287,6 +288,114 @@ private slots:
 		QTest::mouseMove(window, top + QPoint(0, 80));
 		QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, top + QPoint(0, 80));
 		QVERIFY(c().m_bassController->getThreshold() < 0.9);
+	}
+
+	// without live view nothing is drawn all the time, and the triggers light up instead
+	void liveView()
+	{
+		c().initBeforeQmlIsLoaded();
+		c().setAutoBpm(false);
+		c().setWaveformVisible(true);
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		auto* window = qobject_cast<QQuickWindow*>(m_app->engine->rootObjects().value(0));
+		QVERIFY(window);
+		auto plots = [&] {
+			int count = 0;
+			findItem(window->contentItem(), [&](QQuickItem* i) { count += qobject_cast<PlotItem*>(i) && i->isVisible(); return false; });
+			return count;
+		};
+		auto tile = [&](const QString& name) {
+			return findItem(window->contentItem(), [&](QQuickItem* i) {
+				return i->objectName() == "triggerTile" && i->property("name").toString() == name; });
+		};
+		QQuickItem* checkBox = findItem(window->contentItem(), [](QQuickItem* i) {
+			return i->property("text").toString() == "Live View" && i->property("checked").isValid(); });
+		QObject* item = menuItem(window, "Live View");
+		QVERIFY(checkBox && item);
+		QSignalSpy updates(&c(), &MainController::displayUpdate);
+		QTRY_VERIFY(updates.count() > 3);
+		QCOMPARE(plots(), 2);
+		QVERIFY(!tile("Bass"));
+		QVERIFY(TestAccess::bpmTimerIsActive(c()));
+
+		TestAccess::setModified(c(), false);
+		QMetaObject::invokeMethod(item, "trigger");
+		QVERIFY(!c().getLiveView());
+		QVERIFY(!checkBox->property("checked").toBool());
+		QVERIFY(!TestAccess::bpmTimerIsActive(c()));  // only the waveform needed it
+		QVERIFY(!c().getPresetChangedButNotSaved());  // belongs to the computer, not to the preset
+		QCOMPARE(plots(), 0);
+		updates.clear();
+		QTest::qWait(150);
+		QCOMPARE(updates.count(), 0);
+
+		// a trigger that is active for a very short time can still be seen:
+		QQuickItem* bass = tile("Bass");
+		QVERIFY(bass);
+		QVERIFY(!bass->property("lit").toBool());
+		TriggerFilter& filter = TestAccess::bass(c()).getTriggerFilter();
+		filter.triggerOn();
+		QTRY_VERIFY(c().m_bassController->getActive());
+		filter.triggerOff();
+		QTRY_VERIFY(!c().m_bassController->getActive());
+		QVERIFY(bass->property("lit").toBool());
+		QTRY_VERIFY(!bass->property("lit").toBool());
+		c().m_bassController->setMute(true);
+		QVERIFY(bass->property("muted").toBool());
+
+		// the setting is remembered:
+		c().savePresetIndependentSettings();
+		QMetaObject::invokeMethod(item, "trigger");
+		QVERIFY(c().getLiveView() && checkBox->property("checked").toBool());
+		QCOMPARE(plots(), 2);
+		c().loadPresetIndependentSettings();
+		QVERIFY(!c().getLiveView());
+		QVERIFY(!item->property("checked").toBool());
+		QSettings().clear();
+	}
+
+	void graphicsSetting()
+	{
+		const QByteArray environment = qgetenv("QT_OPENGL");
+		qunsetenv("QT_OPENGL");
+		QSettings().remove("useOpenGl");
+		QVERIFY(!c().getUseOpenGl());
+		QVERIFY(MainController::shouldUseDirect3D());
+
+		QQuickItem* box = findItem(contentItem(open("SettingsDialog")), [](QQuickItem* i) { return i->objectName() == "graphics"; });
+		QVERIFY(box);
+		QCOMPARE(box->property("currentIndex").toInt(), 0);
+		QVERIFY(!QSettings().contains("useOpenGl"));  // opening the dialog changes nothing
+		box->setProperty("currentIndex", 1);
+		QVERIFY(c().getUseOpenGl());
+		QVERIFY(!MainController::shouldUseDirect3D());
+
+		// Qt's own variable has priority:
+		box->setProperty("currentIndex", 0);
+		QVERIFY(MainController::shouldUseDirect3D());
+		qputenv("QT_OPENGL", "desktop");
+		QVERIFY(!MainController::shouldUseDirect3D());
+		environment.isEmpty() ? qunsetenv("QT_OPENGL") : qputenv("QT_OPENGL", environment);
+		QSettings().clear();
+	}
+
+	// both ways to draw a graph, with and without graphics card
+	void graphs()
+	{
+		PlotItem plot;
+		plot.setSize(QSizeF(400, 100));
+		plot.setSource(&c());
+		for (int type : {PlotItem::Spectrum, PlotItem::Waveform}) {
+			plot.setProperty("type", type);
+			const PlotItem::Vertices vertices = plot.createVertices();
+			QVERIFY(vertices.size() >= 6);
+			QCOMPARE(vertices.size() % 3, 0);
+			for (const auto& v : vertices) {
+				QVERIFY(v.x >= -1.01f && v.x <= 401.01f);
+				QVERIFY(v.y >= -1.01f && v.y <= 101.01f);
+			}
+			QCOMPARE(plot.createImage(2).size(), QSize(800, 200));
+		}
 	}
 
 	void menuShortcuts()

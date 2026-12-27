@@ -91,6 +91,27 @@ DarkMenuBar {
 	}
 
 	Menu {
+		title: "&View"
+		onAboutToShow: root.menuIsOpen = true
+		onAboutToHide: root.menuIsOpen = false
+
+		MenuItem {
+			id: liveViewItem
+			text: "&Live View"
+			shortcut: "Ctrl+L"
+			checkable: true
+			checked: controller.liveView
+			onTriggered: controller.liveView = checked
+		}
+	}
+
+	// the item changes "checked" itself, so a binding would be lost:
+	property Connections liveViewConnection: Connections {
+		target: controller
+		function onLiveViewChanged() { liveViewItem.checked = controller.liveView }
+	}
+
+	Menu {
 		title: "&Help"
 		onAboutToShow: root.menuIsOpen = true
 		onAboutToHide: root.menuIsOpen = false

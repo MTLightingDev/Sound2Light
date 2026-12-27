@@ -33,6 +33,11 @@ Item {
 	property bool detailsVisible: false
 	property bool isBandpass: true
 
+	TriggerLight {
+		id: light
+		triggerController: root.triggerController
+	}
+
 	Rectangle {  // colored background
 		anchors.fill: parent
 		color: root.color
@@ -50,7 +55,7 @@ Item {
 			Rectangle {
 				// Green background, visible while trigger is active
 				anchors.fill: parent
-				visible: triggerController.active
+				visible: light.lit
 				gradient: Gradient {
 					GradientStop { position: 0 ; color: isBandpass ? Qt.lighter(root.color, 1.3) : Qt.rgba(0.3, 0.35, 0.7, 1) }
 					GradientStop { position: 1 ; color: isBandpass ? Qt.lighter(root.color, 1.5) : Qt.rgba(0.3, 0.35, 0.9, 1) }
@@ -59,18 +64,27 @@ Item {
 
 			Rectangle {
 				// Trigger Feedback Animation
-				// Blinks when trigger gets activated
+				// Blinks when trigger gets activated. It moves together with the graphs, because an Animation
+				// would draw the window more often than they do.
+				id: triggerFeedback
+				property real startTime: 0
 				anchors.fill: parent
 				color: Qt.rgba(1, 1, 1, 0.4)
 				opacity: 0
-				NumberAnimation on opacity {
-					id: triggerFeedback
-					running: triggerController.active
-					alwaysRunToEnd: true
-					from: 1
-					to: 0
-					duration: 400
-					easing.type: Easing.OutCubic
+				Connections {
+					target: triggerController
+					function onActiveChanged() {
+						if (!triggerController.active || !controller.liveView) return
+						triggerFeedback.startTime = Date.now()
+						triggerFeedback.opacity = 1
+					}
+				}
+				Connections {
+					target: controller
+					function onDisplayUpdate() {
+						if (triggerFeedback.opacity > 0) triggerFeedback.opacity = Math.pow(Math.max(0, 1 - (Date.now() - triggerFeedback.startTime) / 400), 3)
+					}
+					function onLiveViewChanged() { triggerFeedback.opacity = 0 }
 				}
 			}
 
@@ -80,7 +94,7 @@ Item {
 				font.pointSize: 12
 				horizontalAlignment: Text.AlignHCenter
 				verticalAlignment: Text.AlignVCenter
-				color: triggerController.active ? "#333" : "#b5b7ba"
+				color: light.lit ? "#333" : "#b5b7ba"
 			}
 		}
 
@@ -91,10 +105,11 @@ Item {
             height: parent.height - 40 - details.height - muteButton.height
 			value: triggerController.threshold
 			onValueChanged: if (triggerController.threshold !== value) triggerController.threshold = value
+			showIndicator: controller.liveView
 
-			Timer {
-				interval: 25; running: true; repeat: true
-				onTriggered: thresholdSlider.indicator = triggerController.getCurrentLevel()
+			Connections {
+				target: controller
+				function onDisplayUpdate() { if (thresholdSlider.visible) thresholdSlider.indicator = triggerController.getCurrentLevel() }
 			}
 		}
 		Column {

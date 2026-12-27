@@ -22,6 +22,13 @@ if(NOT AUDIO_PLUGINS)
     message(FATAL_ERROR "Package is incomplete, missing audio plugin")
 endif()
 
+# Direct3D is the default for drawing, the app doesn't start without these:
+foreach(LIBRARY libEGL.dll libGLESv2.dll)
+    if(NOT EXISTS "${PACKAGE_DIR}/${LIBRARY}")
+        message(FATAL_ERROR "Package is incomplete, missing ${LIBRARY}")
+    endif()
+endforeach()
+
 # the licenses require their texts to be part of every copy:
 set(SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/../..")
 file(COPY "${SOURCE_DIR}/LICENSE.txt" "${SOURCE_DIR}/packaging/licenses" DESTINATION "${PACKAGE_DIR}")

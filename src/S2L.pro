@@ -24,6 +24,7 @@ SOURCES += main.cpp \
     OSCMessage.cpp \
     OSCMapping.cpp \
     OSCNetworkManager.cpp \
+    PlotItem.cpp \
     BPMDetector.cpp \
     BPMOscControler.cpp \
     BPMTapDetector.cpp \
@@ -79,6 +80,7 @@ HEADERS += \
     OSCMessage.h \
     OSCMapping.h \
     OSCNetworkManager.h \
+    PlotItem.h \
     QCircularBuffer.h \
     BPMDetector.h \
     BPMOscControler.h \

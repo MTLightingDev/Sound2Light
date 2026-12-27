@@ -61,9 +61,9 @@ public:
     void setTransmitBpm(bool value) { m_transmitBpm = value; }
 
     // Helper functions to display a nice GUI
-    const QVector<bool>& getOnsets() { return m_onsetBuffer; }
-    const Qt3DCore::QCircularBuffer<float>& getWaveDisplay() { return m_spectralFluxBuffer; }
-    const Qt3DCore::QCircularBuffer<QColor>& getWaveColors() { return m_waveColors; }
+    const QVector<bool>& getOnsets() const { return m_onsetBuffer; }
+    const Qt3DCore::QCircularBuffer<float>& getWaveDisplay() const { return m_spectralFluxBuffer; }
+    const Qt3DCore::QCircularBuffer<QColor>& getWaveColors() const { return m_waveColors; }
 
 protected:
     // calculates a Hann Window for FFT and saves it to m_window

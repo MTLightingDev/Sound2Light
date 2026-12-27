@@ -14,9 +14,11 @@
         <file>qml/SpectrumPlot.qml</file>
         <file>qml/SpectrumWithControls.qml</file>
         <file>qml/TouchArea.qml</file>
+        <file>qml/TriggerLight.qml</file>
         <file>qml/TriggerSettings.qml</file>
         <file>qml/TriggerSettingsArea.qml</file>
         <file>qml/TriggerSettingsLegend.qml</file>
+        <file>qml/TriggerStatusView.qml</file>
         <file>qml/style/DarkBlueStripedBackground.qml</file>
         <file>qml/style/DarkButton.qml</file>
         <file>qml/style/DarkCheckBox.qml</file>
