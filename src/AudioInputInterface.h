@@ -47,6 +47,8 @@ public:
 
 	// returns the name of the currently used input device
 	virtual QString getActiveInputName() const = 0;
+	// returns the name of the input to open at the next start
+	virtual QString getInputNameToSave() const { return getActiveInputName(); }
 	// changes the used input device by its name
 	virtual void setInputByName(const QString& name) = 0;
 	// returns true if the input device could be opened

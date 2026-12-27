@@ -15,6 +15,7 @@ SOURCES += main.cpp \
     MonoAudioBuffer.cpp \
     QAudioInputWrapper.cpp \
     ScaledSpectrum.cpp \
+    TestSignal.cpp \
     TriggerFilter.cpp \
     OSCParser.cpp \
     TriggerGenerator.cpp \
@@ -66,6 +67,7 @@ HEADERS += \
     MonoAudioBuffer.h \
     QAudioInputWrapper.h \
     ScaledSpectrum.h \
+    TestSignal.h \
     TriggerGeneratorInterface.h \
     TriggerFilter.h \
     OSCParser.h \
