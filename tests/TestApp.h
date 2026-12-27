@@ -49,7 +49,8 @@ struct TestAccess
 
 	static void setInputName(MainController& c, const QString& name)
 	{
-		static_cast<QAudioInputWrapper*>(c.m_audioInput)->m_activeInputName = name;
+		auto* input = static_cast<QAudioInputWrapper*>(c.m_audioInput);
+		input->m_activeInputName = input->m_deviceName = name;
 	}
 
 	// replaces the audio input, the app takes ownership
@@ -58,6 +59,7 @@ struct TestAccess
 		delete c.m_audioInput;
 		c.m_audioInput = input;
 	}
+	static AudioInputInterface& audioInput(MainController& c) { return *c.m_audioInput; }
 	static MonoAudioBuffer* buffer(MainController& c) { return &c.m_buffer; }
 
 	// passes audio data to the app as if it was recorded

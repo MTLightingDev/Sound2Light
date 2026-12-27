@@ -23,10 +23,13 @@
 
 #include "AudioInputInterface.h"
 #include "MonoAudioBuffer.h"
+#include "TestSignal.h"
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 #include <QtMultimedia/QAudioFormat>
 #include <QtMultimedia/QAudioInput>
 #include <QtMultimedia/QAudioDeviceInfo>
@@ -43,13 +46,16 @@ public:
 	explicit QAudioInputWrapper(MonoAudioBuffer* m_buffer);
 	~QAudioInputWrapper() override;
 
+	// the devices, followed by the test signals
 	QStringList getAvailableInputs() const override;
 
 	QString getDefaultInputName() const override;
 
 	QString getActiveInputName() const override { return m_activeInputName; }
 	void setInputByName(const QString& name) override;
-	bool isOpen() const override { return m_audioIODevice != nullptr; }
+	// the last device, because a forgotten test signal would send messages to the console at the next start
+	QString getInputNameToSave() const override { return m_deviceName; }
+	bool isOpen() const override { return m_audioIODevice != nullptr || m_testTimer.isActive(); }
 
 	qreal getVolume() const override;
 	void setVolume(const qreal& value) override;
@@ -61,12 +67,25 @@ private slots:
 	// - called by Qt singal when audio data is ready
 	void audioDataReady();
 
+	// passes the part of the test signal to the buffer that is due since the last call
+	void testSignalReady();
+
 protected:
 	QAudioFormat	m_desiredAudioFormat;  // the desired audio format, may not be available
 	QAudioFormat	m_actualAudioFormat;  // the actual audio format used for recording
 	QAudioInput*	m_audioInput;  // a pointer to the used audio input object
 	QIODevice*		m_audioIODevice;  // a pointer to the stream like "device" used while recording
 	QString			m_activeInputName;  // the name of the active audio input
+	QString			m_deviceName;  // the name of the last used device, never a test signal
+
+	TestSignal::Type	m_testSignal;  // the active test signal, or None
+	QTimer			m_testTimer;  // calls testSignalReady() while a test signal is active
+	QElapsedTimer	m_testClock;  // time since the test signal was started
+	qint64			m_testSamples;  // number of samples of the test signal that are already used
+
+private:
+	// closes the device or stops the test signal
+	void closeInput();
 };
 
 #endif // QAUDIOINPUTWRAPPER_H

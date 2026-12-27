@@ -67,7 +67,7 @@ The receive dot flashes green when a valid message arrives. With UDP the send do
 | OSC UDP Tx Port | Shown for UDP. The port the console **receives** on. Default 8001. |
 | OSC UDP Rx Port | Shown for UDP. The port the console **sends** to. Default 8000. |
 | Console Type | `Eos`, `Cobalt 7.2`, `Cobalt 7.3+`, `ColorSource` or `Hog 4`. Decides which message templates you are offered. Messages already assigned are not changed. |
-| Input | The audio device to listen to |
+| Input | The audio device to listen to, or a [test signal](#test-signals) |
 | Graphics | Windows only. `Direct3D` (the default) or `OpenGL`. Applies at the next start. Try the other one if the window stays empty or flickers, or if the tool uses a lot of processing power. |
 | Save Diagnostic Report | Saves a text file that helps to find the cause of a problem. Nothing is sent. See [Reporting a problem](troubleshooting.md#reporting-a-problem). |
 
@@ -81,6 +81,19 @@ To analyse what the computer is playing, enable its *Stereo Mix* recording devic
 2. Right-click an empty part of the list and choose **Show Disabled Devices**.
 3. Right-click **Stereo Mix** and enable it.
 4. Select it under **Input** in Sound2Light.
+
+### Test signals
+
+The last two entries under **Input** are generated inside the tool, so you can try out triggers and tempo without playing music. You don't hear them. They trigger messages like real audio, so switch **OSC Output** off if the console should not react.
+
+| Input | Contents |
+|---|---|
+| Test: Metronome 120 BPM | A short click on every beat, higher on the first of four |
+| Test: Music 128 BPM | 18 bars that repeat, about 34 seconds. A kick drum plays on every beat (Bass). After every four bars one more joins in: chords (Low Mid), melody (High Mid), hi-hat (High). The last two bars are silent (Silence). |
+
+With the default trigger settings, each part of the music adds one trigger. For the tempo, turn on **Auto BPM**, choose a range that contains the tempo, and wait about ten seconds.
+
+A test signal is not remembered. The next start uses your last audio device again.
 
 ## Setting the audio level
 

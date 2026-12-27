@@ -411,7 +411,7 @@ void MainController::savePresetIndependentSettings() const
     independentSettings.setValue("windowGeometry", windowGeometry);
 	bool maximized = (getMainWindow()->width() == QGuiApplication::primaryScreen()->availableSize().width());
 	independentSettings.setValue("maximized", maximized);
-	independentSettings.setValue("inputDeviceName", getActiveInputName());
+	independentSettings.setValue("inputDeviceName", m_audioInput->getInputNameToSave());
 	independentSettings.setValue("presetFileName", m_currentPresetFilename);
 	independentSettings.setValue("presetChangedButNotSaved", m_presetChangedButNotSaved);
 	independentSettings.setValue("oscLogSettingsValid", true);

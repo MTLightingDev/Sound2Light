@@ -37,6 +37,7 @@ set(SOURCES
     src/MonoAudioBuffer.cpp
     src/QAudioInputWrapper.cpp
     src/ScaledSpectrum.cpp
+    src/TestSignal.cpp
     src/TriggerFilter.cpp
     src/OSCParser.cpp
     src/TriggerGenerator.cpp
@@ -82,6 +83,7 @@ set(HEADERS
     src/MonoAudioBuffer.h
     src/QAudioInputWrapper.h
     src/ScaledSpectrum.h
+    src/TestSignal.h
     src/TriggerGeneratorInterface.h
     src/TriggerFilter.h
     src/OSCParser.h

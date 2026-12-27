@@ -37,6 +37,8 @@ QAudioInputWrapper::QAudioInputWrapper(MonoAudioBuffer *buffer)
     : AudioInputInterface(buffer)
     , m_audioInput(nullptr)
     , m_audioIODevice(nullptr)
+    , m_testSignal(TestSignal::None)
+    , m_testSamples(0)
 {
     // Set up the desired format for mono audio input (Qt5 API)
     m_desiredAudioFormat.setSampleRate(44100);
@@ -45,15 +47,24 @@ QAudioInputWrapper::QAudioInputWrapper(MonoAudioBuffer *buffer)
     m_desiredAudioFormat.setCodec("audio/pcm");  // required, a format without codec is never valid
     m_desiredAudioFormat.setSampleType(QAudioFormat::SignedInt);
     m_desiredAudioFormat.setByteOrder(QAudioFormat::LittleEndian);
+
+    m_testTimer.setTimerType(Qt::PreciseTimer);
+    connect(&m_testTimer, &QTimer::timeout, this, &QAudioInputWrapper::testSignalReady);
 }
 
 QAudioInputWrapper::~QAudioInputWrapper()
 {
-	// Close and delete previous input device:
+	closeInput();
+}
+
+void QAudioInputWrapper::closeInput()
+{
+	m_testTimer.stop();
 	if (m_audioInput) {
 		m_audioInput->stop();
 	}
 	if (m_audioIODevice && m_audioIODevice->isOpen()) {
+		disconnect(m_audioIODevice, &QIODevice::readyRead, this, &QAudioInputWrapper::audioDataReady);
 		m_audioIODevice->close();
 	}
 	delete m_audioInput;
@@ -69,7 +80,7 @@ QStringList QAudioInputWrapper::getAvailableInputs() const
     for (const QAudioDeviceInfo &device : devices) {
         deviceList.append(device.deviceName());
     }
-    return deviceList;
+    return deviceList + TestSignal::names();
 }
 
 QString QAudioInputWrapper::getDefaultInputName() const
@@ -80,16 +91,17 @@ QString QAudioInputWrapper::getDefaultInputName() const
 
 void QAudioInputWrapper::setInputByName(const QString &inputName)
 {
-    // Close and delete previous input device:
-    if (m_audioInput) {
-        m_audioInput->stop();
+    closeInput();
+
+    m_testSignal = TestSignal::fromName(inputName);
+    if (m_testSignal != TestSignal::None) {
+        qInfo() << "Audio input:" << inputName;
+        m_activeInputName = inputName;
+        m_testSamples = 0;
+        m_testClock.start();
+        m_testTimer.start(10);
+        return;
     }
-    if (m_audioIODevice && m_audioIODevice->isOpen()) {
-        disconnect(m_audioIODevice, &QIODevice::readyRead, this, &QAudioInputWrapper::audioDataReady);
-        m_audioIODevice->close();
-    }
-    delete m_audioInput;
-    m_audioInput = 0;
 
     // Get device info of new input (Qt5 API):
     const QList<QAudioDeviceInfo> devices = QAudioDeviceInfo::availableDevices(QAudio::AudioInput);
@@ -123,6 +135,7 @@ void QAudioInputWrapper::setInputByName(const QString &inputName)
 
     // create new input:
     m_activeInputName = selectedDevice.deviceName();
+    m_deviceName = m_activeInputName;
     m_audioInput = new QAudioInput(selectedDevice, m_actualAudioFormat, this);
     m_audioInput->setVolume(1.0);
     m_audioIODevice = m_audioInput->start();
@@ -217,4 +230,15 @@ void QAudioInputWrapper::audioDataReady()
 
     // Call MonoAudioBuffer as next element in the processing chain:
 	m_buffer->putSamples(realData, m_actualAudioFormat.channelCount());
+}
+
+void QAudioInputWrapper::testSignalReady()
+{
+	const qint64 due = m_testClock.nsecsElapsed() / 1000 * TestSignal::SAMPLE_RATE / 1000000;
+	// after a long pause, for example if the computer was asleep, only the newest second is of interest:
+	m_testSamples = qMax(m_testSamples, due - TestSignal::SAMPLE_RATE);
+
+	QVector<qreal> samples(int(due - m_testSamples));
+	for (qreal& sample : samples) sample = TestSignal::sampleAt(m_testSignal, m_testSamples++);
+	m_buffer->putSamples(samples, 1);
 }

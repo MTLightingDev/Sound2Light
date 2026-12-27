@@ -42,6 +42,7 @@ Everything is driven by timers and signals in the Qt event loop, with no worker 
 |---|---|
 | `MainController` | Creates and connects everything, handles presets and settings, and is the `controller` object in QML |
 | `AudioInputInterface`, `QAudioInputWrapper` | Audio device access, and its Qt Multimedia implementation |
+| `TestSignal` | Generates the metronome and the music that `QAudioInputWrapper` offers next to the devices |
 | `MonoAudioBuffer` | Mixes the input to mono and keeps the last 16384 samples |
 | `FFTAnalyzer` | 4096-sample FFT with a Hann window. Calls the triggers and applies Low Solo Mode. |
 | `BasicFFTInterface`, `FFTRealWrapper` | FFT interface, and its FFTReal implementation |
