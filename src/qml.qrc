@@ -6,6 +6,7 @@
         <file>qml/main.qml</file>
         <file>qml/MainMenuBar.qml</file>
         <file>qml/NoInputDeviceDialog.qml</file>
+        <file>qml/InputNotOpenedDialog.qml</file>
         <file>qml/OscMessageDialog.qml</file>
         <file>qml/OscMessagesCobaltArea.qml</file>
         <file>qml/OscMessagesEosArea.qml</file>

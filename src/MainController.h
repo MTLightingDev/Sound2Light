@@ -350,6 +350,11 @@ public slots:
 	// shows an error message if a part of the GUI could not be loaded
 	void showLoadingError(const QString& details);
 
+	// opens a QFileDialog to choose the fileName and calls saveDiagnosticReportAs()
+	void saveDiagnosticReport();
+	// saves a report that users can attach to an issue, nothing is sent
+	void saveDiagnosticReportAs(const QString& fileName);
+
 	// removes dialog from openend dialogs list
 	void dialogIsClosed(QObject* object);
 

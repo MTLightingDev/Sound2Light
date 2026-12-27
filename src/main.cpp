@@ -18,7 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
+#include "DiagnosticLog.h"
 #include "MainController.h"
+#include "versionInfo.h"
 #ifdef ENABLE_UPDATES
 #include "Updater.h"
 #endif
@@ -43,6 +45,9 @@ int main(int argc, char *argv[]) {
 	QCoreApplication::setOrganizationName("ETC");
 	QCoreApplication::setApplicationName("Sound2Light");
 	QSettings::setDefaultFormat(QSettings::IniFormat);
+
+	// the names above decide the folder of the log:
+	DiagnosticLog::install(VERSION_STRING);
 
 	// ----------- Show Splash Screen --------
 	QPixmap pixmap(":/images/icons/splash.png");

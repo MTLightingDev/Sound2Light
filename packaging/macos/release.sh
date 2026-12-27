@@ -17,6 +17,7 @@ NOTES="doc/releases/$VERSION.md"
 SPARKLE=third_party/Sparkle/bin
 OUT="release/$VERSION"
 DMG="$OUT/Sound2Light_${VERSION}_macOS_arm64.dmg"
+SYMBOLS="$OUT/Sound2Light_${VERSION}_macOS_arm64_symbols.zip"   # to read crash reports, see doc/building.md
 UPDATES=release/updates   # a mirror of releases/ in the bucket
 step() { echo; echo "== $*"; }
 
@@ -40,6 +41,16 @@ build() {
 	cp "build-release/package/$(basename "$DMG")" "$DMG"
 	APP=build-release/package/dmg/Sound2Light.app
 	BUILD=$(plutil -extract CFBundleVersion raw "$APP/Contents/Info.plist")
+
+	step "Keeping the debug symbols"
+	DSYM="$OUT/Sound2Light.dSYM"
+	dsymutil build-release/Sound2Light.app/Contents/MacOS/Sound2Light -o "$DSYM"
+	uuid() { dwarfdump --uuid "$1" | awk '{ print $2 }'; }
+	[ -n "$(uuid "$DSYM")" ] && [ "$(uuid "$DSYM")" = "$(uuid "$APP/Contents/MacOS/Sound2Light")" ] || {
+		echo "The debug symbols don't belong to the packaged app" >&2; exit 1; }
+	ditto -c -k --keepParent "$DSYM" "$SYMBOLS"
+	rm -rf "$DSYM"
+
 	ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT/Sound2Light-$VERSION-$BUILD.zip"
 
 	# text for the GitHub release
@@ -90,7 +101,7 @@ publish() {
 	curl -fsS "$PUBLIC_URL/appcast.xml" | cmp - "$UPDATES/appcast.xml"
 	echo "Published $VERSION (build $BUILD): $PUBLIC_URL/$LATEST_DMG"
 	echo "Now create the GitHub release: $REPOSITORY/releases/new?tag=v$VERSION"
-	echo "with $DMG and the text in $OUT/github-release.md"
+	echo "with $DMG, $SYMBOLS and the text in $OUT/github-release.md"
 }
 
 case "${1:-}" in

@@ -63,6 +63,10 @@ set(SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/../..")
 file(COPY "${SOURCE_DIR}/LICENSE.txt" "${SOURCE_DIR}/packaging/licenses" DESTINATION "${PACKAGED_APP}/Contents/Resources")
 file(COPY "${CMAKE_CURRENT_LIST_DIR}/licenses" DESTINATION "${PACKAGED_APP}/Contents/Resources")
 
+# The debug information refers to files in the build folder, whose path can contain a user name.
+# It is not needed in the package, see "Debug symbols" in doc/building.md
+run(strip -S "${PACKAGED_APP}/Contents/MacOS/Sound2Light")
+
 # This has to be the last change of the app.
 # The default identity "-" creates an ad-hoc signature, this is enough to run the app on Apple Silicon:
 message(STATUS "Signing the app")

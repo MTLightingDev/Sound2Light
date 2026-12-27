@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/MTLightingDev/Sound2Light/blob/master/doc/troubleshooting.md
+    about: Common problems and known issues. Please look here first.
+  - name: Report a security problem privately
+    url: https://github.com/MTLightingDev/Sound2Light/security/advisories/new
+    about: Please don't open a public issue for security problems.

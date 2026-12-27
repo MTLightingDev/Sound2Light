@@ -42,7 +42,7 @@ Dialog {
 
 	contentItem: Item {
 		implicitWidth: 270
-		implicitHeight: 400
+		implicitHeight: 430
 
 		DarkBlueStripedBackground {}
 
@@ -226,7 +226,7 @@ Dialog {
 			ExclusiveGroup { id: inputListGroup }
 			ScrollView {
 				width: parent.width
-				height: parent.height - 40*2 - 30*5 - 20 - (udpTxPort.visible ? 30 : 0)
+				height: parent.height - 40*2 - 30*6 - 20 - (udpTxPort.visible ? 30 : 0)
 				ListView {
 					id: inputList
 					model: controller.getAvailableInputs()
@@ -254,7 +254,7 @@ Dialog {
 				}
 			}
 
-			// ----------------------- OK and About Button ----------------------
+			// ----------------------- OK, About and Report Button ----------------------
 
             DarkButton {
                 width: parent.width
@@ -263,6 +263,15 @@ Dialog {
                 highlightColor: "#555"
                 highlighted: true
                 onClicked: controller.openDialog("qrc:/qml/AboutDialog.qml")
+            }
+
+            DarkButton {
+                width: parent.width
+                height: 30
+                text: "Save Diagnostic Report"
+                highlightColor: "#555"
+                highlighted: true
+                onClicked: controller.saveDiagnosticReport()
             }
 
 

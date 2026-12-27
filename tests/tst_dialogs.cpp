@@ -24,6 +24,23 @@
 #include <QDesktopServices>
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QSignalSpy>
+
+// An audio input that can be opened or not
+struct FakeInput : AudioInputInterface
+{
+	bool works = false;
+	QStringList opened;  // names passed to setInputByName()
+
+	using AudioInputInterface::AudioInputInterface;
+	QStringList getAvailableInputs() const override { return {"Fake"}; }
+	QString getDefaultInputName() const override { return "Fake"; }
+	QString getActiveInputName() const override { return opened.value(opened.size() - 1); }
+	void setInputByName(const QString& name) override { opened << name; }
+	bool isOpen() const override { return works && !opened.isEmpty(); }
+	qreal getVolume() const override { return 1; }
+	void setVolume(const qreal&) override {}
+};
 
 class TestDialogs : public QObject
 {
@@ -116,6 +133,89 @@ private slots:
 		connect(&c(), SIGNAL(presetChanged()), &c(), SLOT(onPresetChanged()));
 	}
 	void cleanup() { m_app.reset(); }
+
+	// This has to be the first test: the message about a missing audio input quits the app, and after that
+	// file dialogs return immediately.
+	void saveDiagnosticReport()
+	{
+		c().initBeforeQmlIsLoaded();
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		c().setOscIpAddress("10.1.2.3");
+		QObject* dialog = open("SettingsDialog");
+		QQuickItem* button = findByType(dialog, "DarkButton", "Save Diagnostic Report");
+		QVERIFY(button);
+		// the layout has a fixed height, so all buttons have to fit:
+		QQuickItem* ok = findByType(dialog, "DarkButton", "OK");
+		QVERIFY(ok);
+		for (bool tcp : {true, false}) {
+			c().setUseTcp(tcp);
+			QTest::qWait(50);
+			QVERIFY(ok->mapToItem(contentItem(dialog), QPointF(0, ok->height())).y() <= contentItem(dialog)->height());
+		}
+
+		// the button asks for a file name first:
+		bool asked = false;
+		QTimer cancel;
+		connect(&cancel, &QTimer::timeout, this, [&] {
+			for (QWidget* widget : QApplication::topLevelWidgets()) {
+				auto* files = qobject_cast<QFileDialog*>(widget);
+				if (!files || !files->isVisible()) continue;
+				asked = true;
+				files->reject();
+			}
+		});
+		cancel.start(20);
+		QMetaObject::invokeMethod(button, "clicked");
+		QTRY_VERIFY(asked);
+		QVERIFY(m_messages.isEmpty());
+
+		const QString fileName = m_app->path("report.txt");
+		c().saveDiagnosticReportAs(fileName);
+		QVERIFY(m_messages.join(" ").contains("Nothing was sent"));
+
+		QFile file(fileName);
+		QVERIFY(file.open(QIODevice::ReadOnly));
+		const QString text = QString::fromUtf8(file.readAll());
+		QVERIFY(text.contains("Console type: Eos"));
+		QVERIFY(text.contains("Protocol: UDP"));
+		QVERIFY(!text.contains("10.1.2.3"));
+	}
+
+	// Once a name was saved, the app started without audio and without telling the user
+	void savedInputCannotBeOpened()
+	{
+		{
+			QSettings settings;
+			settings.setValue("formatVersion", SETTINGS_FORMAT_VERSION);
+			settings.setValue("inputDeviceName", "Unplugged");
+		}
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		QSignalSpy quit(m_app->engine.get(), SIGNAL(quit()));
+		const QString url = "qrc:/qml/InputNotOpenedDialog.qml";
+
+		// the real input, there are no audio devices in the tests:
+		c().initAudioInput();
+		QTRY_COMPARE(m_messages, QStringList({"The audio input could not be opened."}));
+		QTest::qWait(100);
+
+		// trying again without success shows the message again:
+		auto* input = new FakeInput(TestAccess::buffer(c()));
+		TestAccess::setAudioInput(c(), input);
+		QMetaObject::invokeMethod(TestAccess::dialogs(c()).value(url), "accepted");
+		QTRY_COMPARE(m_messages.size(), 2);
+		QTest::qWait(100);
+
+		// and with success it doesn't:
+		input->works = true;
+		QMetaObject::invokeMethod(TestAccess::dialogs(c()).value(url), "accepted");
+		QTest::qWait(200);
+		QCOMPARE(m_messages.size(), 2);
+		QCOMPARE(input->opened, QStringList({"Unplugged", "Unplugged"}));
+
+		// the app can still be used without audio:
+		QCOMPARE(quit.count(), 0);
+		QSettings().clear();
+	}
 
 	void mainWindow()
 	{

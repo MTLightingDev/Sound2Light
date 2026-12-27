@@ -25,7 +25,8 @@ SOURCES += main.cpp \
     OSCNetworkManager.cpp \
     BPMDetector.cpp \
     BPMOscControler.cpp \
-    BPMTapDetector.cpp
+    BPMTapDetector.cpp \
+    DiagnosticLog.cpp
 
 RESOURCES += qml.qrc \
     images.qrc
@@ -79,7 +80,8 @@ HEADERS += \
     QCircularBuffer.h \
     BPMDetector.h \
     BPMOscControler.h \
-    BPMTapDetector.h
+    BPMTapDetector.h \
+    DiagnosticLog.h
 
 DISTFILES += \
     LICENSE.txt \

@@ -55,11 +55,19 @@ jobs:
         run: |
           "**To install Sound2Light on Windows, get it from the Microsoft Store.** See the [README](https://github.com/MTLightingDev/Sound2Light#install) for the link." >> $env:GITHUB_STEP_SUMMARY
           "" >> $env:GITHUB_STEP_SUMMARY
-          "The file below is unsigned and only for maintainers, who submit it to the Store." >> $env:GITHUB_STEP_SUMMARY
+          "The files below are only for maintainers: the unsigned package for the Store, and its debug symbols." >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: Microsoft-Store-submission-unsigned
           path: build/package/*.msix
+          if-no-files-found: error
+          retention-days: 14
+
+      # Needed to read crash reports. Only the symbols of the same run fit to the package above.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: Debug-symbols-Windows
+          path: build/Release/Sound2Light.pdb
           if-no-files-found: error
           retention-days: 14

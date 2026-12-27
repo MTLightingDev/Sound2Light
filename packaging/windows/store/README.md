@@ -35,6 +35,8 @@ Everything for a submission to [Partner Center](https://partner.microsoft.com/da
 
 Microsoft signs the package. You need no certificate.
 
+Keep the debug symbols of the submitted package, see [Making a release](../../../doc/building.md#making-a-release). If you use the package from a workflow run, take both files from the **same run**.
+
 ## Answers for the submission
 
 ### Pricing and availability
@@ -65,7 +67,7 @@ Choose the category for utilities or other apps. Sound2Light has no violence, se
 ### Restricted capability: runFullTrust
 
 ```text
-Sound2Light is an existing Win32 desktop app, written in C++ with Qt and packaged as MSIX. It needs runFullTrust because it runs as a normal desktop process. It uses this only to read the audio input the user selects, to send and receive OSC messages over the local network, and to open and save preset files the user chooses. It does not need administrator rights, installs no drivers or services, and does not change system settings.
+Sound2Light is an existing Win32 desktop app, written in C++ with Qt and packaged as MSIX. It needs runFullTrust because it runs as a normal desktop process. It uses this only to read the audio input the user selects, to send and receive OSC messages over the local network, to open and save preset files the user chooses, and to write a small log file that stays on the computer. It does not need administrator rights, installs no drivers or services, and does not change system settings.
 ```
 
 ### Notes for certification

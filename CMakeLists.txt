@@ -48,6 +48,7 @@ set(SOURCES
     src/BPMDetector.cpp
     src/BPMOscControler.cpp
     src/BPMTapDetector.cpp
+    src/DiagnosticLog.cpp
 )
 
 # Header files
@@ -95,6 +96,7 @@ set(HEADERS
     src/BPMDetector.h
     src/BPMOscControler.h
     src/BPMTapDetector.h
+    src/DiagnosticLog.h
 )
 
 # Resource files
@@ -120,6 +122,15 @@ target_link_libraries(Sound2LightCore PUBLIC
     Qt5::Network
     Qt5::Widgets
 )
+
+# Debug symbols for release builds. They are kept apart from the app, see "Debug symbols" in doc/building.md
+if(MSVC)
+    target_compile_options(Sound2LightCore PUBLIC $<$<CONFIG:Release>:/Zi>)
+    # /DEBUG turns the two optimizations off, so they have to be set again
+    target_link_options(Sound2LightCore PUBLIC $<$<CONFIG:Release>:/DEBUG> $<$<CONFIG:Release>:/OPT:REF> $<$<CONFIG:Release>:/OPT:ICF>)
+elseif(APPLE)
+    target_compile_options(Sound2LightCore PUBLIC $<$<CONFIG:Release>:-g>)
+endif()
 
 # Include directories
 target_include_directories(Sound2LightCore PUBLIC

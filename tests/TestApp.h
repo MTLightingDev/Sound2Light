@@ -52,6 +52,14 @@ struct TestAccess
 		static_cast<QAudioInputWrapper*>(c.m_audioInput)->m_activeInputName = name;
 	}
 
+	// replaces the audio input, the app takes ownership
+	static void setAudioInput(MainController& c, AudioInputInterface* input)
+	{
+		delete c.m_audioInput;
+		c.m_audioInput = input;
+	}
+	static MonoAudioBuffer* buffer(MainController& c) { return &c.m_buffer; }
+
 	// passes audio data to the app as if it was recorded
 	static void record(MainController& c, const QAudioFormat& format, const QByteArray& data)
 	{

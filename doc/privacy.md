@@ -1,6 +1,6 @@
 # Privacy policy
 
-Applies to the Sound2Light app from [this repository](https://github.com/MTLightingDev/Sound2Light), including the version in the Microsoft Store. Last changed: December 25, 2026.
+Applies to the Sound2Light app from [this repository](https://github.com/MTLightingDev/Sound2Light), including the version in the Microsoft Store. Last changed: December 26, 2026.
 
 **Sound2Light does not collect any data about you, and sends nothing to its developers.** It has no accounts, advertising, analytics or crash reporting.
 
@@ -30,7 +30,13 @@ The project website and the pages on GitHub only open, in your browser, if you c
 
 ## Files
 
-Settings and presets are stored only on your computer: the console address and ports, the name of the audio input, the window size and your triggers. The list in the OSC Monitor is kept in memory and is gone when you close the app. You can delete the files at any time, see [Files and preset format](file-formats.md).
+Settings, presets and a log are stored only on your computer. Settings and presets contain the console address and ports, the name of the audio input, the window size and your triggers. The list in the OSC Monitor is kept in memory and is gone when you close the app. You can delete the files at any time, see [Files and preset format](file-formats.md).
+
+### Log and diagnostic report
+
+The app writes a small log to help find the cause of problems. It contains the times when the app was started and closed, the version of the app and of the operating system, the audio format, connections and their port, when Auto BPM is switched on or off, and error messages. It contains no audio and no control messages. Network addresses, email addresses and the path of your home folder are masked before anything is written. The log is limited to three files of about 1 MB, the oldest is overwritten.
+
+**The log is never sent.** With *Settings > Save Diagnostic Report* you can save it as a text file, together with the type of your computer's processor and a few settings such as the console type, protocol and ports. It is up to you whether you share that file. Please read it first.
 
 If you install from the Microsoft Store, Microsoft handles your account and the download. The [Microsoft privacy statement](https://privacy.microsoft.com/privacystatement) applies to that, including any usage and crash statistics that Windows may collect and show to app developers.
 

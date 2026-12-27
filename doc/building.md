@@ -108,8 +108,31 @@ The drawings are the SVG files in `src/images/icons/`. After changing them, run 
    packaging/macos/release.sh publish
    ```
 
-8. Create the GitHub release for the tag. Attach the DMG, and use the text in `release/<version>/github-release.md`.
+8. Create the GitHub release for the tag. Attach the DMG and `Sound2Light_<version>_macOS_arm64_symbols.zip`, and use the text in `release/<version>/github-release.md`.
 9. Submit the Windows version, see [Publishing in the Microsoft Store](../packaging/windows/store/README.md). Don't attach a Windows package to the GitHub release: it would be unsigned.
+10. Download `Debug-symbols-Windows` from the **same workflow run** as the submitted package, and attach it to the GitHub release as `Sound2Light_<version>_Windows_x64_symbols.zip`.
+
+### Debug symbols
+
+A crash report only contains addresses. The debug symbols turn them into function names and line numbers. They only work for the exact build they were made with: building the same commit again is not enough. Files of a workflow run are deleted after 14 days, so the GitHub release is the only permanent place.
+
+The app itself doesn't contain them. The symbol files contain the paths of the build folder, which can include a user name. Check this before you publish symbols that were built on your own computer.
+
+**macOS:** the load address of the app and the addresses in the crashed thread are in the `.ips` file.
+
+```bash
+atos -arch arm64 -o Sound2Light.dSYM/Contents/Resources/DWARF/Sound2Light -l <load address> <crash address>
+```
+
+**Windows:** open the crash dump in WinDbg, then run:
+
+```text
+.sympath+ <folder with Sound2Light.pdb>
+.reload
+!analyze -v
+```
+
+Functions inside Qt can stay without a name, because these are only the symbols of the app.
 
 ### Setup for macOS releases
 
@@ -139,13 +162,14 @@ The tests need no audio device or console, and no screen except on Windows, wher
 | `triggers` | On and off messages, muting, remote control |
 | `presets` | Saving, loading, resetting, unsaved changes |
 | `dialogs` | The main window and all dialogs, message templates of each console type |
+| `diagnostics` | The log and the diagnostic report, hiding addresses and the home folder |
 | `audio` | Generated tones and beats, from the audio samples to the OSC message |
 
 To add a suite, create `tests/tst_<name>.cpp` and add the name in `tests/CMakeLists.txt`.
 
 ### Automatic builds
 
-GitHub builds the project and runs the tests on macOS, Windows and Linux, for each pull request and each change of `master`. The files are in `.github/workflows/`. The macOS run also keeps an unsigned test package for 14 days, the Windows run the package for the Microsoft Store. Neither is a release. Windows users should install from the Store, because only that version is signed.
+GitHub builds the project and runs the tests on macOS, Windows and Linux, for each pull request and each change of `master`. The files are in `.github/workflows/`. The macOS run also keeps an unsigned test package for 14 days, the Windows run the package for the Microsoft Store and its debug symbols. Neither is a release. Windows users should install from the Store, because only that version is signed.
 
 ### What to check by hand
 

@@ -55,6 +55,7 @@ OSCNetworkManager::OSCNetworkManager()
 	#else
 	connect(&m_tcpSocket, SIGNAL(error(QAbstractSocket::SocketError)), this, SLOT(onError()));
 	#endif
+	connect(&m_tcpSocket, &QAbstractSocket::disconnected, [] { qInfo() << "TCP disconnected"; });
 	connect(&m_udpSocket, SIGNAL(readyRead()), this, SLOT(readIncomingUdpDatagrams()));
 	connect(&m_tcpSocket, SIGNAL(readyRead()), this, SLOT(readIncomingTcpStream()));
 
@@ -184,7 +185,9 @@ void OSCNetworkManager::updateUdpBinding()
 	} else {
 		// bind UDP port to new port:
 		m_udpSocket.close();
-		m_udpSocket.bind(m_udpRxPort);
+		if (!m_udpSocket.bind(m_udpRxPort)) {
+			qWarning() << "UDP port" << m_udpRxPort << "could not be opened:" << m_udpSocket.errorString();
+		}
 	}
 }
 
@@ -323,6 +326,7 @@ void OSCNetworkManager::tryToConnectTCP()
 
 void OSCNetworkManager::onConnected()
 {
+	qInfo() << "TCP connected, port" << m_tcpPort;
 	// a new connection starts with a new stream, discard incomplete data of the old one:
 	m_incompleteStreamData.clear();
 	emit isConnectedChanged();

@@ -15,6 +15,10 @@ The macOS and Linux paths were checked on a running build. The Windows paths fol
 | `Sound2Light.ini` | Network, audio device and window settings for this computer |
 | `*.s2l` | Presets |
 | `autosave.ats` | Current state, in preset format. Written at startup and on exit. |
+| `logs/app.log`, `app.1.log`, `app.2.log` | Log of the app, newest first, at most about 1 MB each |
+| `logs/app.lock` | Exists while the app runs. If it is left over, the app did not close normally. |
+
+The `logs` folder is in the preset folder on macOS and Linux, and in `%LOCALAPPDATA%\ETC\Sound2Light\` on Windows. The version from the Microsoft Store may keep it in a private folder of the app. To read the log, use *Settings > Save Diagnostic Report*. You can delete the folder while the tool is closed.
 
 To move presets to another computer, copy the `.s2l` files into its preset folder. To back up everything, copy both locations while the tool is closed.
 

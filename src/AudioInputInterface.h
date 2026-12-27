@@ -49,6 +49,8 @@ public:
 	virtual QString getActiveInputName() const = 0;
 	// changes the used input device by its name
 	virtual void setInputByName(const QString& name) = 0;
+	// returns true if the input device could be opened
+	virtual bool isOpen() const = 0;
 
 	// returns the volume of the input device [0...1]
 	virtual qreal getVolume() const = 0;

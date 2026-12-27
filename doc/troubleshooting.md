@@ -20,6 +20,7 @@ This page is for the version in this repository. ETC and ETCLabs do not support 
 
 ### No spectrum, or it does not move
 
+- "The audio input could not be opened" when the tool starts: connect the device and click **Retry**. **Close** continues without audio.
 - Open Settings and choose the right **Input**.
 - Check the input level and mute in the operating system.
 - Allow microphone access for the app in the Windows or macOS privacy settings. On macOS, restart the tool afterwards.
@@ -45,6 +46,22 @@ This page is for the version in this repository. ETC and ETCLabs do not support 
 - Look for an `[In]` line in the OSC Monitor. If there is none, check the ports and the console's transmit settings.
 - `[Invalid]` or "Check Protocol Settings" means the TCP framing does not match.
 - `/s2l/enabled` with a *string* `"1"` turns the output **off**. Send a number.
+
+### Reporting a problem
+
+For a security problem, don't open a public issue. [Report it privately](https://github.com/MTLightingDev/Sound2Light/security/advisories/new) instead. For anything else:
+
+1. Open **Settings** and click **Save Diagnostic Report**. If the tool crashed, start it again first: the log of the previous run is kept. Version 1.0.0 doesn't have this button yet.
+2. Read the file. Addresses and your home folder are masked, but issues are public, so remove anything else you don't want to share.
+3. Open an [issue](https://github.com/MTLightingDev/Sound2Light/issues/new/choose) and drop the file into the form.
+
+For a crash, the report of the operating system helps too. It is not masked, so check it for personal information:
+
+| System | Where to find it |
+|---|---|
+| macOS | The *Console* app under *Crash Reports*, or `~/Library/Logs/DiagnosticReports/` |
+| Windows | *Event Viewer > Windows Logs > Application* |
+| Linux | `coredumpctl info`, on systems with systemd |
 
 ## Known issues
 

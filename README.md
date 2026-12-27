@@ -85,3 +85,5 @@ The code of Sound2Light is under the MIT license, see [LICENSE.txt](LICENSE.txt)
 ## Contributing
 
 Bug reports, fixes and new features are welcome in this repository. Please do not report problems with this version to ETC or ETCLabs. Start with [Building from source](doc/building.md) and [Architecture](doc/architecture.md).
+
+Please don't open a public issue for security problems. [Report them privately](https://github.com/MTLightingDev/Sound2Light/security/advisories/new) instead.
