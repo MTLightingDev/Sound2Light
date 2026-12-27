@@ -47,7 +47,8 @@ Row {
         Column {
             id: wavePlot
             width: parent.width
-            height: controller.waveformVisible ? 80 : 0
+            visible: controller.waveformVisible && controller.liveView
+            height: visible ? 80 : 0
 
 
             // -------------------------------- Wave Plot --------------------------------
@@ -72,6 +73,12 @@ Row {
             height: parent.height - wavePlot.height
             SpectrumPlot {
                 anchors.fill: parent
+                visible: controller.liveView
+            }
+            Loader {
+                anchors.fill: parent
+                active: !controller.liveView
+                source: "TriggerStatusView.qml"
             }
 
             // ------------ Status Text -----------
@@ -210,7 +217,7 @@ Row {
 		// ------------------------- Gain and Compressor Sliders ---------------------
 		Row {
 			width: parent.width
-            height: parent.height - 30*3
+            height: parent.height - 30*4
 			// -------------------------- Gain
 			Column {
 				width: 80
@@ -235,15 +242,16 @@ Row {
 					horizontalAlignment: Text.AlignHCenter
 					verticalAlignment: Text.AlignVCenter
 				}
-				// update gain value 20 times a second when AGC is enabled:
+				// update gain value once a second when AGC is enabled, or continuously with live view:
 				Timer {
-					interval: 50
-					running: controller.agcEnabled
+					interval: 1000
+					running: controller.agcEnabled && !controller.liveView
 					repeat: true
 					onTriggered: fftGainSlider.value = controller.getFftGain()
 				}
 				Connections {
 					target: controller
+					function onDisplayUpdate() { if (controller.agcEnabled) fftGainSlider.value = controller.getFftGain() }
 					function onGainChanged() { fftGainSlider.value = controller.getFftGain() }
 				}
 			}
@@ -279,7 +287,7 @@ Row {
 			}
 		}  // Row Gain and Compressor Sliders end
 
-        // ----------------------------- dB + AGC + LowSolo Checkbox -----------------------
+        // ----------------------------- dB + AGC + LowSolo + Live View Checkbox -----------------------
 		DarkCheckBox {
 			id: agcCheckbox
 			width: parent.width - 20
@@ -322,5 +330,19 @@ Row {
                 function onLowSoloModeChanged() { lowSoloCheckbox.checked = controller.lowSoloMode }
             }
         }
+		DarkCheckBox {
+			id: liveViewCheckbox
+			width: parent.width - 20
+			height: 30
+			x: 20
+			checked: controller.liveView
+			onCheckedChanged: if (checked !== controller.liveView) controller.liveView = checked
+			text: "Live View"
+
+			Connections {
+				target: controller
+				function onLiveViewChanged() { liveViewCheckbox.checked = controller.liveView }
+			}
+		}
 	}  // Right area column end
 }

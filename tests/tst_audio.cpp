@@ -20,6 +20,7 @@
 
 // The complete way from recorded audio samples to OSC messages
 #include "TestApp.h"
+#include "TestSignal.h"
 
 #include <QtMath>
 
@@ -66,6 +67,20 @@ class TestAudio : public QObject
 			c().updateFFT();
 			c().updateBPM();
 			QTest::qWait(2);  // let the timers of the triggers run
+		}
+	}
+
+	// plays a test signal from the given sample on, faster than in reality
+	void playTestSignal(TestSignal::Type type, double seconds)
+	{
+		const int blockSize = RATE / 20;
+		for (int block = 0; block < seconds * 20; ++block) {
+			QVector<qreal> data(blockSize);
+			for (qreal& value : data) value = TestSignal::sampleAt(type, m_sample++);
+			TestAccess::buffer(c())->putSamples(data, 1);
+			c().updateFFT();
+			c().updateBPM();
+			QTest::qWait(2);
 		}
 	}
 
@@ -152,6 +167,93 @@ private slots:
 		QVERIFY(!messages.isEmpty());
 		int sent = messages.last().section('=', 1).toInt();
 		QVERIFY2(qAbs(sent - bpm) <= 1, qPrintable(messages.last()));
+	}
+
+	void testSignalTempo_data()
+	{
+		QTest::addColumn<int>("type");
+		QTest::addColumn<int>("bpm");
+		QTest::addRow("metronome") << int(TestSignal::Metronome) << TestSignal::METRONOME_BPM;
+		QTest::addRow("music") << int(TestSignal::Music) << TestSignal::MUSIC_BPM;
+	}
+
+	// the right tempo must be found, and kept while the instruments change and during the silence
+	void testSignalTempo()
+	{
+		QFETCH(int, type);
+		QFETCH(int, bpm);
+		c().setBPMOscCommands({"/t/bpm=<BPM1>"});
+		c().setAutoBpm(true);
+		playTestSignal(TestSignal::Type(type), 45);  // more than one round of the music
+		const QStringList messages = m_app->sent();
+		QVERIFY(!messages.isEmpty());
+		for (const QString& message : messages) {
+			QVERIFY2(qAbs(message.section('=', 1).toInt() - bpm) <= 1, qPrintable(messages.join(' ')));
+		}
+	}
+
+	// every four bars of the music, one more trigger must react
+	void testSignalBands()
+	{
+		const QList<QPair<QString, TriggerGuiController*>> bands{{"bass", c().m_bassController},
+			{"loMid", c().m_loMidController}, {"hiMid", c().m_hiMidController}, {"high", c().m_highController}};
+		for (auto& band : bands) band.second->setOnMessage("/t/" + band.first);
+		const double bar = 4 * 60.0 / TestSignal::MUSIC_BPM;
+		QStringList expected;
+		for (int part = 0; part < 4; ++part) {
+			expected << "/t/" + bands[part].first;
+			playTestSignal(TestSignal::Music, 4 * bar);
+			QStringList active = m_app->sent();
+			active.removeDuplicates();
+			active.sort();
+			QStringList sorted = expected;
+			sorted.sort();
+			QCOMPARE(active, sorted);
+		}
+	}
+
+	// the silence at the end of the music must be long enough for the default delay of the silence trigger
+	void testSignalSilence()
+	{
+		TriggerGuiController* silence = c().m_silenceController;
+		playTestSignal(TestSignal::Music, 16 * 4 * 60.0 / TestSignal::MUSIC_BPM);
+		QVERIFY(silence->getCurrentLevel() < silence->getThreshold());
+		int blocks = 0;
+		for (int i = 0; i < 4 * 20; ++i) {
+			playTestSignal(TestSignal::Music, 0.05);
+			blocks = (silence->getCurrentLevel() >= silence->getThreshold()) ? blocks + 1 : 0;
+			if (blocks / 20.0 > silence->getOnDelay()) return;
+		}
+		QFAIL("too short");
+	}
+
+	// test signals are used like devices, but not remembered
+	void testSignalInput()
+	{
+		AudioInputInterface& input = TestAccess::audioInput(c());
+		TestAccess::setInputName(c(), "Line In");
+		for (const QString& name : TestSignal::names()) {
+			QVERIFY(c().getAvailableInputs().contains(name));
+			c().setInputByName(name);
+			QCOMPARE(c().getActiveInputName(), name);
+			QVERIFY(input.isOpen());
+			QCOMPARE(input.getInputNameToSave(), QString("Line In"));
+
+			// arrives at the speed of real audio:
+			const qint64 before = TestAccess::buffer(c())->getNumPutSamples();
+			QElapsedTimer clock;
+			clock.start();
+			QTest::qWait(500);
+			const double seconds = clock.nsecsElapsed() / 1e9;
+			const double played = double(TestAccess::buffer(c())->getNumPutSamples() - before) / RATE;
+			QVERIFY2(qAbs(played - seconds) < 0.1, qPrintable(QString("%1 s in %2 s").arg(played).arg(seconds)));
+		}
+
+		c().setInputByName("a device");  // stops the test signal
+		const qint64 before = TestAccess::buffer(c())->getNumPutSamples();
+		QTest::qWait(50);
+		QCOMPARE(TestAccess::buffer(c())->getNumPutSamples(), before);
+		QVERIFY(!input.isOpen());
 	}
 };
 

@@ -37,6 +37,7 @@ set(SOURCES
     src/MonoAudioBuffer.cpp
     src/QAudioInputWrapper.cpp
     src/ScaledSpectrum.cpp
+    src/TestSignal.cpp
     src/TriggerFilter.cpp
     src/OSCParser.cpp
     src/TriggerGenerator.cpp
@@ -45,6 +46,7 @@ set(SOURCES
     src/OSCMessage.cpp
     src/OSCMapping.cpp
     src/OSCNetworkManager.cpp
+    src/PlotItem.cpp
     src/BPMDetector.cpp
     src/BPMOscControler.cpp
     src/BPMTapDetector.cpp
@@ -81,6 +83,7 @@ set(HEADERS
     src/MonoAudioBuffer.h
     src/QAudioInputWrapper.h
     src/ScaledSpectrum.h
+    src/TestSignal.h
     src/TriggerGeneratorInterface.h
     src/TriggerFilter.h
     src/OSCParser.h
@@ -92,6 +95,7 @@ set(HEADERS
     src/OSCMessage.h
     src/OSCMapping.h
     src/OSCNetworkManager.h
+    src/PlotItem.h
     src/CircularBuffer.h
     src/BPMDetector.h
     src/BPMOscControler.h

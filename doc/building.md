@@ -163,7 +163,7 @@ The tests need no audio device or console, and no screen except on Windows, wher
 | `presets` | Saving, loading, resetting, unsaved changes |
 | `dialogs` | The main window and all dialogs, message templates of each console type |
 | `diagnostics` | The log and the diagnostic report, hiding addresses and the home folder |
-| `audio` | Generated tones and beats, from the audio samples to the OSC message |
+| `audio` | Generated tones and beats and the built-in test signals, from the audio samples to the OSC message |
 
 To add a suite, create `tests/tst_<name>.cpp` and add the name in `tests/CMakeLists.txt`.
 

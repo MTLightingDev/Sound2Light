@@ -26,6 +26,12 @@ This page is for the version in this repository. ETC and ETCLabs do not support 
 - Allow microphone access for the app in the Windows or macOS privacy settings. On macOS, restart the tool afterwards.
 - Audio devices are listed when Settings opens. Reopen it after connecting a device.
 
+### High processor load, or an empty or flickering window (Windows)
+
+- Open **Settings**, choose the other option under **Graphics**, and restart the tool.
+- If you can't open the Settings, close the tool and set the environment variable `QT_OPENGL` before you start it. It has priority over the setting. `angle` uses Direct3D, `desktop` uses OpenGL, and `software` works without a graphics driver but needs much more processing power.
+- Switch off **Live View** to reduce the load further.
+
 ### A trigger never fires, or never releases
 
 - Compare the live level bar with the slider position and move the slider.

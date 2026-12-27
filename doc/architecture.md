@@ -22,13 +22,19 @@ MonoAudioBuffer → FFTAnalyzer → ScaledSpectrum → TriggerGenerator → Trig
 MonoAudioBuffer → BPMDetector → BPMOscControler → OSCNetworkManager
 ```
 
+**Display** (30 times a second, only with Live View and while the window is not minimized)
+
+```
+MainController::displayUpdate() → PlotItem, level indicators
+```
+
 **Remote control** (when a message arrives)
 
 ```
 OSCNetworkManager → OSCMessage → OSCMapping → MainController
 ```
 
-Everything is driven by timers and signals in the Qt event loop, with no worker threads in the project's own code. Slow work in any step therefore delays the interface and the output.
+Everything is driven by timers and signals in the Qt event loop, with no worker threads in the project's own code. Slow work in any step, including drawing, therefore delays the interface and the output.
 
 ## Classes
 
@@ -36,6 +42,7 @@ Everything is driven by timers and signals in the Qt event loop, with no worker 
 |---|---|
 | `MainController` | Creates and connects everything, handles presets and settings, and is the `controller` object in QML |
 | `AudioInputInterface`, `QAudioInputWrapper` | Audio device access, and its Qt Multimedia implementation |
+| `TestSignal` | Generates the metronome and the music that `QAudioInputWrapper` offers next to the devices |
 | `MonoAudioBuffer` | Mixes the input to mono and keeps the last 16384 samples |
 | `FFTAnalyzer` | 4096-sample FFT with a Hann window. Calls the triggers and applies Low Solo Mode. |
 | `BasicFFTInterface`, `FFTRealWrapper` | FFT interface, and its FFTReal implementation |
@@ -47,6 +54,7 @@ Everything is driven by timers and signals in the Qt event loop, with no worker 
 | `BPMDetector` | Finds the tempo |
 | `BPMTapDetector` | Tapped and typed tempo |
 | `BPMOscControler` | Fills in the tempo placeholders and sends the messages |
+| `PlotItem` | Draws the spectrum and the waveform with the graphics card |
 | `OSCNetworkManager` | UDP and TCP sockets, framing, reconnecting, message log |
 | `OSCParser` | ETC's low-level OSC packet reader and writer |
 | `OSCMessage` | A received message as Qt types |
@@ -79,7 +87,15 @@ A comment at the top of `BPMDetector.cpp` explains the method in full. In short:
 3. Look for evenly spaced series of onsets, allowing for a missing one.
 4. Take the strongest series, compare it with recent results, and accept it only when more than 75 % of the recent values agree.
 
-A tempo is sent only if `m_transmitBpm` is set, which is the **Auto BPM** tick box. `MainController::setAutoBpm()` sets it. `m_bpmActive` is separate: it runs the analysis, which is needed by Auto BPM and by the waveform display.
+A tempo is sent only if `m_transmitBpm` is set, which is the **Auto BPM** tick box. `MainController::setAutoBpm()` sets it. `m_bpmActive` is separate: it runs the analysis, which is needed by Auto BPM and by the waveform while Live View is on.
+
+### Drawing
+
+Every change on the screen draws the whole window again, so the number of redraws decides the load. Everything that moves all the time therefore follows the single signal `displayUpdate()`. Don't add a `Timer` or `Animation` that runs all the time, and don't use a QML `Canvas` for something that moves: it is painted by the CPU, and each update draws the window twice.
+
+`PlotItem` gives its graph to the graphics card as triangles. The `software` backend of Qt Quick, which the tests and the Store screenshots use, can't draw these, so `PlotItem` paints a picture there. Change both if you change how a graph looks.
+
+On Windows, `main()` asks Qt for Direct3D (`AA_UseOpenGLES`, through the ANGLE libraries of Qt) unless the user has chosen OpenGL. Some OpenGL drivers keep a processor core busy however little is drawn. This was measured with an NVIDIA driver over Remote Desktop. With OpenGL chosen, Qt still falls back by itself if the driver is not good enough.
 
 ### Settings
 
@@ -89,7 +105,7 @@ A tempo is sent only if `m_transmitBpm` is set, which is the **Auto BPM** tick b
 
 `qml/main.qml` has the menu bar (`MainMenuBar.qml`) and two halves:
 
-- `SpectrumWithControls.qml`: `BPMSettings`, `WavePlot`, `SpectrumPlot` with a `BandpassPreviewInSpectrum` for each band, and the gain controls
+- `SpectrumWithControls.qml`: `BPMSettings`, `WavePlot`, `SpectrumPlot` with a `BandpassPreviewInSpectrum` for each band, and the gain controls. Without Live View, `TriggerStatusView` replaces the graphs.
 - `TriggerSettingsArea.qml`: `TriggerSettingsLegend` and six `TriggerSettings` columns
 
 Dialogs are loaded by `MainController::openDialog()`, which shows an error message if a file or QML module is missing. On macOS, dialogs with drop-down lists must not be modal, because native menus are disabled while a modal window is open. Reusable controls are in `qml/style/`. All web addresses are in `qml/links.js`. QML reaches the C++ side through the global objects `controller`, `bassController`, `loMidController`, `hiMidController`, `highController`, `envelopeController` and `silenceController`.
