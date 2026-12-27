@@ -91,32 +91,41 @@ The drawings are the SVG files in `src/images/icons/`. After changing them, run 
 
 ## Making a release
 
+A pull request with the label **`release`** publishes a new version when it is merged. Without the label, nothing is published.
+
+**Before merging**
+
 1. Set `VERSION_STRING` in `src/versionInfo.h`. The app bundle and package names use it too.
 2. Increase `SETTINGS_FORMAT_VERSION` only if old presets can no longer be read. Files with a lower number are rejected.
-3. Update [the changelog](s2l_changelog.md).
-4. Write the release notes in `doc/releases/<version>.md`. Users see them before they update.
+3. Update [the changelog](s2l_changelog.md) and write the release notes in `doc/releases/<version>.md`. Mac users see them before they update.
+4. Update [the Store listing](../packaging/windows/store/listing.md): the version, **What's new in this version**, and texts and screenshots if they changed.
 5. Build the macOS release, then test the DMG in `release/<version>/`. Nothing is published yet.
 
    ```bash
    packaging/macos/release.sh build
    ```
 
-6. Commit, merge, and tag the commit as `v<version>`.
-7. Publish the update for installed copies:
+6. Open the pull request and add the label `release`. **Release check** tells if something is missing.
+
+**After merging**
+
+7. The [Release workflow](https://github.com/MTLightingDev/Sound2Light/actions/workflows/release.yml) waits for all builds and tests. Then it creates the tag `v<version>`, a draft of the GitHub release, and submits the Windows version to the Microsoft Store.
+8. As soon as the tag exists, publish the macOS version on the Mac that built it:
 
    ```bash
    packaging/macos/release.sh publish
    ```
 
-8. Create the GitHub release for the tag. Attach the DMG and `Sound2Light_<version>_macOS_arm64_symbols.zip`, and use the text in `release/<version>/github-release.md`.
-9. Submit the Windows version, see [Publishing in the Microsoft Store](../packaging/windows/store/README.md). Don't attach a Windows package to the GitHub release: it would be unsigned.
-10. Download `Debug-symbols-Windows` from the **same workflow run** as the submitted package, and attach it to the GitHub release as `Sound2Light_<version>_Windows_x64_symbols.zip`.
+   This uploads the DMG and the update for installed copies. It stops if the app wasn't built from the same source as the tag.
+9. The workflow notices this, checks the signature of the DMG, adds it to the GitHub release and makes the release public. It waits almost 6 hours. After that, or if a step failed, choose **Re-run failed jobs**.
+
+The first submission to the Store and its access data are described in [Publishing in the Microsoft Store](../packaging/windows/store/README.md). Don't attach a Windows package to the GitHub release: it would be unsigned.
 
 ### Debug symbols
 
-A crash report only contains addresses. The debug symbols turn them into function names and line numbers. They only work for the exact build they were made with: building the same commit again is not enough. Files of a workflow run are deleted after 14 days, so the GitHub release is the only permanent place.
+A crash report only contains addresses. The debug symbols turn them into function names and line numbers. They only work for the exact build they were made with: building the same commit again is not enough. Files of a workflow run are deleted after some time. The Release workflow therefore attaches the Windows symbols to the GitHub release. The macOS symbols stay in `release/<version>/` on the Mac that built them, so keep a backup.
 
-The app itself doesn't contain them. The symbol files contain the paths of the build folder, which can include a user name. Check this before you publish symbols that were built on your own computer.
+The app itself doesn't contain them. The symbol files contain the paths of the build folder, which can include a user name. That is why the macOS symbols are not published.
 
 **macOS:** the load address of the app and the addresses in the crashed thread are in the `.ips` file.
 
@@ -171,6 +180,8 @@ To add a suite, create `tests/tst_<name>.cpp` and add the name in `tests/CMakeLi
 
 GitHub builds the project and runs the tests on macOS, Windows and Linux, for each pull request and each change of `master`. The files are in `.github/workflows/`. The macOS run also keeps an unsigned test package for 14 days, the Windows run the package for the Microsoft Store and its debug symbols. Neither is a release. Windows users should install from the Store, because only that version is signed.
 
+Sometimes GitHub has no free computer for the macOS or Windows run. `runner-shortage.yml` then cancels the run and starts it again, up to 8 times. Real build and test failures are left alone.
+
 ### What to check by hand
 
 The automatic tests can't check these, so do it before a release:
@@ -178,4 +189,5 @@ The automatic tests can't check these, so do it before a release:
 1. Start the packaged app on a computer without Qt.
 2. Select an audio input and play music. On macOS, allow microphone access when asked.
 3. Choose a target in the menus of the OSC dialogs. macOS uses its own menus there, which the tests don't.
-4. Connect to a console and check that triggers and tempo arrive.
+4. Check that the spectrum and the waveform are drawn, and switch **Live View** off and on. The tests draw without the graphics card. On Windows, try both options under **Graphics**.
+5. Connect to a console and check that triggers and tempo arrive.

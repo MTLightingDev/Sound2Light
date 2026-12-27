@@ -25,7 +25,7 @@
 
 // This file includes the version number of this software.
 
-static const QString VERSION_STRING = "1.0.4";
+static const QString VERSION_STRING = "1.0.5";
 static const int SETTINGS_FORMAT_VERSION = 1;
 
 #endif // VERSIONINFO_H

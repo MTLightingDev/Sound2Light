@@ -3,33 +3,51 @@
 
 Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [this repository](https://github.com/MTLightingDev/Sound2Light), which continues the abandoned original.
 
-### Unreleased
+### Version 1.0.5 - December 2026
 
-- Much lower load on the computer: the graphics card now draws the spectrum and the waveform, and the graphs and level indicators are updated together 30 times a second
+**New features**
 
-- Added **Live View** (check box and **View** menu, Ctrl/Cmd + L). Switch it off to hide the graphs and level indicators. Each trigger is then shown as a field that says if it is enabled and lights up while it is active, which needs very little processing power.
+- **Live View** can be switched off (check box and **View** menu, Ctrl/Cmd + L) to hide the graphs and level indicators. Each trigger is then shown as a field that says if it is enabled and lights up while it is active, which needs very little processing power.
 
-- Windows: the window is now drawn with Direct3D, because some OpenGL drivers keep a processor core busy. You can switch to OpenGL with **Graphics** in the Settings.
+- **Test signals** were added to the audio inputs: a metronome and test music, to try out triggers and tempo without a sound source.
 
-- The mute buttons show a speaker, which is crossed out when muted, instead of play and pause
+- **Graphics setting** (Windows) lets you choose between Direct3D and OpenGL in the Settings.
 
-- Muted triggers no longer light up, neither in the spectrum nor in their column
+**Improvements**
 
-- Triggers are checked at more even intervals, because drawing takes less time
+- **Mute buttons** now show a speaker, which is crossed out when muted, instead of the confusing play and pause icons.
+
+- **Muted triggers** no longer light up, neither in the spectrum nor in their column.
+
+**Performance**
+
+- **Graphs** are now drawn by the graphics card and updated together with the level indicators 30 times a second, which puts much less load on the computer.
+
+- **Direct3D** (Windows) is now used to draw the window, because some OpenGL drivers keep a processor core busy.
+
+- **Trigger timing** is more even, because drawing takes less time.
 
 ### Version 1.0.4 - December 2026
 
-- Added a menu bar with a **File** menu (Open, Save, Save As, Settings, Exit) and a **Help** menu, with the usual keyboard shortcuts of Windows, macOS and Linux
+**New features**
 
-- The About window links to [www.Sound2Light.app](https://www.sound2light.app), the GitHub repository and the licenses, and names the libraries that are used
+- **Menu bar** with a **File** menu (Open, Save, Save As, Settings, Exit) and a **Help** menu, with the usual keyboard shortcuts of Windows, macOS and Linux.
 
-- Added the copyright of Proactive LLC for the changes since the fork. The copyright of ETC for the original software and the MIT license stay as they are.
+- **Diagnostic report** can be saved with **Save Diagnostic Report** in the Settings. It is a text file with a log that you can attach to an issue. The log stays on your computer and is never sent.
 
-- Added **Save Diagnostic Report** to the Settings. It saves a text file with a log that you can attach to an issue. The log stays on your computer and is never sent.
+**Improvements**
 
-- Releases now come with debug symbols, so that crash reports can be read
+- **About window** links to [www.Sound2Light.app](https://www.sound2light.app), the GitHub repository and the licenses, and names the libraries that are used.
 
-- Fixed: the tool started without audio and without a message if the saved audio input could not be opened
+- **Crash reports** can now be read, because releases come with debug symbols.
+
+**Bug fixes**
+
+- **Saved audio input:** the tool no longer starts without audio and without a message if the saved input could not be opened.
+
+**Licensing**
+
+- **Copyright** of Proactive LLC was added for the changes since the fork. The copyright of ETC for the original software and the MIT license stay as they are.
 
 ### Version 1.0.0 - December 2026
 

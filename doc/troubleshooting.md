@@ -20,6 +20,8 @@ This page is for the version in this repository. ETC and ETCLabs do not support 
 
 ### No spectrum, or it does not move
 
+- If the graphs are missing and each trigger is only a field with its name, switch on **Live View**.
+- To find out if the audio device is the cause, choose **Test: Music 128 BPM** under **Input** in the Settings. If the spectrum moves now, check the device.
 - "The audio input could not be opened" when the tool starts: connect the device and click **Retry**. **Close** continues without audio.
 - Open Settings and choose the right **Input**.
 - Check the input level and mute in the operating system.
@@ -71,7 +73,7 @@ For a crash, the report of the operating system helps too. It is not masked, so 
 
 ## Known issues
 
-These apply to version 1.0.0. Problems fixed since the last ETCLabs release are listed in the [changelog](s2l_changelog.md).
+These apply to version 1.0.5. Problems fixed since the last ETCLabs release are listed in the [changelog](s2l_changelog.md).
 
 ### Remote mute commands only toggle
 

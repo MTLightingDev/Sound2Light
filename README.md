@@ -7,6 +7,8 @@
 
 Sound2Light listens to live audio and turns it into [OSC](https://opensoundcontrol.stanford.edu/) messages for a lighting console. Four adjustable frequency bands, an overall level detector, a silence detector and a tempo (BPM) detector can each drive something on the console: a channel, a submaster, a cue, a macro, an effect rate. The tool can itself be controlled over OSC.
 
+Built-in test signals let you try it without a sound source. With **Live View** switched off, it needs very little processing power during a show.
+
 > **This is the maintained version of Sound2Light.** It continues the original [ETCLabs project](https://github.com/ETCLabs/Sound2Light), which is abandoned: its last release was in July 2018 and its last commit in March 2019. Use this repository for the current source, fixes and issue reports. See [About this project](#about-this-project).
 
 **Built-in message templates:** ETC Eos family, Cobalt 7.2, Cobalt 7.3+, ColorSource, and High End Systems Hog 4. Anything else that accepts OSC can be driven with custom messages.
@@ -31,7 +33,7 @@ The badges show the latest automatic build and test of the source code. See [Tes
 | System | How to get it |
 |---|---|
 | Mac | Download the DMG from the [releases page](https://github.com/MTLightingDev/Sound2Light/releases), open it and drag Sound2Light to Applications. The app is signed and notarized, and tells you about new versions. |
-| Windows | From the Microsoft Store, which signs the app and keeps it up to date. **The Store is still reviewing it. The link will be added here when it is available.** The releases page has no Windows download. |
+| Windows | From the [Microsoft Store](https://apps.microsoft.com/detail/9N5N133G1KKK), which signs the app and keeps it up to date. It is called **Sound 2 Light** there. The releases page has no Windows download. |
 | Linux | [Build it from source](doc/building.md) |
 
 ## Quick start
@@ -40,7 +42,7 @@ The badges show the latest automatic build and test of the source code. See [Tes
 2. Set up OSC on your console: [Console setup](doc/console-setup.md).
 3. In Sound2Light, open **Settings**. Enter the console's IP address, then choose the protocol, console type and audio input. On macOS, allow microphone access when asked.
 4. Check the first dot in the status line above the spectrum. With TCP, red means not connected.
-5. Play some audio. Leave **Auto Gain** on so the level sets itself.
+5. Play some audio, or choose **Test: Music 128 BPM** as the input to try it without a sound source. Leave **Auto Gain** on so the level sets itself.
 6. Click the button in the **OSC Message** row under **Bass**, choose a target such as a submaster, and hold **Test** to check that the console responds. Click **OK**.
 7. Drag the Bass slider until the band lights up on the beat.
 

@@ -1,6 +1,6 @@
 # Microsoft Store listing (English, United States)
 
-Copy each block into the field of the same name in Partner Center. Everything describes version 1.0.0.
+Copy each block into the field of the same name in Partner Center. Everything describes version 1.0.5.
 
 ## Product name
 
@@ -31,7 +31,10 @@ MESSAGES FOR YOUR CONSOLE
 Choose a target such as a submaster, cue, macro or fader, enter its number and press Test. Templates are included for the ETC Eos family, Cobalt and ColorSource, and for High End Systems Hog 4. Anything else that understands OSC can be controlled with custom messages.
 
 MADE FOR SHOWS
-Save your setups as presets. Mute single triggers, or all output, at any time. Lights that a trigger switched on are switched off first. Sound2Light can itself be controlled over OSC, and the OSC Monitor shows every message that is sent or received.
+Save your setups as presets. Mute single triggers, or all output, at any time. Lights that a trigger switched on are switched off first. Switch off Live View to hide the graphs and save processing power. Sound2Light can itself be controlled over OSC, and the OSC Monitor shows every message that is sent or received.
+
+TRY IT FIRST
+A built-in metronome and test music let you set up triggers and tempo without a sound source.
 
 GOOD TO KNOW
 - Test the app with your own console before you use it in a show.
@@ -46,7 +49,15 @@ This is unofficial software. It is not made, endorsed or supported by Electronic
 
 ## What's new in this version
 
-Leave empty for the first submission.
+Leave empty for the first submission. For an update from version 1.0.4:
+
+```text
+- Uses much less processing power: the graphics card now draws the spectrum and the waveform
+- Live View can be switched off to hide the graphs and save even more power during a show
+- A metronome and test music as audio inputs, to try out triggers and tempo without a sound source
+- The window is now drawn with Direct3D. You can switch to OpenGL with Graphics in the Settings.
+- The mute buttons show a speaker, and muted triggers no longer light up
+```
 
 ## Product features
 
@@ -63,6 +74,8 @@ OSC over UDP and TCP (OSC 1.0 and 1.1)
 Presets, and a mute button for each trigger
 Remote control over OSC
 OSC Monitor for sent and received messages
+Metronome and test music to try it without a sound source
+Live View can be switched off to save processing power
 ```
 
 ## Screenshots

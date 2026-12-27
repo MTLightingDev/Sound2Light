@@ -9,7 +9,24 @@ Everything for a submission to [Partner Center](https://partner.microsoft.com/da
 | [Privacy policy](../../../doc/privacy.md) | Required, because the app uses the microphone |
 | `Assets/`, `AppxManifest.xml.in`, `PackageStore.cmake` | Icons, manifest and script for the MSIX package |
 | `identity.cmake` | Your values from Partner Center and the reserved app name |
+| `submit.py` | Submits a new version, used by the Release workflow |
 | `make.sh` | Creates all pictures again after a change of the app or the icon |
+
+## Updates
+
+The first version is in the Store: [Sound 2 Light](https://apps.microsoft.com/detail/9N5N133G1KKK). New versions are submitted by the [Release workflow](../../../doc/building.md#making-a-release) with `submit.py`. It sends the package, and the description, **What's new**, product features, search terms and screenshots from [listing.md](listing.md). Everything else stays as it is in Partner Center. The version goes live as soon as Microsoft approves it.
+
+Don't change a submission in Partner Center that was created this way, and don't leave an unfinished one there: both stop the automatic submission.
+
+### Access data, needed once
+
+1. In Partner Center, open **Account settings > Tenants** and associate a Microsoft Entra ID, or create one for free.
+2. Open **User management > Microsoft Entra applications**, add an application and give it the role **Manager**.
+3. Open the application, note the tenant ID and client ID, and add a key. The key is only shown once, and it expires.
+4. On GitHub, open **Settings > Environments** and create the environment `release`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add `master`.
+5. In this environment, add the secrets `STORE_TENANT_ID`, `STORE_CLIENT_ID` and `STORE_CLIENT_SECRET`.
+
+Without the secrets, the workflow submits nothing. Then download `Microsoft-Store-submission-<version>` from its page and submit it by hand with the steps below.
 
 ## Before the first submission
 

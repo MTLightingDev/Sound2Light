@@ -1,0 +1,238 @@
+# Publishes a new version when a pull request with the label "release" is merged. Other changes of master do nothing.
+#
+# 1. Waits until Linux, macOS and Windows are built and tested
+# 2. Creates the tag and a draft of the GitHub release
+# 3. Submits the MSIX package to the Microsoft Store
+# 4. Waits until the Mac version is published from the Mac that has the keys (packaging/macos/release.sh publish)
+# 5. Adds that DMG to the GitHub release and makes it public
+#
+# If a step fails, or the Mac was off for too long, use "Re-run failed jobs". Finished steps are not done twice.
+# See "Making a release" in doc/building.md.
+name: Release
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.sha }}
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+# with this, a step also fails if a command before a "|" fails
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Is this a release?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      # Actions are pinned to a commit, because a tag can be changed later.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: check
+        run: |
+          pull=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/pulls" --jq '[.[]
+            | select(.merged_at != null and .base.ref == "master" and .merge_commit_sha == env.GITHUB_SHA)
+            | select(any(.labels[]; .name == "release")) | .number] | first // empty')
+          if [ -z "$pull" ]; then
+            echo "Not a merged pull request with the label \"release\". Nothing to publish." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          version=$(sed -n 's/.*VERSION_STRING = "\([0-9.]*\)".*/\1/p' src/versionInfo.h)
+          tagged=$(git ls-remote origin "refs/tags/v$version" | cut -f1)
+          if [ "$tagged" != "$GITHUB_SHA" ]; then   # it is the same if this is a second attempt
+            packaging/check-release.sh
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Releasing version $version from pull request $pull" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  draft:
+    name: Tag and draft
+    needs: check
+    if: needs.check.outputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    permissions:
+      contents: write  # tag and release
+      actions: read    # results and files of the other workflows
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # runner-shortage.yml can cancel and start these again, so only a result that stays counts.
+      - name: Wait for the builds and tests
+        id: builds
+        run: |
+          deadline=$((SECONDS + 3 * 3600)); bad=0
+          while true; do
+            runs=$(gh api -X GET "repos/$GH_REPO/actions/runs" -f head_sha="$GITHUB_SHA" -f event=push -f per_page=50 \
+              --jq '[.workflow_runs[] | select(.name == "Linux" or .name == "macOS" or .name == "Windows")]') || runs='[]'
+            jq -r '.[] | "\(.name): \(.conclusion // .status)"' <<< "$runs"; echo
+            if [ "$(jq '[.[] | select(.conclusion == "success") | .name] | unique | length' <<< "$runs")" = 3 ]; then
+              break
+            fi
+            if jq -e 'any(.[]; .status == "completed" and .conclusion != "success")' <<< "$runs" > /dev/null; then
+              bad=$((bad + 1))
+            else
+              bad=0
+            fi
+            if [ "$bad" -ge 15 ]; then
+              echo "::error::A build or test failed. Nothing was published."; exit 1
+            fi
+            if [ "$SECONDS" -gt "$deadline" ]; then
+              echo "::error::The builds took too long. Nothing was published."; exit 1
+            fi
+            sleep 60
+          done
+          echo "windows=$(jq '[.[] | select(.name == "Windows" and .conclusion == "success")][0].id' <<< "$runs")" >> "$GITHUB_OUTPUT"
+
+      # The package and its debug symbols have to come from the same run
+      - name: Get the Windows package
+        run: |
+          gh run download "${{ steps.builds.outputs.windows }}" -n Microsoft-Store-submission-unsigned -D store
+          gh run download "${{ steps.builds.outputs.windows }}" -n Debug-symbols-Windows -D symbols
+          test -f "store/Sound2Light_${VERSION}_Store.msix"
+          (cd symbols && zip -q "../Sound2Light_${VERSION}_Windows_x64_symbols.zip" Sound2Light.pdb)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: Microsoft-Store-submission-${{ env.VERSION }}
+          path: store/*.msix
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+
+      - name: Create the tag and the draft
+        run: |
+          tagged=$(git ls-remote origin "refs/tags/v$VERSION" | cut -f1)
+          if [ -z "$tagged" ]; then
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$GITHUB_SHA" --silent
+          elif [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error::The tag v$VERSION already exists for another commit"; exit 1
+          fi
+          if ! gh release view "v$VERSION" > /dev/null 2>&1; then
+            {
+              cat "doc/releases/$VERSION.md"
+              printf '\n## Download\n\n'
+              printf -- '- **Mac** (Apple Silicon, macOS 26 or later): `Sound2Light_%s_macOS_arm64.dmg` below. Open it and drag Sound2Light to Applications. The app is signed and notarized, and tells you about new versions.\n' "$VERSION"
+              printf -- '- **Windows:** [get it from the Microsoft Store](https://apps.microsoft.com/detail/9N5N133G1KKK), which signs the app and keeps it up to date. A new version appears there after Microsoft has reviewed it. There is no Windows download here.\n'
+            } > release.md
+            gh release create "v$VERSION" --draft --verify-tag --title "v$VERSION" --notes-file release.md
+          fi
+          if [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft)" = true ]; then
+            gh release upload "v$VERSION" --clobber "Sound2Light_${VERSION}_Windows_x64_symbols.zip"
+          fi
+
+  store:
+    name: Microsoft Store
+    needs: [check, draft]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: release  # has the access data, and only allows master
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: Microsoft-Store-submission-${{ env.VERSION }}
+          path: store
+
+      - name: Submit
+        env:
+          STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+          STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+          STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+        run: |
+          if [ -z "$STORE_TENANT_ID$STORE_CLIENT_ID$STORE_CLIENT_SECRET" ]; then
+            echo "::warning::Not submitted to the Microsoft Store, because its access data isn't set up. Submit it by hand."
+            {
+              echo "**The Microsoft Store needs you.** Its access data isn't set up, so nothing was submitted."
+              echo "Download \`Microsoft-Store-submission-$VERSION\` below and submit it in Partner Center, see [the instructions](https://github.com/$GH_REPO/blob/master/packaging/windows/store/README.md)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 packaging/windows/store/submit.py "store/Sound2Light_${VERSION}_Store.msix" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  wait-for-mac:
+    name: Wait for the Mac version
+    needs: [check, draft]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # appcast.xml is uploaded last, so the DMG is there as soon as the version is in it
+      - name: Wait
+        run: |
+          . packaging/macos/release.env
+          while [ "$SECONDS" -lt $((335 * 60)) ]; do
+            if curl -fsS --max-time 30 "$PUBLIC_URL/appcast.xml" | grep -F "<sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>" > /dev/null; then
+              echo "The Mac version $VERSION is published"; exit 0
+            fi
+            sleep 60
+          done
+          echo "::error::The Mac version isn't published yet. Run \"packaging/macos/release.sh publish\" on the Mac, then \"Re-run failed jobs\" here."
+          exit 1
+
+  publish:
+    name: GitHub release
+    needs: [check, draft, wait-for-mac]
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: write  # release
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get and check the DMG
+        run: |
+          . packaging/macos/release.env
+          curl -fsS --retry 5 -o "Sound2Light_${VERSION}_macOS_arm64.dmg" "$PUBLIC_URL/$LATEST_DMG"
+          packaging/macos/check-dmg.sh "Sound2Light_${VERSION}_macOS_arm64.dmg" "$VERSION"
+
+      - name: Publish the release
+        run: |
+          dmg="Sound2Light_${VERSION}_macOS_arm64.dmg"
+          if [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft)" != true ]; then
+            echo "The release v$VERSION is already public. Nothing to do."; exit 0
+          fi
+          gh release upload "v$VERSION" --clobber "$dmg"
+          gh release view "v$VERSION" --json body --jq .body | sed '/^SHA-256 of the Mac download:/d' > release.md
+          printf '\nSHA-256 of the Mac download: `%s`\n' "$(shasum -a 256 "$dmg" | cut -d' ' -f1)" >> release.md
+          gh release edit "v$VERSION" --draft=false --latest --notes-file release.md
+          echo "Published: https://github.com/$GH_REPO/releases/tag/v$VERSION" >> "$GITHUB_STEP_SUMMARY"
