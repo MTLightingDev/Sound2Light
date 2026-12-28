@@ -69,8 +69,14 @@ class TestDialogs : public QObject
 	{
 		c().initBeforeQmlIsLoaded();
 		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		auto* window = qobject_cast<QQuickWindow*>(m_app->engine->rootObjects().value(0));
+		if (window) {
+			// Windows limits a window to the size of the screen (1024 x 768 on GitHub) unless it has its own limit:
+			window->setMaximumSize(QSize(4000, 4000));
+			window->resize(1200, 800);
+		}
 		QTest::qWait(100);
-		return qobject_cast<QQuickWindow*>(m_app->engine->rootObjects().value(0));
+		return window;
 	}
 
 	// never search the real network in a test, and contact no real console
@@ -314,9 +320,9 @@ private slots:
 		c().setUseTcp(true);
 		QStringList states;
 		auto connection = connect(&c(), &MainController::isConnectedChanged, [&] { states << text("consoleButton"); });
+		QTRY_VERIFY(!states.isEmpty());  // it was tried, Windows needs two seconds to refuse a connection
 		QTest::qWait(200);
 		disconnect(connection);
-		QVERIFY(!states.isEmpty());  // it was tried
 		states.removeAll("Eos not connected");
 		QCOMPARE(states, QStringList());
 
