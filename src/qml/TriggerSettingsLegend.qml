@@ -26,43 +26,27 @@ import "style"  // import all files in style dir
 
 // ----------------------- Buttons and Legend displayed left of the TriggerSettings ---------------
 Column {
-	// the other TriggerSettings show their details depending on this property:
-	property bool detailsVisible: false
+	id: root
+	readonly property bool detailsVisible: controller.triggerValuesVisible
+	readonly property var triggers: [bassController, loMidController, hiMidController, highController, envelopeController, silenceController]
+	readonly property bool allMuted: triggers.every(function(trigger) { return trigger.muted })
 
-	// ------------------------- Settings and About Buttons --------------------
+	// ------------------------- Buttons for all Triggers --------------------
 	DarkButton {
 		width: parent.width
 		height: 30
-		text: "Settings"
-		onClicked: controller.openDialog("qrc:/qml/SettingsDialog.qml")
+		text: detailsVisible ? "Hide values" : "Show all values"
+		tooltip: "Frequency, width and times of all triggers"
+		onClicked: controller.triggerValuesVisible = !detailsVisible
 	}
 	DarkButton {
 		width: parent.width
 		height: 30
-		text: "Presets"
-		onClicked: controller.openDialog("qrc:/qml/PresetsDialog.qml")
-	}
-    // ------------------------ OSC Monitor Button -----------------------------
-    DarkButton {
-        width: parent.width
-        height: 30
-        text: "OSC Monitor"
-        tooltip: "Lists the messages that are sent and received"
-        onClicked: controller.openDialog("qrc:/qml/OscLogDialog.qml")
-    }
-	// ------------------------- Send OSC Checkbox ---------------------
-	DarkCheckBox {
-		id: sendOscCheckbox
-		width: parent.width - 10
-		height: 30
-		x: 7
-		checked: controller.getOscEnabled()
-		onClicked: controller.setOscEnabled(checked)
-		text: "OSC Output"
-		help: "Sends messages to the console. Switching it off releases everything that is on."
-		Connections {
-			target: controller
-			function onSettingsChanged() { sendOscCheckbox.checked = controller.getOscEnabled() }
+		text: allMuted ? "Unmute all" : "Mute all"
+		tooltip: allMuted ? "All triggers send messages again" : "Mutes the six triggers and releases what is on. The tempo is still sent."
+		onClicked: {
+			var mute = !allMuted  // changes with the first trigger
+			triggers.forEach(function(trigger) { trigger.setMute(mute) })
 		}
 	}
 	DarkCheckBox {
@@ -82,15 +66,7 @@ Column {
 
 	Item {  // spacer
 		width: parent.width
-        height: parent.height - details.height - 30*7
-	}
-
-	// ----------------------- Show / Hide Details Button -----------------
-	DarkButton {
-		width: parent.width
-		height: 30
-		text: detailsVisible ? "Hide Details" : "Show Details"
-		onClicked: detailsVisible = !detailsVisible
+        height: parent.height - details.height - 30*3 - 44 - 30
 	}
 
 	// ----------------------- Legend Labels ---------------------
@@ -98,7 +74,7 @@ Column {
 		id: details
 		visible: detailsVisible
 		width: parent.width
-        height: detailsVisible ? 30*6 : 0  // 6 labels with 30px height each
+        height: detailsVisible ? 30*5 : 0  // 5 labels with 30px height each
 		CenterLabel {
 			text: "Frequency"
 		}
@@ -112,13 +88,14 @@ Column {
 			text: "Off Delay"
 		}
 		CenterLabel {
-			text: "Decay"
+			text: "Max on time"
 		}
-		CenterLabel {
-			text: "OSC Message"
-        }
 	}
     CenterLabel {
-        text: "OSC Mute"
+        height: 44
+        text: "Sends"
+    }
+    CenterLabel {
+        text: "Test and Mute"
     }
 }

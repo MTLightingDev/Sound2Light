@@ -32,7 +32,6 @@ Rectangle {
 		id: tiles
 		anchors.fill: parent
 		anchors.margins: 10
-		anchors.topMargin: 30  // space for the status text
 		spacing: 10
 
 		Repeater {

@@ -12,7 +12,7 @@ The macOS and Linux paths were checked on a running build. The Windows paths fol
 
 | File | Purpose |
 |---|---|
-| `Sound2Light.ini` | Network, audio device, Live View, graphics and window settings for this computer |
+| `Sound2Light.ini` | Network, audio device, Live View, graphics and window settings (including whether the trigger values are shown, and the divider) for this computer |
 | `*.s2l` | Presets |
 | `autosave.ats` | Current state, in preset format. Written at startup, a few seconds after a change, and on exit. |
 | `logs/app.log`, `app.1.log`, `app.2.log` | Log of the app, newest first, at most about 1 MB each |
@@ -39,7 +39,7 @@ Presets are INI text files. A file with `formatVersion` missing or below 1 is ig
 | `fftCompression` | Number | Compressor, 0.01–10 |
 | `agcEnabled` | Boolean | Auto Gain |
 | `dbConversion` | Boolean | Convert to dB |
-| `lowSoloMode` | Boolean | Low Solo Mode |
+| `lowSoloMode` | Boolean | Lowest band wins |
 | `autoBpm` | Boolean | Auto BPM (default `false`) |
 | `waveformVisible` | Boolean | Waveform (default `true`) |
 
@@ -53,11 +53,11 @@ Presets are INI text files. A file with `formatVersion` missing or below 1 is ig
 | `midFreq` | Hz | Centre frequency (ignored by Level and Silence) |
 | `width` | 0–1 | Width as a share of the spectrum. 0.1 is about one octave. |
 | `onDelay`, `offDelay` | Seconds | Delays |
-| `maxHold` | Seconds | Decay. 0 is off. |
-| `mute` | Boolean | OSC Mute |
+| `maxHold` | Seconds | Max on time. 0 is off. |
+| `mute` | Boolean | Mute |
 | `osc\onMessage`, `osc\offMessage`, `osc\levelMessage` | Text | Messages, see [syntax](osc-reference.md#message-syntax) |
 | `osc\minLevelValue`, `osc\maxLevelValue` | Number | Range for level messages |
-| `osc\labelText` | Text | Label on the OSC Message button |
+| `osc\labelText` | Text | Label on the button in the *Sends* row |
 
 ### `[bpm]`
 

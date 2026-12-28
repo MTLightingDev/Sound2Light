@@ -67,7 +67,7 @@ Row {
         }
 
 
-        // -------------------------- SpectrumPlot and Status Text -----------------------
+        // -------------------------- SpectrumPlot or Trigger Status -----------------------
         Item {
             width: parent.width
             height: parent.height - wavePlot.height
@@ -80,132 +80,8 @@ Row {
                 active: !controller.liveView
                 source: "TriggerStatusView.qml"
             }
-
-            // ------------ Status Text -----------
-
-            Row {
-                height: 20
-                width: statusText.implicitWidth + rxPortText.implicitWidth + spacing * 3
-                spacing: 5
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.top: parent.top
-                anchors.topMargin: 5
-
-                Text {
-                    id: statusText
-                    width: implicitWidth
-                    height: implicitHeight
-                    color: "#9a9da1"
-                    font.pointSize: 10
-                    Component.onCompleted: updateText()
-                    function updateText() {
-                        text =  (controller.presetChangedButNotSaved ? "*" : "")
-                                + (controller.presetName ? controller.presetName : "No Preset")
-                                + "  |  '" + controller.getActiveInputName()
-                                + "'  |  " + controller.getOscIpAddress()
-                                + (controller.getUseTcp() ? (":" + controller.getOscTcpPort()) : (" Tx:" + controller.getOscUdpTxPort()))
-                    }
-                    Connections {
-                        target: controller
-                        function onInputChanged() { statusText.updateText() }
-                        function onSettingsChanged() { statusText.updateText() }
-                        function onPresetNameChanged() { statusText.updateText() }
-                        function onPresetChangedButNotSavedChanged() { statusText.updateText() }
-                        function onIsConnectedChanged() { statusText.updateText() }
-                        function onAddressChanged() { statusText.updateText() }
-                    }
-                }
-
-                // ------------ Tx Status LED -----------
-
-                Rectangle {
-                    id: connectionLED
-                    width: 10
-                    height: 10
-                    y: 3
-                    radius: width / 2
-                    color: "#9a9da1"
-
-                    // updates the color of the "LED" according to te current connection state
-                    function updateColor() {
-                        if (controller.isConnected()) {
-                            // if TCP is connected or UDP is used, the LED lights green when a packet has been sent:
-                            color = packetSentTimer.running ? "lightgreen" : "#9a9da1"
-                        } else {
-                            // if TCP is used but not connected the "LED" lights red
-                            color = "red"
-                        }
-                    }
-
-                    Timer {
-                        // this timer is triggered when a packet has been sent
-                        // it stops running when there was no packet for 200ms
-                        id: packetSentTimer
-                        repeat: false
-                        interval: 200
-                        onRunningChanged: connectionLED.updateColor()
-                    }
-
-                    Connections {
-                        target: controller
-                        // update the LED when the connection state changed:
-                        function onIsConnectedChanged() { connectionLED.updateColor() }
-                        // trigger the timer when a packet has been sent:
-                        function onPacketSent() { packetSentTimer.restart() }
-                    }
-                }
-
-                // ------------ Rx Port Text -----------
-
-                Text {
-                    id: rxPortText
-                    width: implicitWidth
-                    height: implicitHeight
-                    color: "#9a9da1"
-                    font.pointSize: 10
-                    Component.onCompleted: updateText()
-                    function updateText() {
-                        text =  "Rx: " + (controller.getUseTcp() ? controller.getOscTcpPort() : controller.getOscUdpRxPort())
-                    }
-                    Connections {
-                        target: controller
-                        function onIsConnectedChanged() { rxPortText.updateText() }
-                        function onAddressChanged() { rxPortText.updateText() }
-                    }
-                }
-
-                // ------------ Rx Status LED -----------
-
-                Rectangle {
-                    id: rxStatusLed
-                    width: 10
-                    height: 10
-                    radius: width / 2
-                    y: 3
-                    color: messageReceivedTimer.running ? "lightgreen" : "#9a9da1"
-
-                    Timer {
-                        // this timer is triggered when a packet has been received
-                        // it stops running 200ms after that
-                        id: messageReceivedTimer
-                        repeat: false
-                        interval: 200
-                        onRunningChanged: connectionLED.updateColor()
-                    }
-
-                    Connections {
-                        target: controller
-                        // trigger the timer when a packet has been received:
-                        function onMessageReceived() { messageReceivedTimer.restart() }
-                    }
-                }
-            }  // end Row Status Text
         }
-
-
     }
-
-
 
 	// -------------------------- Right Area with Sliders and Buttons ----------
 	Column {
@@ -294,9 +170,9 @@ Row {
         // ----------------------------- dB + AGC + LowSolo + Live View Checkbox -----------------------
 		DarkCheckBox {
 			id: agcCheckbox
-			width: parent.width - 20
+			width: parent.width - 12
 			height: 30
-			x: 20
+			x: 12
 			checked: controller.agcEnabled
 			onCheckedChanged: if (checked !== controller.agcEnabled) controller.setAgcEnabled(checked)
 			text: "Auto Gain"
@@ -309,9 +185,9 @@ Row {
 		}
 		DarkCheckBox {
 			id: dbCheckbox
-			width: parent.width - 20
+			width: parent.width - 12
 			height: 30
-			x: 20
+			x: 12
 			checked: controller.decibelConversion
 			onCheckedChanged: if (checked !== controller.decibelConversion) controller.setDecibelConversion(checked)
 			text: "Convert to dB"
@@ -324,13 +200,13 @@ Row {
 		}
         DarkCheckBox {
             id: lowSoloCheckbox
-            width: parent.width - 20
+            width: parent.width - 12
             height: 30
-            x: 20
+            x: 12
             checked: controller.lowSoloMode
             onCheckedChanged: if (checked !== controller.lowSoloMode) controller.setLowSoloMode(checked)
-            text: "Low Solo Mode"
-            help: "Only one band is active at a time, the lowest one wins"
+            text: "Lowest band wins"
+            help: "Only one band is active at a time. Bass comes first, then LoMid, HiMid and High."
 
             Connections {
                 target: controller
@@ -339,9 +215,9 @@ Row {
         }
 		DarkCheckBox {
 			id: liveViewCheckbox
-			width: parent.width - 20
+			width: parent.width - 12
 			height: 30
-			x: 20
+			x: 12
 			checked: controller.liveView
 			onCheckedChanged: if (checked !== controller.liveView) controller.liveView = checked
 			text: "Live View"

@@ -11,7 +11,10 @@
         <file>qml/OscMessagesCobaltArea.qml</file>
         <file>qml/OscMessagesEosArea.qml</file>
         <file>qml/SettingsDialog.qml</file>
-        <file>qml/ConsoleListDialog.qml</file>
+        <file>qml/TopBar.qml</file>
+        <file>qml/AudioInputDialog.qml</file>
+        <file>qml/ConsoleDialog.qml</file>
+        <file>qml/ConsoleState.qml</file>
         <file>qml/SpectrumPlot.qml</file>
         <file>qml/SpectrumWithControls.qml</file>
         <file>qml/TouchArea.qml</file>

@@ -75,8 +75,9 @@ struct Studio
 		c.initBeforeQmlIsLoaded();
 		c.setUseTcp(false);
 		c.setOscIpAddress("127.0.0.1");
-		c.setOscUdpTxPort(8001);
-		c.setOscUdpRxPort(8000);
+		// not the usual ports, an ETCnomad on this computer would obey the messages:
+		c.setOscUdpTxPort(48001);
+		c.setOscUdpRxPort(48000);
 		TestAccess::setInputName(c, "Line In");
 		setupShow();
 				app.engine->load(QUrl("qrc:/qml/main.qml"));
@@ -191,7 +192,7 @@ int main(int argc, char** argv)
 	save(studio.grabWith("BPMOscMessageDialog", {380, 600}), "3-bpm-targets.png");
 	save(studio.grabWith("OscLogDialog", {700, 500}), "4-osc-monitor.png");
 	QMetaObject::invokeMethod(findItem(studio.window->contentItem(), [](QQuickItem* i) {
-		return i->property("text").toString() == "Show Details"; }), "clicked");
+		return i->property("text").toString() == "Show all values"; }), "clicked");
 	QTest::qWait(200);
 	save(studio.grab(), "5-details.png");
 	return 0;

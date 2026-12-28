@@ -102,7 +102,7 @@ Item {
 		SliderWithIndicator {
 			id: thresholdSlider
 			width: parent.width
-            height: parent.height - 40 - details.height - muteButton.height
+            height: parent.height - 40 - details.height - sendsButton.height - buttons.height
 			value: triggerController.threshold
 			onValueChanged: if (triggerController.threshold !== value) triggerController.threshold = value
 			showIndicator: controller.liveView
@@ -118,7 +118,7 @@ Item {
 			id: details
 			visible: detailsVisible
 			width: parent.width
-            height: detailsVisible ? 30*6 : 0
+            height: detailsVisible ? 30*5 : 0
 
 			Column {  // ------------------ Frequency and Width - only visible if this is a Bandpass ---------
 				width: parent.width
@@ -182,7 +182,7 @@ Item {
 				help: "How long the level must stay below the threshold before the trigger switches off"
 				onValueChanged: if (triggerController.offDelay !== value) triggerController.setOffDelay(value)
 			}
-			// ---------------------------- Max Hold / Decay ----------------------
+			// ---------------------------- Max Hold ----------------------
 			NumericInput {
 				width: parent.width
 				height: 30
@@ -193,28 +193,93 @@ Item {
 				suffix: " s"
 				textReplacement: (value <= 0.0) ? "Off" : ""
 				value: triggerController.maxHold
-				label: triggerName + " Decay"
+				label: triggerName + " Max on time"
 				help: "The longest time the trigger stays on"
 				onValueChanged: if (triggerController.maxHold !== value) triggerController.setMaxHold(value)
 			}
-			// ---------------------------- OSC Settings ----------------------
-			DarkButton {
-				width: parent.width
-				height: 30
-				text: (triggerController.oscLabelText !== "") ? triggerController.oscLabelText : "---"
-				tooltip: "Choose what " + triggerName + " sends"
-				Accessible.name: triggerName + " OSC Message: " + (triggerController.oscLabelText || "none")
-				onClicked: controller.openDialog("qrc:/qml/OscMessageDialog.qml", "triggerController", root.triggerController)
-            }
 		}  // details Column
 
-        // ------------------------------- Mute ---------------------------
-        MuteButton {
-            id: muteButton
-            width: parent.width
-            muted: triggerController.muted
-            target: triggerName
-            onClicked: triggerController.toggleMute()
-        }
+		// ---------------------------- What this Trigger sends ----------------------
+		DarkButton {
+			id: sendsButton
+			objectName: "sendsButton"
+			property string target
+			property string mode
+			width: parent.width
+			height: 44
+			tooltip: "Choose what " + triggerName + " sends"
+			Accessible.name: triggerName + " sends: " + target + ", " + mode
+			onClicked: controller.openDialog("qrc:/qml/OscMessageDialog.qml", "triggerController", root.triggerController)
+
+			function update() {
+				var level = triggerController.getLevelMessage()
+				var message = triggerController.getOnMessage() || triggerController.getOffMessage() || level
+				target = message ? (triggerController.oscLabelText || message) : "Not assigned"
+				mode = !message ? "Click to assign" : level ? "Level" : "Switch"
+				testButton.enabled = message !== ""
+			}
+			Component.onCompleted: update()
+			Connections {
+				target: triggerController
+				function onOscLabelTextChanged() { sendsButton.update() }
+				function onPresetChanged() { sendsButton.update() }
+			}
+
+			Column {
+				anchors.verticalCenter: parent.verticalCenter
+				x: 10
+				width: parent.width - 20
+				GreyText {
+					width: parent.width
+					text: sendsButton.target
+					textFormat: Text.PlainText
+					elide: Text.ElideRight
+					horizontalAlignment: Text.AlignHCenter
+					color: "#e4e6e9"
+				}
+				GreyText {
+					width: parent.width
+					text: sendsButton.mode
+					font.pointSize: 9
+					horizontalAlignment: Text.AlignHCenter
+				}
+			}
+		}
+
+		// ------------------------------- Test and Mute ---------------------------
+		Row {
+			id: buttons
+			width: parent.width
+			height: 30
+			DarkButton {
+				id: testButton
+				objectName: "testButton"
+				property string releaseMessage  // belongs to the message sent last, the trigger may be changed until then
+				width: parent.width / 2
+				height: parent.height
+				text: "Test"
+				fontColor: enabled ? "#b5b7ba" : "#777"
+				tooltip: "Sends the message while you hold the button, even if the output is off"
+				Accessible.name: "Test " + triggerName
+				onPressedChanged: {
+					if (pressed) {
+						var on = triggerController.getOnMessage()
+						var level = triggerController.getLevelMessage()
+						releaseMessage = triggerController.getOffMessage() || (level ? level + triggerController.getMinLevelValue() : "")
+						if (on) controller.sendOscTestMessage(on)
+						else if (level) controller.sendOscTestMessage(level + triggerController.getMaxLevelValue())
+					} else if (releaseMessage) {
+						controller.sendOscTestMessage(releaseMessage)
+						releaseMessage = ""
+					}
+				}
+			}
+			MuteButton {
+				width: parent.width / 2
+				muted: triggerController.muted
+				target: triggerName
+				onClicked: triggerController.toggleMute()
+			}
+		}
 	}  // Column
 }

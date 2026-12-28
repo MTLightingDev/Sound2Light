@@ -14,7 +14,7 @@ The app sends control messages (OSC) to the one address you enter or choose in t
 
 ### Finding consoles
 
-Only when you open **Find Console**, the app asks your local network for lighting consoles of the Eos family (SLP, a standard search protocol). It may briefly open a connection to a console that answers, to see which of its addresses works. When you choose a console, the app sends it a short test message (a ping) on a few common ports to find out which ones work. The answers contain the name, address and version of the console and the name of its open show. They are only shown to you, and only the address you choose is saved.
+Only when you open the **Console** window with the console type Eos, or click **Search** there, the app asks your local network for lighting consoles of the Eos family (SLP, a standard search protocol). It may briefly open a connection to a console that answers, to see which of its addresses works. When you choose a console, the app sends it a short test message (a ping) on a few common ports to find out which ones work. The answers contain the name, address and version of the console and the name of its open show. They are only shown to you, and only the address you choose is saved.
 
 ### Updates (macOS)
 

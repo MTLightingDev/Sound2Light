@@ -16,8 +16,8 @@ Based on the source code. Commands and feedback marked † were also checked aga
 
 | Command | Effect |
 |---|---|
-| `/s2l/enabled=1` or `=0` † | Turn OSC Output on or off |
-| `/s2l/enabled/toggle` | Toggle OSC Output |
+| `/s2l/enabled=1` or `=0` † | Turn the output on or off |
+| `/s2l/enabled/toggle` | Toggle the output |
 | `/s2l/preset=<name>` † | Load a preset from the preset folder. No path or `.s2l`. The argument must be a **string**. |
 | `/s2l/level_feedback=1` or `=0` † | Start or stop level feedback |
 | `/s2l/level_feedback/toggle` | Toggle level feedback |
@@ -65,7 +65,7 @@ Only the start of the address is compared, so longer addresses with the same beg
 
 ## Feedback messages
 
-Sent to the console address, even when OSC Output is off.
+Sent to the console address, even when the output is off.
 
 ### Status
 
