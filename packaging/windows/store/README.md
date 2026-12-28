@@ -95,12 +95,12 @@ Sound2Light is an existing Win32 desktop app, written in C++ with Qt and package
 No account and no lighting console are needed for a test. An audio input (microphone) is required.
 
 1. Start the app. Allow microphone access if Windows asks. If Windows Firewall asks, private networks are sufficient.
-2. Click Settings. Set OSC Protocol to UDP and OSC IP Address to 127.0.0.1. Choose the microphone under Input. Click OK.
+2. Open File > Settings. Click Change next to Console, set OSC IP Address to 127.0.0.1 and OSC Protocol to UDP, and click OK. Click Change next to Audio Input, choose the microphone, and click OK.
 3. Play music or speak near the microphone. The spectrum moves.
-4. Click Show Details. In the Bass column, click the button in the OSC Message row. Choose Submaster and click OK.
-5. Make sure OSC Output is checked, then click OSC Monitor. "[Out]" lines appear while there is bass in the sound. Lower the Bass slider if necessary.
+4. In the Bass column, click "Not assigned". Choose Submaster and click OK.
+5. Make sure the button at the top right says "Output on", then click Monitor. "[Out]" lines appear while there is bass in the sound. Lower the Bass slider if necessary.
 
-With OSC Protocol set to TCP and no console connected, the dot in the status line is red. This is expected.
+With OSC Protocol set to TCP and no console connected, the bar at the top says "not connected". This is expected.
 
 Audio is analyzed in memory only. It is not recorded or sent.
 The app contains the Qt libraries under the LGPL version 3. License texts are in the "licenses" folder of the package.

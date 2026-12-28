@@ -44,11 +44,11 @@ Everything is driven by timers and signals in the Qt event loop, with no worker 
 | `AudioInputInterface`, `QAudioInputWrapper` | Audio device access, and its Qt Multimedia implementation |
 | `TestSignal` | Generates the metronome and the music that `QAudioInputWrapper` offers next to the devices |
 | `MonoAudioBuffer` | Mixes the input to mono and keeps the last 16384 samples |
-| `FFTAnalyzer` | 4096-sample FFT with a Hann window. Calls the triggers and applies Low Solo Mode. |
+| `FFTAnalyzer` | 4096-sample FFT with a Hann window. Calls the triggers and applies Lowest band wins. |
 | `BasicFFTInterface`, `FFTRealWrapper` | FFT interface, and its FFTReal implementation |
 | `ScaledSpectrum` | Turns the FFT result into 200 logarithmic steps from 20 Hz to 22.05 kHz. Applies gain, compression, dB conversion and Auto Gain. |
 | `TriggerGenerator` | Compares a level with the threshold and sends continuous level messages |
-| `TriggerFilter` | Applies On Delay, Off Delay and Decay, and sends On and Off messages |
+| `TriggerFilter` | Applies On Delay, Off Delay and Max on time, and sends On and Off messages |
 | `TriggerOscParameters` | Stores one trigger's messages |
 | `TriggerGuiController` | Exposes one trigger to QML |
 | `BPMDetector` | Finds the tempo |
@@ -66,13 +66,13 @@ Everything is driven by timers and signals in the Qt event loop, with no worker 
 
 `TriggerGenerator` reports when the level crosses the threshold. `TriggerFilter` turns that into messages with three single-shot timers:
 
-- Rising: start the On Delay timer. When it ends, send *On* and start the Decay timer if one is set.
+- Rising: start the On Delay timer. When it ends, send *On* and start the Max on time timer if one is set.
 - Falling: cancel a pending *On*. If the output is on, start the Off Delay timer. When it ends, send *Off*.
-- Decay ends: send *Off*, whatever the level.
+- Max on time ends: send *Off*, whatever the level.
 
 Level messages do not pass through `TriggerFilter`, so delays do not affect them. Each class has its own mute flag, so set both whenever the mute state changes, as `TriggerGenerator::setMute()` does.
 
-`TriggerFilter` remembers the *Off* message that belongs to the last *On* message. `releaseOutput()` sends it when the trigger is muted or OSC Output is switched off, so nothing stays on at the console, even if a preset has replaced the messages in the meantime.
+`TriggerFilter` remembers the *Off* message that belongs to the last *On* message. `releaseOutput()` sends it when the trigger is muted or the output is switched off, so nothing stays on at the console, even if a preset has replaced the messages in the meantime.
 
 `TriggerGenerator` does the same for levels: it remembers the message that sets the last level target back to its minimum. `TriggerGenerator::releaseOutput()` releases both, and is called for mute, OSC Output off and quit. A level target that is replaced while it is in use, for example by a preset, is released too. When the output is back on, the level is sent again even if it did not change.
 
@@ -82,7 +82,7 @@ When the tool closes, `MainController::onExit()` releases all triggers and then 
 
 `ConsoleFinder` searches the network in its own thread. `ConnectionCheck` then pings the chosen console with asynchronous sockets, first over TCP and then over UDP. Eos sends its state as soon as a TCP client connects, which shows the framing it uses. It returns the argument of a ping, so each UDP ping contains the port it was sent to, and a reply shows both directions. The UDP port the tool itself uses can't be opened twice, so replies there arrive through `OSCNetworkManager::messageReceived()`.
 
-### Low Solo Mode
+### Lowest band wins
 
 `FFTAnalyzer::calculateFFT()` goes through the triggers in the order they were added in `MainController::initializeGenerators()`. Once a band is active, the following bands are forced off. The order in that list is therefore the priority.
 
@@ -111,10 +111,14 @@ On Windows, `main()` asks Qt for Direct3D (`AA_UseOpenGLES`, through the ANGLE l
 
 ## Interface
 
-`qml/main.qml` has the menu bar (`MainMenuBar.qml`) and two halves:
+`qml/main.qml` has the menu bar (`MainMenuBar.qml`), the bar with the state of preset, input, console and output (`TopBar.qml`), and two halves:
 
 - `SpectrumWithControls.qml`: `BPMSettings`, `WavePlot`, `SpectrumPlot` with a `BandpassPreviewInSpectrum` for each band, and the gain controls. Without Live View, `TriggerStatusView` replaces the graphs.
 - `TriggerSettingsArea.qml`: `TriggerSettingsLegend` and six `TriggerSettings` columns
+
+`MainController::triggerAreaHeight` is the height the user chose by dragging the divider. The lower half uses it whenever the window is large enough, so a small window does not change it.
+
+`SettingsDialog.qml` only shows the audio input and the console in use. They are chosen in `AudioInputDialog.qml` and `ConsoleDialog.qml`, which the bar also opens. `ConsoleState.qml` describes the connection in words for both.
 
 Dialogs are loaded by `MainController::openDialog()`, which shows an error message if a file or QML module is missing. On macOS, dialogs with drop-down lists must not be modal, because native menus are disabled while a modal window is open. Reusable controls are in `qml/style/`. All web addresses are in `qml/links.js`. QML reaches the C++ side through the global objects `controller`, `bassController`, `loMidController`, `hiMidController`, `highController`, `envelopeController` and `silenceController`.
 
@@ -125,7 +129,7 @@ Dialogs are loaded by `MainController::openDialog()`, which shows an error messa
 1. Create `qml/OscMessages<Name>Area.qml`. The simplest starting point is a copy of `OscMessagesColorSourceArea.qml`.
 2. In each message type, implement `getMessages()`, which returns `on`, `off`, `level`, `levelMin`, `levelMax` and `shortText`, and `restoreFromMessages()`, which fills the fields from stored messages.
 3. Add the file to `qml.qrc`.
-4. Add the name to `consoleTypes` in `SettingsDialog.qml`.
+4. Add the name to `consoleTypes` in `ConsoleDialog.qml`.
 5. Add a case to `updateConsoleType()` in `OscMessageDialog.qml`.
 6. For tempo support, create a matching `BPMOscMessages<Name>Area.qml` and add it to `qml.qrc` and `BPMOscMessageDialog.qml`. Otherwise the "Unsupported Console" page is shown.
 
@@ -133,7 +137,7 @@ Dialogs are loaded by `MainController::openDialog()`, which shows an error messa
 
 1. Add a branch to `OSCMapping::handleMessage()`. Matching is by the **start** of the address, so put longer addresses before shorter ones: `/s2l/enabled/toggle` comes before `/s2l/enabled`.
 2. Use `msg.isTrue()` for on/off values.
-3. Send feedback under `/s2l/out/` with `forced` set to `true`, so it is sent even when OSC Output is off.
+3. Send feedback under `/s2l/out/` with `forced` set to `true`, so it is sent even when the output is off.
 4. If the state should be reported on connection, add it to `sendCurrentState()`.
 5. Document it in the [OSC reference](osc-reference.md).
 

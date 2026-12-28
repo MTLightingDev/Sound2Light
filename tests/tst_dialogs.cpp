@@ -28,6 +28,8 @@
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
 
 // An audio input that can be opened or not
 struct FakeInput : AudioInputInterface
@@ -61,6 +63,41 @@ class TestDialogs : public QObject
 		c().openDialog(url, property, value);
 		QTest::qWait(100);
 		return TestAccess::dialogs(c()).value(url);
+	}
+
+	QQuickWindow* openMainWindow()
+	{
+		c().initBeforeQmlIsLoaded();
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		auto* window = qobject_cast<QQuickWindow*>(m_app->engine->rootObjects().value(0));
+		if (window) {
+			// Windows limits a window to the size of the screen (1024 x 768 on GitHub) unless it has its own limit:
+			window->setMaximumSize(QSize(4000, 4000));
+			window->resize(1200, 800);
+		}
+		QTest::qWait(100);
+		return window;
+	}
+
+	// never search the real network in a test, and contact no real console
+	void noConsoles()
+	{
+		TestAccess::consoleFinder(c()).setSearch([](int, std::string&) { return std::vector<eossynckit::FoundConsole>(); });
+		TestAccess::connectionCheck(c()).setPorts({}, {}, {});
+	}
+
+	static QQuickItem* named(QQuickWindow* window, const QString& objectName)
+	{
+		QQuickItem* item = findItem(window->contentItem(), [&](QQuickItem* i) { return i->objectName() == objectName; });
+		if (!item) qFatal("%s is missing", qPrintable(objectName));
+		return item;
+	}
+
+	static QPoint centre(QQuickItem* item) { return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint(); }
+
+	static void click(QQuickWindow* window, QQuickItem* item)
+	{
+		QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre(item));
 	}
 
 	// messages are equal if only the format of the number is different
@@ -150,10 +187,16 @@ private slots:
 		// the layout has a fixed height, so all buttons have to fit:
 		QQuickItem* ok = findByType(dialog, "DarkButton", "OK");
 		QVERIFY(ok);
-		for (bool tcp : {true, false}) {
-			c().setUseTcp(tcp);
+		QQuickItem* content = contentItem(dialog);
+		QQuickItem* graphics = findItem(content, [](QQuickItem* i) { return i->objectName() == "graphicsRow"; });
+		QVERIFY(graphics);
+		for (bool windows : {true, false}) {
+			graphics->setVisible(windows);
+			content->window()->resize(QSize(380, int(content->implicitHeight())));  // the window has no size without a screen
+			content->setSize(QSizeF(380, content->implicitHeight()));
 			QTest::qWait(50);
-			QVERIFY(ok->mapToItem(contentItem(dialog), QPointF(0, ok->height())).y() <= contentItem(dialog)->height());
+			const double bottom = ok->mapToItem(content, QPointF(0, ok->height())).y();
+			QVERIFY2(bottom <= content->height() - 10, qPrintable(QString::number(bottom)));
 		}
 
 		// the button asks for a file name first:
@@ -227,12 +270,9 @@ private slots:
 		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
 		auto* window = qobject_cast<QQuickWindow*>(m_app->engine->rootObjects().value(0));
 		QVERIFY(window);
-		// status bar:
-		QQuickItem* rx = findItem(window->contentItem(), [](QQuickItem* i) {
-			return i->property("text").toString().startsWith("Rx:"); });
-		QVERIFY(rx);
+		// the top bar shows the ports:
 		c().setOscUdpRxPort(48012);
-		QCOMPARE(rx->property("text").toString(), QString("Rx: 48012"));
+		QVERIFY(named(window, "consoleButton")->property("details").toString().endsWith("Rx 48012"));
 		// the Escape key and the checkbox control the same setting:
 		QObject* escape = nullptr;
 		for (QObject* object : window->findChildren<QObject*>()) {
@@ -254,6 +294,204 @@ private slots:
 		// there is no audio input in the tests, so the user has to be told:
 		QTRY_VERIFY(m_messages.join(" ").contains("input devices"));
 		QTest::qWait(100);
+	}
+
+	void topBar()
+	{
+		QQuickWindow* window = openMainWindow();
+		QVERIFY(window);
+		noConsoles();
+		auto text = [&](const QString& name) { return named(window, name)->property("text").toString(); };
+
+		// the preset, and Save only if there is something to save:
+		QVERIFY(c().savePresetAs(m_app->path("Friday.s2l")));
+		QCOMPARE(text("presetButton"), QString("Friday"));
+		QVERIFY(!named(window, "saveButton")->isVisible());
+		c().m_bassController->setThreshold(0.33);
+		QCOMPARE(text("presetButton"), QString("Friday (edited)"));
+		QTRY_VERIFY(named(window, "saveButton")->width() > 0);
+		click(window, named(window, "saveButton"));
+		QCOMPARE(text("presetButton"), QString("Friday"));
+		QVERIFY(!named(window, "saveButton")->isVisible());
+
+		// UDP can't tell if the console is listening, TCP can:
+		QCOMPARE(text("consoleButton"), QString("Eos: UDP, not confirmed"));
+		c().setOscTcpPort(48003);  // nothing listens there
+		c().setUseTcp(true);
+		QStringList states;
+		auto connection = connect(&c(), &MainController::isConnectedChanged, [&] { states << text("consoleButton"); });
+		QTRY_VERIFY(!states.isEmpty());  // it was tried, Windows needs two seconds to refuse a connection
+		QTest::qWait(200);
+		disconnect(connection);
+		states.removeAll("Eos not connected");
+		QCOMPARE(states, QStringList());
+
+		QTcpServer console;
+		QVERIFY(console.listen(QHostAddress(QHostAddress::LocalHost)));
+		c().setOscTcpPort(console.serverPort());
+		QTRY_COMPARE(text("consoleButton"), QString("Eos connected"));
+		QTRY_VERIFY(console.hasPendingConnections());
+		console.close();
+		delete console.nextPendingConnection();  // the console is switched off
+		QTRY_COMPARE_WITH_TIMEOUT(text("consoleButton"), QString("Eos not connected"), 1000);
+		c().setUseTcp(false);
+		QTRY_COMPARE(text("consoleButton"), QString("Eos: UDP, not confirmed"));
+		c().setConsoleType("Cobalt");
+		QCOMPARE(text("consoleButton"), QString("Cobalt 7.2: UDP, not confirmed"));
+
+		// the output button and the setting follow each other:
+		QCOMPARE(text("outputButton"), QString("Output on"));
+		click(window, named(window, "outputButton"));
+		QVERIFY(!c().getOscEnabled());
+		QCOMPARE(text("outputButton"), QString("Output off"));
+		c().setOscEnabled(true);
+		QCOMPARE(text("outputButton"), QString("Output on"));
+
+		const QMap<QString, QString> dialogs{{"presetButton", "PresetsDialog"}, {"inputButton", "AudioInputDialog"},
+				{"consoleButton", "ConsoleDialog"}, {"monitorButton", "OscLogDialog"}};
+		for (const QString& button : dialogs.keys()) {
+			click(window, named(window, button));
+			const QString url = "qrc:/qml/" + dialogs[button] + ".qml";
+			QTRY_VERIFY2(TestAccess::dialogs(c()).contains(url), qPrintable(button));
+			delete TestAccess::dialogs(c()).take(url);
+		}
+	}
+
+	// what a trigger sends can be seen, chosen and tested without showing the values
+	void triggerColumns()
+	{
+		TriggerGuiController& bass = *c().m_bassController;
+		QQuickWindow* window = openMainWindow();
+		QVERIFY(window);
+		bass.setOscMessages("", "", "", 0, 1, "");
+		QVERIFY(!c().getTriggerValuesVisible());
+		QQuickItem* sends = named(window, "sendsButton");  // the first one belongs to Bass
+		QQuickItem* test = named(window, "testButton");
+		QVERIFY(sends->isVisible() && test->isVisible());
+		QCOMPARE(sends->property("target").toString(), QString("Not assigned"));
+		QVERIFY(!test->isEnabled());
+
+		const QString url = "qrc:/qml/OscMessageDialog.qml";
+		click(window, sends);
+		QTRY_VERIFY(TestAccess::dialogs(c()).contains(url));
+		delete TestAccess::dialogs(c()).take(url);
+
+		bass.setOscMessages("/t/on", "/t/off", "", 0, 1, "Sub 1");
+		QCOMPARE(sends->property("target").toString(), QString("Sub 1"));
+		QCOMPARE(sends->property("mode").toString(), QString("Switch"));
+		QVERIFY(test->isEnabled());
+		m_app->sent();
+		// The button is released when the mouse leaves it. On Windows, the real mouse is somewhere else and
+		// does that at any time, so the button is held with the keyboard:
+		window->requestActivate();
+		QVERIFY(QTest::qWaitForWindowActive(window));
+		QTest::qWait(100);  // closing the dialog above can also cause mouse events
+		test->forceActiveFocus();
+		QTest::keyPress(window, Qt::Key_Space);
+		QCOMPARE(m_app->sent(), QStringList({"/t/on"}));
+		// what was switched on is switched off, even if the trigger was changed in the meantime:
+		bass.setOscMessages("", "", "/t/level=", 0.25, 0.75, "Sub 2");
+		QTest::keyRelease(window, Qt::Key_Space);
+		QCOMPARE(m_app->sent(), QStringList({"/t/off"}));
+
+		QCOMPARE(sends->property("mode").toString(), QString("Level"));
+		click(window, test);
+		QStringList sent = m_app->sent();
+		QCOMPARE(sent.size(), 2);
+		QVERIFY2(isSame(sent[0], "/t/level=0.75") && isSame(sent[1], "/t/level=0.25"), qPrintable(sent.join(" ")));
+
+		// loading a preset updates the button:
+		QVERIFY(c().savePresetAs(m_app->path("level.s2l")));
+		bass.setOscMessages("", "", "", 0, 1, "");
+		QCOMPARE(sends->property("target").toString(), QString("Not assigned"));
+		c().loadPreset(m_app->path("level.s2l"));
+		QCOMPARE(sends->property("target").toString(), QString("Sub 2"));
+		QCOMPARE(sends->property("mode").toString(), QString("Level"));
+		QVERIFY(test->isEnabled());
+
+		// all triggers can be muted at once:
+		QList<TriggerGuiController*> triggers{&bass, c().m_loMidController, c().m_hiMidController,
+					c().m_highController, c().m_envelopeController, c().m_silenceController};
+		c().m_highController->setMute(true);
+		for (bool mute : {true, false}) {
+			QQuickItem* button = findItem(window->contentItem(), [&](QQuickItem* i) {
+				return i->property("text").toString() == (mute ? "Mute all" : "Unmute all"); });
+			QVERIFY(button);
+			click(window, button);
+			for (auto* trigger : triggers) QCOMPARE(trigger->getMute(), mute);
+		}
+	}
+
+	// the values and the divider are remembered, and everything fits into the window
+	void windowLayout()
+	{
+		c().setTriggerValuesVisible(true);
+		c().setTriggerAreaHeight(430);
+		c().savePresetIndependentSettings();
+		m_app.reset(new TestApp);
+		QVERIFY(!c().getTriggerValuesVisible());
+		c().loadPresetIndependentSettings();
+		QVERIFY(c().getTriggerValuesVisible());
+		QCOMPARE(c().getTriggerAreaHeight(), 430);
+
+		QQuickWindow* window = openMainWindow();
+		QVERIFY(window);
+		auto area = [&] {
+			return findItem(window->contentItem(), [](QQuickItem* i) {
+				return QString(i->metaObject()->className()).startsWith("TriggerSettingsArea"); }); };
+		// the chosen height comes back when there is enough space again:
+		for (int height : {1000, 760, 1000}) {
+			window->resize(1200, height);
+			QTest::qWait(100);
+			if (height == 1000) QCOMPARE(qRound(area()->height()), 430);
+			else QVERIFY(area()->height() < 430);
+		}
+
+		for (QSize size : {QSize(1200, 800), QSize(1000, 732)}) {
+			for (bool values : {true, false}) {
+				window->resize(size);
+				c().setTriggerValuesVisible(values);
+				TestAccess::setModified(c(), true);  // with the Save button
+				emit c().presetChangedButNotSavedChanged();
+				QTest::qWait(100);
+				const QRectF visible(QPointF(), QSizeF(window->contentItem()->width(), window->contentItem()->height()));
+				findItem(window->contentItem(), [&](QQuickItem* i) {
+					if (i->isVisible() && !i->property("text").toString().isEmpty() && i->width() > 0) {
+						QRectF rect = i->mapRectToScene(QRectF(0, 0, i->width(), i->height()));
+						if (!visible.adjusted(-1, -1, 1, 1).contains(rect)) {
+							QTest::qFail(qPrintable("outside: " + i->property("text").toString()), __FILE__, __LINE__);
+						}
+					}
+					return false;
+				});
+			}
+		}
+
+		// the divider is dragged by the user:
+		window->resize(1200, 1000);
+		QTest::qWait(100);
+		const int before = qRound(area()->height());
+		QPoint handle = area()->mapToScene(QPointF(300, -10)).toPoint();
+		QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, handle);
+		for (int y = 10; y <= 50; y += 10) QTest::mouseMove(window, handle + QPoint(0, y));
+		QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, handle + QPoint(0, 50));
+		QVERIFY2(area()->height() < before - 20, qPrintable(QString::number(area()->height())));
+		QCOMPARE(c().getTriggerAreaHeight(), qRound(area()->height()));
+
+		// the small window only has the tempo, and doesn't change the divider:
+		const int height = c().getTriggerAreaHeight();
+		for (bool minimal : {true, false}) {
+			window->setProperty("minimalMode", minimal);
+			QTest::qWait(100);
+			QCOMPARE(named(window, "outputButton")->isVisible(), !minimal);
+			QCOMPARE(area()->isVisible(), !minimal);
+			QCOMPARE(window->width(), minimal ? 160 : 1200);
+		}
+		QCOMPARE(c().getTriggerAreaHeight(), height);
+		window->resize(1200, 1000);
+		QTest::qWait(100);
+		QCOMPARE(qRound(area()->height()), height);
+		QSettings().clear();
 	}
 
 	// Loading the window once mirrored all thresholds (0.3 -> 0.7)
@@ -552,12 +790,85 @@ private slots:
 				 qPrintable(QString("%1 > %2").arg(text->property("contentHeight").toDouble()).arg(text->height())));
 	}
 
+	// the settings show what is used, and open the dialogs to change it
+	void settingsSummary()
+	{
+		auto* input = new FakeInput(TestAccess::buffer(c()));
+		TestAccess::setAudioInput(c(), input);
+		c().initBeforeQmlIsLoaded();
+		noConsoles();
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		c().setUseTcp(false);
+		c().setOscIpAddress("127.0.0.4");
+		QObject* settings = open("SettingsDialog");
+		auto item = [&](const QString& name) {
+			return findItem(contentItem(settings), [&](QQuickItem* i) { return i->objectName() == name; }); };
+		QQuickItem* inputRow = item("AudioInputDialogRow");
+		QQuickItem* consoleRow = item("ConsoleDialogRow");
+		QVERIFY(inputRow && consoleRow);
+		QCOMPARE(inputRow->property("current").toString(), QString("No audio input"));
+		QCOMPARE(consoleRow->property("current").toString(), QString("Eos: UDP, not confirmed"));
+		QVERIFY(!item("ipAddress"));
+
+		QMetaObject::invokeMethod(item("AudioInputDialogButton"), "clicked");
+		QMetaObject::invokeMethod(item("ConsoleDialogButton"), "clicked");
+		QTest::qWait(100);
+		QObject* inputs = TestAccess::dialogs(c()).value("qrc:/qml/AudioInputDialog.qml");
+		QObject* console = TestAccess::dialogs(c()).value("qrc:/qml/ConsoleDialog.qml");
+		QVERIFY(inputs && console);
+		QVERIFY(settings->property("visible").toBool());
+
+		// what is chosen there is shown in the settings:
+		QQuickItem* fake = findItem(contentItem(inputs), [](QQuickItem* i) {
+			return i->property("text").toString() == "Fake" && i->property("checked").isValid(); });
+		QVERIFY(fake);
+		QVERIFY(!fake->property("checked").toBool());
+		QMetaObject::invokeMethod(fake, "clicked");
+		QCOMPARE(input->opened, QStringList({"Fake"}));
+		QVERIFY(fake->property("checked").toBool());
+		QCOMPARE(inputRow->property("current").toString(), QString("Fake"));
+		c().setConsoleType("Hog 4");
+		QCOMPARE(consoleRow->property("current").toString(), QString("Hog 4: UDP, not confirmed"));
+		QMetaObject::invokeMethod(findByType(inputs, "DarkButton", "OK"), "clicked");
+		QVERIFY(!inputs->property("visible").toBool());
+	}
+
+	// everything fits into the console window
+	void consoleDialogLayout()
+	{
+		c().initBeforeQmlIsLoaded();
+		noConsoles();
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		c().setOscIpAddress("127.0.0.4");
+		QObject* dialog = open("ConsoleDialog");
+		QTRY_VERIFY(!TestAccess::consoleFinder(c()).isSearching());
+		QQuickItem* content = contentItem(dialog);
+		content->window()->resize(380, 640);  // the window has no size without a screen
+		content->setSize(QSizeF(380, 640));
+		QQuickItem* ok = findByType(dialog, "DarkButton", "OK");
+		QQuickItem* list = findItem(content, [](QQuickItem* i) { return i->objectName() == "consoleList"; });
+		QVERIFY(ok && list);
+		auto check = [&] {
+			QTest::qWait(50);
+			QVERIFY(ok->mapToItem(content, QPointF(0, ok->height())).y() <= content->height());
+			QVERIFY2(list->height() >= 48, qPrintable(QString::number(list->height())));
+		};
+		for (bool tcp : {true, false}) {
+			c().setUseTcp(tcp);
+			check();
+		}
+		c().useConsole("127.0.0.4");  // without an answer, this shows the longest text
+		QTRY_VERIFY(!TestAccess::connectionCheck(c()).isRunning());
+		check();
+	}
+
 	void ipAddress()
 	{
 		c().initBeforeQmlIsLoaded();
+		noConsoles();
 		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
 		c().setOscIpAddress("10.1.2.3");
-		QObject* dialog = open("SettingsDialog");
+		QObject* dialog = open("ConsoleDialog");
 		QQuickItem* field = findItem(contentItem(dialog), [](QQuickItem* i) { return i->objectName() == "ipAddress"; });
 		QQuickItem* ok = findByType(dialog, "DarkButton", "OK");
 		QVERIFY(field && ok);
@@ -599,10 +910,13 @@ private slots:
 		TestAccess::connectionCheck(c()).setPorts({}, {}, {});
 		c().setOscTcpPort(48003);
 		c().setConsoleType("Hog 4");
-		QObject* settings = open("SettingsDialog");
-		QObject* dialog = open("ConsoleListDialog");
+		QObject* dialog = open("ConsoleDialog");
 		QVERIFY(dialog);
 		ConsoleFinder& finder = TestAccess::consoleFinder(c());
+		// other brands can't be found, so the network is only searched on request:
+		QVERIFY(!finder.isSearching());
+		QMetaObject::invokeMethod(findByType(dialog, "DarkButton", "Search"), "clicked");
+		QVERIFY(finder.isSearching());
 		QTRY_VERIFY(!finder.isSearching());
 		QCOMPARE(finder.getConsoles().size(), 2);
 		QCOMPARE(finder.getNote(), QString("Test note"));
@@ -620,14 +934,14 @@ private slots:
 		QCOMPARE(c().getOscIpAddress(), QString("127.0.0.2"));
 		QCOMPARE(c().getConsoleType(), QString("Eos"));
 		QVERIFY(button->property("highlighted").toBool());
-		// the open settings follow:
-		QQuickItem* field = findItem(contentItem(settings), [](QQuickItem* i) { return i->objectName() == "ipAddress"; });
+		// the fields below follow:
+		QQuickItem* field = findItem(contentItem(dialog), [](QQuickItem* i) { return i->objectName() == "ipAddress"; });
 		QCOMPARE(field->property("text").toString(), QString("127.0.0.2"));
-		QVERIFY(findItem(contentItem(settings), [](QQuickItem* i) { return i->property("currentText").toString() == "Eos"; }));
+		QVERIFY(findItem(contentItem(dialog), [](QQuickItem* i) { return i->property("currentText").toString() == "Eos"; }));
 
-		// the settings also follow the ports that were found, but stay as they are if there are none:
+		// they also follow the ports that were found, but stay as they are if there are none:
 		auto shows = [&](const QString& protocol) {
-			return findItem(contentItem(settings), [&](QQuickItem* i) { return i->property("currentText").toString() == protocol; }) != nullptr;
+			return findItem(contentItem(dialog), [&](QQuickItem* i) { return i->property("currentText").toString() == protocol; }) != nullptr;
 		};
 		QVERIFY(TestAccess::connectionCheck(c()).isRunning());
 		QTRY_VERIFY(!TestAccess::connectionCheck(c()).isRunning());
@@ -659,13 +973,14 @@ private slots:
 	void openWithoutError_data()
 	{
 		QTest::addColumn<QString>("name");
-		for (const char* name : {"SettingsDialog", "OscLogDialog", "AboutDialog", "PresetsDialog", "PresetListDialog",
+		for (const char* name : {"SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog", "PresetsDialog", "PresetListDialog",
 				"BPMOscMessageDialog", "OscMessageDialog"}) QTest::newRow(name) << name;
 	}
 
 	void openWithoutError()
 	{
 		QFETCH(QString, name);
+		noConsoles();
 		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
 		QObject* dialog = name == "OscMessageDialog"
 				? open(name, "triggerController", QVariant::fromValue<QObject*>(c().m_bassController)) : open(name);

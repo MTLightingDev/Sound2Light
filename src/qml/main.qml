@@ -59,11 +59,23 @@ ApplicationWindow {
 
     DarkBlueStripedBackground {}
 
+    // -------------------------- Top Bar ---------------------------
+    TopBar {
+        id: topBar
+        visible: !minimalMode
+        width: parent.width
+        height: minimalMode ? 0 : 44
+    }
+
     // -------------------------- SplitView ---------------------------
     DarkSplitView {
         id: splitView
-        anchors.fill: parent
+        anchors.top: topBar.bottom
+        anchors.bottom: parent.bottom
+        width: parent.width
         orientation: Qt.Vertical
+        // the position of the handle is remembered, but only if the user moved it:
+        onResizingChanged: if (!resizing && !minimalMode) controller.triggerAreaHeight = triggerSettingsArea.height
 
         // -------------------------- Top Area with Spectrum ---------------------------
         SpectrumWithControls {
@@ -76,8 +88,20 @@ ApplicationWindow {
         TriggerSettingsArea {
             id: triggerSettingsArea
             visible: !minimalMode
-            Layout.minimumHeight: minimalMode ? 0 : detailsVisible ? 390 : 280
-            height: minimalMode ? 0 : 400
+            Layout.minimumHeight: minimalMode ? 0 : detailsVisible ? 346 : 280
+            height: 400
+            // Uses the height chosen by the user as soon as there is enough space for it.
+            // Called later, because several of these values can change together.
+            function updateHeight() {
+                if (minimalMode || splitView.resizing) return
+                height = Math.max(Layout.minimumHeight, Math.min(controller.triggerAreaHeight, splitView.height - 320))  // 300 for the graphs, 20 for the handle
+            }
+            Component.onCompleted: Qt.callLater(updateHeight)
+            onDetailsVisibleChanged: Qt.callLater(updateHeight)
+            Connections {
+                target: splitView
+                function onHeightChanged() { Qt.callLater(triggerSettingsArea.updateHeight) }
+            }
         }
     }
 }

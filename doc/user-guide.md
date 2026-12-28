@@ -32,49 +32,72 @@ A separate BPM detector finds the tempo and sends it to console effects.
 | Area | Contents |
 |---|---|
 | Menu bar | **File**: open and save presets, Settings, Exit. **View**: Live View. **Help**: this guide, troubleshooting, reporting a problem, website, GitHub repository, About. On a Mac it is at the top of the screen. |
+| Bar at the top | Preset, audio input, console, Monitor and output |
 | Top left | BPM display and controls |
-| Top centre | Waveform (optional), status line, spectrum with the four bands. Without Live View: one field for each trigger. |
-| Top right | Gain, Compressor, Auto Gain, Convert to dB, Low Solo Mode, Live View |
-| Bottom left | Settings, Presets, OSC Monitor, OSC Output, OSC Input, Hide/Show Details |
+| Top centre | Waveform (optional), spectrum with the four bands. Without Live View: one field for each trigger. |
+| Top right | Gain, Compressor, Auto Gain, Convert to dB, Lowest band wins, Live View |
+| Bottom left | Show all values, Mute all, OSC Input |
 | Bottom | One column for each of the six triggers |
 
-Drag the divider to resize the top and bottom halves.
+Drag the divider to resize the top and bottom halves. The position is remembered.
 
-### Status line
+### Bar at the top
 
-Above the spectrum, from left to right: preset name (`*` means unsaved changes), audio input, console address and port, send dot, receive port, receive dot.
+| Button | Shows | Click |
+|---|---|---|
+| Preset | Name of the loaded preset. *(edited)* means unsaved changes. | Opens [Presets](#presets) |
+| Save | Only visible while there are unsaved changes | Saves the preset |
+| Audio input | The device or test signal in use | Opens [Audio input](#audio-input) |
+| Console | Console type and connection. Point at it to see the address and ports. | Opens [Console](#console) |
+| Monitor | | Opens the [OSC Monitor](#osc-monitor) |
+| Output on / Output off | Whether messages are sent to the console | Switches the output |
 
-| Send dot | Meaning |
+| Console button | Meaning |
 |---|---|
-| Red | TCP is selected but not connected. The tool retries about every 3 seconds. |
-| Grey | Idle |
-| Green | A message was just sent |
+| connected | TCP is connected |
+| not connected | TCP is selected but not connected. The tool retries about every 3 seconds. |
+| UDP, not confirmed | Messages are sent, but UDP cannot detect whether anything is listening |
 
-The receive dot flashes green when a valid message arrives. With UDP the send dot never turns red, because UDP cannot detect whether anything is listening.
+The two dots beside it flash green when a message was sent (**Out**) or a valid message arrived (**In**). **Out** is red while TCP is not connected.
 
 ### Output and input switches
 
-- **OSC Output** turns console messages on or off. When you switch it off, triggers that are on send their *Off* message first, and levels go back to their minimum. The same happens when you close the tool. Status feedback and the **Test** button still send when it is off.
-- **OSC Input** decides whether incoming remote-control commands are obeyed. Ignored messages still appear in the OSC Monitor.
+- **Output on / Output off** turns console messages on or off. When you switch it off, triggers that are on send their *Off* message first, and levels go back to their minimum. The same happens when you close the tool. Status feedback and the **Test** buttons still send when it is off.
+- **OSC Input** decides whether incoming remote-control commands are obeyed. Ignored messages still appear in the Monitor.
 
 ## Settings
 
+*File > Settings* shows the audio input and the console in use. Click **Change...** to open the window for one of them. The buttons in the [bar at the top](#bar-at-the-top) open the same windows directly.
+
 | Setting | Notes |
 |---|---|
+| Audio Input | Opens [Audio input](#audio-input) |
+| Console | Opens [Console](#console) |
+| Graphics | Windows only. `Direct3D` (the default) or `OpenGL`. Applies at the next start. Try the other one if the window stays empty or flickers, or if the tool uses a lot of processing power. |
+| Save Diagnostic Report | Saves a text file that helps to find the cause of a problem. Nothing is sent. See [Reporting a problem](troubleshooting.md#reporting-a-problem). |
+
+### Audio input
+
+Click the audio device to listen to, or a [test signal](#test-signals). The change applies at once. The list is read when the window opens, so open it again after connecting a device.
+
+### Console
+
+The upper part lists the Eos family consoles on the network, including ETCnomad. Click one to use its address. The tool then [checks its ports](#finding-the-right-ports) and sets **Console Type** to `Eos`.
+
+The search starts when the window opens if **Console Type** is `Eos`. For the other types, click **Search**. Other brands, and consoles on another subnet, can't be found: type the address instead.
+
+| Setting | Notes |
+|---|---|
+| Console Type | `Eos`, `Cobalt 7.2`, `Cobalt 7.3+`, `ColorSource` or `Hog 4`. Decides which message templates you are offered. Messages already assigned are not changed. |
 | OSC IP Address | Address of the console. Press Enter to apply it. If Eos Nomad runs on the same computer, use the address shown in the Nomad network settings. |
-| Find Console | Searches the network for Eos family consoles, including ETCnomad. Click one to use its address. The tool then [checks its ports](#finding-the-right-ports). This also sets **Console Type** to `Eos`. For other brands, or a console on another subnet, type the address. |
 | OSC Protocol | `UDP`, `TCP 1.0` (packet-length framing, the default) or `TCP 1.1` (SLIP framing). Must match the console. |
 | OSC TCP Port | Shown for TCP. Default 3032. |
 | OSC UDP Tx Port | Shown for UDP. The port the console **receives** on. Default 8001. |
 | OSC UDP Rx Port | Shown for UDP. The port the console **sends** to. Default 8000. |
-| Console Type | `Eos`, `Cobalt 7.2`, `Cobalt 7.3+`, `ColorSource` or `Hog 4`. Decides which message templates you are offered. Messages already assigned are not changed. |
-| Input | The audio device to listen to, or a [test signal](#test-signals) |
-| Graphics | Windows only. `Direct3D` (the default) or `OpenGL`. Applies at the next start. Try the other one if the window stays empty or flickers, or if the tool uses a lot of processing power. |
-| Save Diagnostic Report | Saves a text file that helps to find the cause of a problem. Nothing is sent. See [Reporting a problem](troubleshooting.md#reporting-a-problem). |
 
 ### Finding the right ports
 
-After you click a console in **Find Console**, the tool sends it a ping, which changes nothing at the console, and lists the connections that answer:
+After you click a console in the list, the tool sends it a ping, which changes nothing at the console, and lists the connections that answer:
 
 1. **TCP:** the port in the settings, 3032, 3037 and 3038, with OSC 1.0 and 1.1.
 2. **UDP:** the ports in the settings, 8000 and 8001, in both directions. So it also works if RX and TX are swapped at the console.
@@ -92,11 +115,11 @@ To analyse what the computer is playing, enable its *Stereo Mix* recording devic
 1. Right-click the speaker icon in the taskbar and open the recording devices.
 2. Right-click an empty part of the list and choose **Show Disabled Devices**.
 3. Right-click **Stereo Mix** and enable it.
-4. Select it under **Input** in Sound2Light.
+4. Select it under [Audio input](#audio-input) in Sound2Light.
 
 ### Test signals
 
-The last two entries under **Input** are generated inside the tool, so you can try out triggers and tempo without playing music. You don't hear them. They trigger messages like real audio, so switch **OSC Output** off if the console should not react.
+The last two entries under [Audio input](#audio-input) are generated inside the tool, so you can try out triggers and tempo without playing music. You don't hear them. They trigger messages like real audio, so switch the output off if the console should not react.
 
 | Input | Contents |
 |---|---|
@@ -128,11 +151,14 @@ Set these before you adjust thresholds, because they change the level that every
 | Width [Oct.] | 0.3–10 | Width of the band in octaves (bands only) |
 | On Delay | 0–20 s | The level must stay above the threshold this long before *On* is sent |
 | Off Delay | 0–20 s | The level must stay below the threshold this long before *Off* is sent |
-| Decay | Off, or up to 20 s | The longest time the trigger stays on. *Off* is then sent even if the sound continues, and the trigger fires again only after the level has dropped below the threshold and risen again. |
-| OSC Message | | What to send. Shows `---` when nothing is assigned. |
-| OSC Mute | | Stops this trigger's messages. If the trigger is on, its *Off* message is sent first. A level goes back to its minimum. Speaker with a green outline: messages are sent. Crossed-out speaker with an orange outline: muted. A muted trigger does not light up, but its level is still shown. |
+| Max on time | Off, or up to 20 s | The longest time the trigger stays on. *Off* is then sent even if the sound continues, and the trigger fires again only after the level has dropped below the threshold and risen again. |
+| Sends | | What the trigger sends, and the mode: *Switch* or *Level*. Click to choose. Shows *Not assigned* if nothing is sent. |
+| Test | | Sends *On* (or the maximum level) while you hold it, and *Off* (or the minimum level) when you release it |
+| Mute | | Stops this trigger's messages. If the trigger is on, its *Off* message is sent first. A level goes back to its minimum. Speaker with a green outline: messages are sent. Crossed-out speaker with an orange outline: muted. A muted trigger does not light up, but its level is still shown. |
 
-The delays and Decay do not affect continuous *Level* messages, which are sent as the sound changes.
+Frequency, width and times are hidden until you click **Show all values**. The tool remembers this. **Mute all** mutes the six triggers together, but not the tempo.
+
+The delays and Max on time do not affect continuous *Level* messages, which are sent as the sound changes.
 
 ### Defaults
 
@@ -152,7 +178,7 @@ The delays and Decay do not affect continuous *Level* messages, which are sent a
 - Hold **Ctrl** (Windows) or **Cmd** (macOS) and drag the body to change the width.
 - On a touchscreen, pinch sideways to change the width, or vertically to change the threshold.
 
-### Low Solo Mode
+### Lowest band wins
 
 Only one band is active at a time. Priority runs from left to right: Bass, LoMid, HiMid, High. This order is fixed, even if you move a band to another frequency. Level and Silence are not affected.
 
@@ -160,14 +186,14 @@ Only one band is active at a time. Priority runs from left to right: Bass, LoMid
 
 | Goal | Try |
 |---|---|
-| Flash on the kick drum | Bass band around 60–80 Hz, a short Decay, *Switch* mode |
+| Flash on the kick drum | Bass band around 60–80 Hz, a short Max on time, *Switch* mode |
 | Light follows the vocals | HiMid band, *Level* mode on a submaster |
 | Fall back to a static look when music stops | Silence trigger that fires a cue |
 | Stop flicker on sustained sound | Raise Off Delay |
 
 ## Assigning OSC messages
 
-1. Click the button in the **OSC Message** row.
+1. Click the button in the **Sends** row under the trigger.
 2. Choose a message type at the top left. The list depends on the Console Type.
 3. Fill in the target number and options.
 4. Hold **Test**. Pressing sends *On* (or the maximum level). Releasing sends *Off* (or the minimum level).
@@ -265,7 +291,7 @@ The button with the arrows at the bottom of the BPM area shrinks the window to t
 
 ## Presets
 
-Open **Presets** at the bottom left, or use the **File** menu to open and save presets.
+Click the preset name at the top left, or use the **File** menu to open and save presets.
 
 | Button | Action |
 |---|---|
@@ -275,9 +301,9 @@ Open **Presets** at the bottom left, or use the **File** menu to open and save p
 | Load From File | Load a preset from any folder |
 | Reset | Restore defaults, except the console type |
 
-**Saved in a preset:** gain, compressor, Auto Gain, dB conversion, Low Solo Mode, console type, all trigger settings and messages, mute states, BPM range, targets, manual tempo, Auto BPM and waveform display.
+**Saved in a preset:** gain, compressor, Auto Gain, dB conversion, Lowest band wins, console type, all trigger settings and messages, mute states, BPM range, targets, manual tempo, Auto BPM and waveform display.
 
-**Not saved in a preset:** IP address, ports, protocol, audio input, OSC Output, OSC Input, OSC Monitor filters, Live View, Graphics and window size. These belong to the computer and are remembered separately.
+**Not saved in a preset:** IP address, ports, protocol, audio input, output on or off, OSC Input, OSC Monitor filters, Live View, Show all values, Graphics, window size and divider. These belong to the computer and are remembered separately.
 
 The current state is saved a few seconds after each change and when the tool closes, and restored the next time it starts, even if you did not save a preset.
 

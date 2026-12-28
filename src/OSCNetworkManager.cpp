@@ -56,7 +56,10 @@ OSCNetworkManager::OSCNetworkManager()
 	#else
 	connect(&m_tcpSocket, SIGNAL(error(QAbstractSocket::SocketError)), this, SLOT(onError()));
 	#endif
-	connect(&m_tcpSocket, &QAbstractSocket::disconnected, [] { qInfo() << "TCP disconnected"; });
+	connect(&m_tcpSocket, &QAbstractSocket::disconnected, this, [this] {
+		qInfo() << "TCP disconnected";
+		emit isConnectedChanged();  // in onError() the state was still "connected"
+	});
 	connect(&m_udpSocket, SIGNAL(readyRead()), this, SLOT(readIncomingUdpDatagrams()));
 	connect(&m_tcpSocket, SIGNAL(readyRead()), this, SLOT(readIncomingTcpStream()));
 
@@ -339,6 +342,7 @@ void OSCNetworkManager::tryToConnectTCP()
 
 void OSCNetworkManager::onConnected()
 {
+	if (!isConnected()) return;  // refused, an error follows
 	qInfo() << "TCP connected, port" << m_tcpPort;
 	// a new connection starts with a new stream, discard incomplete data of the old one:
 	m_incompleteStreamData.clear();
@@ -359,7 +363,8 @@ void OSCNetworkManager::onError()
 bool OSCNetworkManager::isConnected() const
 {
 	if (m_useTcp) {
-		return m_tcpSocket.state() == QAbstractSocket::ConnectedState;
+		// on macOS, Qt reports a refused connection as connected for a moment, but without a peer:
+		return m_tcpSocket.state() == QAbstractSocket::ConnectedState && m_tcpSocket.peerPort() != 0;
 	} else {
 		// if UDP is used, the connection can not be "not connected"
 		return true;

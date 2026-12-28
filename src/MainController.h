@@ -88,6 +88,9 @@ class MainController : public QObject
     Q_PROPERTY(bool bpmMuted READ getBPMMute NOTIFY bpmMuteChanged)
     Q_PROPERTY(bool autoBpm READ getAutoBpm WRITE setAutoBpm NOTIFY autoBpmChanged)
     // if live view is off, the graphs and level indicators are hidden and only the active triggers are shown:
+    // the values of the triggers below their sliders, and the height of this area (both are remembered)
+    Q_PROPERTY(bool triggerValuesVisible READ getTriggerValuesVisible WRITE setTriggerValuesVisible NOTIFY windowLayoutChanged)
+    Q_PROPERTY(int triggerAreaHeight READ getTriggerAreaHeight WRITE setTriggerAreaHeight NOTIFY windowLayoutChanged)
     Q_PROPERTY(bool liveView READ getLiveView WRITE setLiveView NOTIFY liveViewChanged)
     Q_PROPERTY(bool waveformVisible READ getWaveformVisible WRITE setWaveformVisible NOTIFY waveformVisibleChanged)
 
@@ -146,6 +149,8 @@ signals:
 
     // emitted if live view was switched on or off
     void liveViewChanged();
+    // emitted when the values of the triggers are shown or hidden, or if their area was resized
+    void windowLayoutChanged();
 
     // emitted when the graphs and level indicators should show the current values
     // (a single signal for all of them, so that the window is drawn only once)
@@ -303,6 +308,10 @@ public slots:
     // set/get if the graphs and level indicators are shown
     // - belongs to the computer and not to the preset
     bool getLiveView() const { return m_liveView; }
+    bool getTriggerValuesVisible() const { return m_triggerValuesVisible; }
+    void setTriggerValuesVisible(bool value) { if (value != m_triggerValuesVisible) { m_triggerValuesVisible = value; emit windowLayoutChanged(); } }
+    int getTriggerAreaHeight() const { return m_triggerAreaHeight; }
+    void setTriggerAreaHeight(int value) { if (value > 0 && value != m_triggerAreaHeight) { m_triggerAreaHeight = value; emit windowLayoutChanged(); } }
     void setLiveView(bool value);
 
     // Gets or sets the osc commands sent by the bpm detector
@@ -468,6 +477,8 @@ protected:
     QTimer                      m_bpmUpdatetimer; // Timer to trigger bpm update
     bool                        m_waveformVisible; // true if the waveform is visible
     bool                        m_autoBpm; // true if BPM should be set automatically
+    bool                        m_triggerValuesVisible; // true if frequency, width and times of the triggers are shown
+    int                         m_triggerAreaHeight; // height of the area with the triggers in the main window
     bool                        m_liveView; // true if graphs and level indicators are shown
     QTimer                      m_displayTimer; // Timer to redraw graphs and level indicators
 

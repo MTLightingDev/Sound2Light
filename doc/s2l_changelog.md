@@ -7,13 +7,19 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 
 **New features**
 
-- **Find Console** in the Settings lists the Eos family consoles on your network, so you can click one instead of typing its address. It also finds the protocol and ports that work, TCP first, even if the UDP ports are swapped.
+- **Bar at the top** of the window: it shows the preset, audio input and console, and has a large button to switch the output on and off. It replaces the status line and the buttons at the bottom left.
+
+- **What each trigger sends** is always visible under its slider, with its own **Test** and **Mute** buttons. **Mute all** mutes the six triggers together.
+
+- **Own windows for the audio input and the console** open from the bar at the top. The Settings show what is in use, with a button to change it.
+
+- **Finding consoles:** the console window lists the Eos family consoles on your network, so you can click one instead of typing its address. It also finds the protocol and ports that work, TCP first, even if the UDP ports are swapped.
 
 - **Tooltips** explain most controls, and more controls have names for screen readers.
 
 **Improvements**
 
-- **Levels** go back to their minimum when you mute a trigger, switch off **OSC Output** or load a preset with another target. Before, the console kept the last level.
+- **Levels** go back to their minimum when you mute a trigger, switch the output off or load a preset with another target. Before, the console kept the last level.
 
 - **Closing the tool** switches off everything that is still on at the console.
 
@@ -21,9 +27,15 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 
 - **Changes** are saved after a few seconds, so a crash or power failure no longer loses them.
 
+- **A lost TCP connection** is shown at once. Before, the display could stay at "connected".
+
 - **Deleting the loaded preset** no longer resets the triggers.
 
 - **Text** that was dark grey is easier to read.
+
+- **Show all values** (before: Show Details) and the position of the divider are remembered.
+
+- **Clearer names:** Decay is now **Max on time**, and Low Solo Mode is **Lowest band wins**. Presets and remote commands did not change.
 
 ### Version 1.0.5 - December 2026
 

@@ -58,6 +58,8 @@ MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent
     , m_bpmActive(false)
     , m_waveformVisible(true)
     , m_autoBpm(false)
+    , m_triggerValuesVisible(false)
+    , m_triggerAreaHeight(400)
     , m_liveView(true)
 {
 	PlotItem::registerType();
@@ -134,7 +136,8 @@ void MainController::initAfterQmlIsLoaded()
 
 	connect(this, SIGNAL(presetChanged()), this, SLOT(onPresetChanged()));
 	for (auto signal : {&MainController::presetChanged, &MainController::presetNameChanged, &MainController::settingsChanged,
-			&MainController::addressChanged, &MainController::useTcpChanged, &MainController::liveViewChanged}) {
+			&MainController::addressChanged, &MainController::useTcpChanged, &MainController::liveViewChanged,
+			&MainController::windowLayoutChanged}) {
 		connect(this, signal, this, &MainController::scheduleAutosave);
 	}
 	connect(getMainWindow(), SIGNAL(visibilityChanged(QWindow::Visibility)), this, SLOT(onVisibilityChanged()));
@@ -447,6 +450,8 @@ void MainController::savePresetIndependentSettings() const
 	independentSettings.setValue("oscLogIncomingIsEnabled", getOscLogIncomingIsEnabled());
 	independentSettings.setValue("oscLogOutgoingIsEnabled", getOscLogOutgoingIsEnabled());
 	independentSettings.setValue("liveView", m_liveView);
+	independentSettings.setValue("triggerValuesVisible", m_triggerValuesVisible);
+	independentSettings.setValue("triggerAreaHeight", m_triggerAreaHeight);
 	independentSettings.setValue("oscInputEnabledValid", true);
 	independentSettings.setValue("oscInputEnabled", getOscInputEnabled());
 }
@@ -466,6 +471,8 @@ void MainController::loadPresetIndependentSettings()
 	setUseTcp(independentSettings.value("oscUseTcp").toBool());
 	setUseOsc_1_1(independentSettings.value("oscUse_1_1").toBool());
 	setLiveView(independentSettings.value("liveView", true).toBool());
+	setTriggerValuesVisible(independentSettings.value("triggerValuesVisible", false).toBool());
+	setTriggerAreaHeight(independentSettings.value("triggerAreaHeight", 400).toInt());
 	if (independentSettings.value("oscLogSettingsValid").toBool()) {
 		enableOscLogging(independentSettings.value("oscLogIncomingIsEnabled").toBool(), independentSettings.value("oscLogOutgoingIsEnabled").toBool());
 	} else {
@@ -491,9 +498,6 @@ void MainController::restoreWindowGeometry()
 	if (!windowGeometry.isNull()) window->setGeometry(windowGeometry);
 	if (maximized) window->showMaximized();
 	connect(window, SIGNAL(closing(QQuickCloseEvent*)), m_qmlEngine, SIGNAL(quit()));
-
-	// TODO: restore visibility of details in trigger settings
-	// TODO: restore position of splitView handle
 }
 
 void MainController::loadPreset(const QString &constFileName, bool createIfNotExistent)

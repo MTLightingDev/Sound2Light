@@ -11,24 +11,24 @@ This page is for the version in this repository. ETC and ETCLabs do not support 
 
 | Check | Fix |
 |---|---|
-| The send dot is red | TCP is not connected. Check the IP address, port 3032 for Eos, the network cable and any firewall. |
-| The dot flashes green but the console does nothing | Check that the framing matches (TCP 1.0 or 1.1), that OSC receive is enabled on the console, and that the Console Type is right |
+| The console button says *not connected* | TCP is not connected. Check the IP address, port 3032 for Eos, the network cable and any firewall. |
+| The *Out* dot flashes green but the console does nothing | Check that the framing matches (TCP 1.0 or 1.1), that OSC receive is enabled on the console, and that the Console Type is right |
 | macOS asks about, or has blocked, the local network | Allow Sound2Light in *System Settings > Privacy & Security > Local Network* |
-| UDP is selected | The dot cannot show a failed connection. Check that Tx equals the console's receive port. |
-| **Test** works but triggers do not | Tick **OSC Output**. Check that the trigger is not muted. |
-| **Find Console** says that the console does not answer | Switch on **OSC RX** and **OSC TX** at the console. For UDP, its TX IP address must be this computer. |
-| **Find Console** finds nothing, or a console is missing | Search again. The search only covers Eos family consoles on the same subnet, and a firewall can block the answers. Typing the address always works. |
+| UDP is selected | The console button says *not confirmed*, because UDP cannot show a failed connection. Check that Tx equals the console's receive port. |
+| **Test** works but triggers do not | Check that the button at the top right says **Output on**. Check that the trigger is not muted. |
+| The console window says that the console does not answer | Switch on **OSC RX** and **OSC TX** at the console. For UDP, its TX IP address must be this computer. |
+| The console window finds nothing, or a console is missing | Click **Search Again**. The search only covers Eos family consoles on the same subnet, and a firewall can block the answers. Typing the address always works. |
 | Eos Nomad is on the same computer | Use the address shown in Nomad's network settings, not `127.0.0.1` |
 
 ### No spectrum, or it does not move
 
 - If the graphs are missing and each trigger is only a field with its name, switch on **Live View**.
-- To find out if the audio device is the cause, choose **Test: Music 128 BPM** under **Input** in the Settings. If the spectrum moves now, check the device.
+- To find out if the audio device is the cause, click the audio input in the bar at the top and choose **Test: Music 128 BPM**. If the spectrum moves now, check the device.
 - "The audio input could not be opened" when the tool starts: connect the device and click **Retry**. **Close** continues without audio.
-- Open Settings and choose the right **Input**.
+- Click the audio input in the bar at the top and choose the right one.
 - Check the input level and mute in the operating system.
 - Allow microphone access for the app in the Windows or macOS privacy settings. On macOS, restart the tool afterwards.
-- Audio devices are listed when Settings opens. Reopen it after connecting a device.
+- Audio devices are listed when that window opens. Reopen it after connecting a device.
 
 ### High processor load, or an empty or flickering window (Windows)
 
@@ -40,9 +40,9 @@ This page is for the version in this repository. ETC and ETCLabs do not support 
 
 - Compare the live level bar with the slider position and move the slider.
 - Check **On Delay**. Sounds shorter than the delay are ignored.
-- With **Low Solo Mode** on, a lower band may be holding it back.
+- With **Lowest band wins** on, a lower band may be holding it back.
 - After a loud sound, **Auto Gain** needs several seconds to raise the gain again. Quieter sounds may not trigger until then.
-- If a trigger fires once and then stops, look at **Decay**. The level must drop below the threshold before it can fire again.
+- If a trigger fires once and then stops, look at **Max on time**. The level must drop below the threshold before it can fire again.
 
 ### The tempo is wrong or missing
 
@@ -53,7 +53,7 @@ This page is for the version in this repository. ETC and ETCLabs do not support 
 ### Remote commands are ignored
 
 - Tick **OSC Input**.
-- Look for an `[In]` line in the OSC Monitor. If there is none, check the ports and the console's transmit settings.
+- Look for an `[In]` line in the Monitor. If there is none, check the ports and the console's transmit settings.
 - `[Invalid]` or "Check Protocol Settings" means the TCP framing does not match.
 - `/s2l/enabled` with a *string* `"1"` turns the output **off**. Send a number.
 

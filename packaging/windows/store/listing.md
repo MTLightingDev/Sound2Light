@@ -66,7 +66,7 @@ One line for each field:
 ```text
 Live spectrum with four adjustable frequency bands
 Separate triggers for overall level and silence
-Threshold, on delay, off delay and decay for each trigger
+Threshold, on delay, off delay and maximum on time for each trigger
 Automatic tempo detection, tap tempo and manual entry
 Message templates for Eos, Cobalt, ColorSource and Hog 4
 Custom OSC messages for other consoles and software
