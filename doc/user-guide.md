@@ -54,14 +54,15 @@ The receive dot flashes green when a valid message arrives. With UDP the send do
 
 ### Output and input switches
 
-- **OSC Output** turns console messages on or off. When you switch it off, triggers that are on send their *Off* message first. Status feedback and the **Test** button still send when it is off.
+- **OSC Output** turns console messages on or off. When you switch it off, triggers that are on send their *Off* message first, and levels go back to their minimum. The same happens when you close the tool. Status feedback and the **Test** button still send when it is off.
 - **OSC Input** decides whether incoming remote-control commands are obeyed. Ignored messages still appear in the OSC Monitor.
 
 ## Settings
 
 | Setting | Notes |
 |---|---|
-| OSC IP Address | Address of the console. If Eos Nomad runs on the same computer, use the address shown in the Nomad network settings. |
+| OSC IP Address | Address of the console. Press Enter to apply it. If Eos Nomad runs on the same computer, use the address shown in the Nomad network settings. |
+| Find Console | Searches the network for Eos family consoles, including ETCnomad. Click one to use its address. The tool then [checks its ports](#finding-the-right-ports). This also sets **Console Type** to `Eos`. For other brands, or a console on another subnet, type the address. |
 | OSC Protocol | `UDP`, `TCP 1.0` (packet-length framing, the default) or `TCP 1.1` (SLIP framing). Must match the console. |
 | OSC TCP Port | Shown for TCP. Default 3032. |
 | OSC UDP Tx Port | Shown for UDP. The port the console **receives** on. Default 8001. |
@@ -70,6 +71,17 @@ The receive dot flashes green when a valid message arrives. With UDP the send do
 | Input | The audio device to listen to, or a [test signal](#test-signals) |
 | Graphics | Windows only. `Direct3D` (the default) or `OpenGL`. Applies at the next start. Try the other one if the window stays empty or flickers, or if the tool uses a lot of processing power. |
 | Save Diagnostic Report | Saves a text file that helps to find the cause of a problem. Nothing is sent. See [Reporting a problem](troubleshooting.md#reporting-a-problem). |
+
+### Finding the right ports
+
+After you click a console in **Find Console**, the tool sends it a ping, which changes nothing at the console, and lists the connections that answer:
+
+1. **TCP:** the port in the settings, 3032, 3037 and 3038, with OSC 1.0 and 1.1.
+2. **UDP:** the ports in the settings, 8000 and 8001, in both directions. So it also works if RX and TX are swapped at the console.
+
+The first one that works is used, so TCP comes before UDP. Click another one to use it instead. If nothing answers, protocol and ports stay as they are.
+
+UDP can only be checked if **OSC TX** is on and the console's *OSC UDP TX IP Address* is this computer, because the console sends its answer there.
 
 Console-side settings are in [Console setup](console-setup.md).
 
@@ -118,7 +130,7 @@ Set these before you adjust thresholds, because they change the level that every
 | Off Delay | 0–20 s | The level must stay below the threshold this long before *Off* is sent |
 | Decay | Off, or up to 20 s | The longest time the trigger stays on. *Off* is then sent even if the sound continues, and the trigger fires again only after the level has dropped below the threshold and risen again. |
 | OSC Message | | What to send. Shows `---` when nothing is assigned. |
-| OSC Mute | | Stops this trigger's messages. If the trigger is on, its *Off* message is sent first. Speaker with a green outline: messages are sent. Crossed-out speaker with an orange outline: muted. A muted trigger does not light up, but its level is still shown. |
+| OSC Mute | | Stops this trigger's messages. If the trigger is on, its *Off* message is sent first. A level goes back to its minimum. Speaker with a green outline: messages are sent. Crossed-out speaker with an orange outline: muted. A muted trigger does not light up, but its level is still shown. |
 
 The delays and Decay do not affect continuous *Level* messages, which are sent as the sound changes.
 
@@ -257,7 +269,7 @@ Open **Presets** at the bottom left, or use the **File** menu to open and save p
 
 | Button | Action |
 |---|---|
-| Preset List | Load a preset by clicking its name, or delete it with the bin icon. The loaded preset is outlined green, or blue if it has unsaved changes. |
+| Preset List | Load a preset by clicking its name, or delete it with the bin icon. The loaded preset is outlined green, or blue if it has unsaved changes. Deleting the loaded preset does not change the triggers. |
 | Save | Save to the loaded preset |
 | Save As | Save as a new preset (`.s2l`) |
 | Load From File | Load a preset from any folder |
@@ -267,7 +279,7 @@ Open **Presets** at the bottom left, or use the **File** menu to open and save p
 
 **Not saved in a preset:** IP address, ports, protocol, audio input, OSC Output, OSC Input, OSC Monitor filters, Live View, Graphics and window size. These belong to the computer and are remembered separately.
 
-The current state is saved when the tool closes and restored the next time it starts, even if you did not save a preset.
+The current state is saved a few seconds after each change and when the tool closes, and restored the next time it starts, even if you did not save a preset.
 
 Keep presets in the default folder if you want them to appear in the Preset List or be loaded over OSC. Avoid dots and purely numeric names: see [known issues](troubleshooting.md#known-issues).
 

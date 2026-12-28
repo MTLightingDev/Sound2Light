@@ -95,7 +95,7 @@ Row {
                     id: statusText
                     width: implicitWidth
                     height: implicitHeight
-                    color: "#777"
+                    color: "#9a9da1"
                     font.pointSize: 10
                     Component.onCompleted: updateText()
                     function updateText() {
@@ -124,13 +124,13 @@ Row {
                     height: 10
                     y: 3
                     radius: width / 2
-                    color: "#777"
+                    color: "#9a9da1"
 
                     // updates the color of the "LED" according to te current connection state
                     function updateColor() {
                         if (controller.isConnected()) {
                             // if TCP is connected or UDP is used, the LED lights green when a packet has been sent:
-                            color = packetSentTimer.running ? "lightgreen" : "#777"
+                            color = packetSentTimer.running ? "lightgreen" : "#9a9da1"
                         } else {
                             // if TCP is used but not connected the "LED" lights red
                             color = "red"
@@ -161,7 +161,7 @@ Row {
                     id: rxPortText
                     width: implicitWidth
                     height: implicitHeight
-                    color: "#777"
+                    color: "#9a9da1"
                     font.pointSize: 10
                     Component.onCompleted: updateText()
                     function updateText() {
@@ -182,7 +182,7 @@ Row {
                     height: 10
                     radius: width / 2
                     y: 3
-                    color: messageReceivedTimer.running ? "lightgreen" : "#777"
+                    color: messageReceivedTimer.running ? "lightgreen" : "#9a9da1"
 
                     Timer {
                         // this timer is triggered when a packet has been received
@@ -231,6 +231,8 @@ Row {
 					maximumValue: 5
 					value: controller.getFftGain()
 					showIndicator: false
+					Accessible.name: "Gain"
+					help: controller.agcEnabled ? "Set by Auto Gain" : "Level of the input"
 					onValueChanged: if (pressed) controller.setFftGain(value)
 					enabled: !controller.agcEnabled
 				}
@@ -268,6 +270,8 @@ Row {
 					maximumValue: 3
 					value: controller.getFftCompression()
 					showIndicator: false
+					Accessible.name: "Compressor"
+					help: "Higher values lift the quiet parts. 1.0 has no effect."
 					onValueChanged: if (pressed) controller.setFftCompression(value)
 				}
 				GreyText {
@@ -296,6 +300,7 @@ Row {
 			checked: controller.agcEnabled
 			onCheckedChanged: if (checked !== controller.agcEnabled) controller.setAgcEnabled(checked)
 			text: "Auto Gain"
+			help: "Adjusts the gain to the loudness of the music"
 
 				Connections {
 					target: controller
@@ -310,6 +315,7 @@ Row {
 			checked: controller.decibelConversion
 			onCheckedChanged: if (checked !== controller.decibelConversion) controller.setDecibelConversion(checked)
 			text: "Convert to dB"
+			help: "Makes quiet details easier to see"
 
 			Connections {
 				target: controller
@@ -324,6 +330,7 @@ Row {
             checked: controller.lowSoloMode
             onCheckedChanged: if (checked !== controller.lowSoloMode) controller.setLowSoloMode(checked)
             text: "Low Solo Mode"
+            help: "Only one band is active at a time, the lowest one wins"
 
             Connections {
                 target: controller
@@ -338,6 +345,7 @@ Row {
 			checked: controller.liveView
 			onCheckedChanged: if (checked !== controller.liveView) controller.liveView = checked
 			text: "Live View"
+			help: "Shows the graphs and levels. Switch it off to save processing power."
 
 			Connections {
 				target: controller

@@ -94,7 +94,7 @@ Item {
 				font.pointSize: 12
 				horizontalAlignment: Text.AlignHCenter
 				verticalAlignment: Text.AlignVCenter
-				color: light.lit ? "#333" : "#b5b7ba"
+				color: light.lit ? (isBandpass ? "#111" : "#FFF") : "#b5b7ba"
 			}
 		}
 
@@ -106,6 +106,8 @@ Item {
 			value: triggerController.threshold
 			onValueChanged: if (triggerController.threshold !== value) triggerController.threshold = value
 			showIndicator: controller.liveView
+			Accessible.name: triggerName + " Threshold"
+			help: "Threshold. The trigger switches on when the level reaches it."
 
 			Connections {
 				target: controller
@@ -130,6 +132,8 @@ Item {
 					stepSize: 20
 					suffix: " Hz"
 					value: isBandpass ? triggerController.midFreq : 100
+				label: triggerName + " Frequency"
+				help: "Centre of the band"
 					onValueChanged: if (triggerController.midFreq !== value) triggerController.midFreq = value
 					visible: isBandpass
 				}
@@ -142,6 +146,8 @@ Item {
 					decimals: 1
 					stepSize: 0.1
 					value: isBandpass ? triggerController.width * 10 : 0.5
+				label: triggerName + " Width"
+				help: "Width of the band in octaves"
 					onValueChanged: if (Math.abs(triggerController.width - value / 10) > 0.01) triggerController.width = value / 10
 					visible: isBandpass
 				}
@@ -158,6 +164,8 @@ Item {
 				decimals: 2
 				suffix: " s"
 				value: triggerController.onDelay
+				label: triggerName + " On Delay"
+				help: "How long the level must stay above the threshold before the trigger switches on"
 				onValueChanged: if (triggerController.onDelay !== value) triggerController.setOnDelay(value)
 			}
 			// ---------------------------- Off Delay ----------------------
@@ -170,6 +178,8 @@ Item {
 				decimals: 2
 				suffix: " s"
 				value: triggerController.offDelay
+				label: triggerName + " Off Delay"
+				help: "How long the level must stay below the threshold before the trigger switches off"
 				onValueChanged: if (triggerController.offDelay !== value) triggerController.setOffDelay(value)
 			}
 			// ---------------------------- Max Hold / Decay ----------------------
@@ -183,6 +193,8 @@ Item {
 				suffix: " s"
 				textReplacement: (value <= 0.0) ? "Off" : ""
 				value: triggerController.maxHold
+				label: triggerName + " Decay"
+				help: "The longest time the trigger stays on"
 				onValueChanged: if (triggerController.maxHold !== value) triggerController.setMaxHold(value)
 			}
 			// ---------------------------- OSC Settings ----------------------
@@ -190,6 +202,8 @@ Item {
 				width: parent.width
 				height: 30
 				text: (triggerController.oscLabelText !== "") ? triggerController.oscLabelText : "---"
+				tooltip: "Choose what " + triggerName + " sends"
+				Accessible.name: triggerName + " OSC Message: " + (triggerController.oscLabelText || "none")
 				onClicked: controller.openDialog("qrc:/qml/OscMessageDialog.qml", "triggerController", root.triggerController)
             }
 		}  // details Column
@@ -199,6 +213,7 @@ Item {
             id: muteButton
             width: parent.width
             muted: triggerController.muted
+            target: triggerName
             onClicked: triggerController.toggleMute()
         }
 	}  // Column

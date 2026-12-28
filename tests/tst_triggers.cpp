@@ -21,6 +21,9 @@
 // On and off messages of a trigger, muting, and the remote control of mute and BPM
 #include "TestApp.h"
 
+#include <QTcpServer>
+#include <QTcpSocket>
+
 class TestTriggers : public QObject
 {
 	Q_OBJECT
@@ -88,6 +91,36 @@ private slots:
 		c().setOscEnabled(true);
 		on(); off();
 		QCOMPARE(m_app->sent(), QStringList({"/t/on", "/t/off"}));
+	}
+
+	void quitWhileOn_data()
+	{
+		QTest::addColumn<bool>("tcp");
+		QTest::newRow("UDP") << false;
+		QTest::newRow("TCP") << true;
+	}
+
+	void quitWhileOn()
+	{
+		QFETCH(bool, tcp);
+		QTcpServer server;
+		QTcpSocket* console = nullptr;
+		if (tcp) {
+			QVERIFY(server.listen(QHostAddress::LocalHost));
+			c().setOscTcpPort(server.serverPort());
+			c().setUseTcp(true);
+			QTRY_VERIFY(server.hasPendingConnections());
+			console = server.nextPendingConnection();
+			QTRY_VERIFY(c().isConnected());
+		}
+		on();
+		c().onExit();
+		QCOMPARE(m_app->sent(), QStringList({"/t/on", "/t/off"}));
+		if (!tcp) return;
+		// the tool is closed now, so its event loop doesn't send anything anymore:
+		QByteArray received;
+		while (!received.contains("/t/off") && console->waitForReadyRead(1000)) received += console->readAll();
+		QVERIFY(received.contains("/t/off"));
 	}
 
 	void loadPresetWhileOn()

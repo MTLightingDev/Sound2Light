@@ -130,6 +130,8 @@ Dialog {
 							DarkButton {
 								width: 30
 								height: 30
+								tooltip: "Delete this preset"
+								Accessible.name: "Delete " + fileBaseName
 								onClicked: {
 									deleteDialog.presetName = fileBaseName
 									deleteDialog.presetPath = filePath
@@ -150,7 +152,7 @@ Dialog {
 								property string presetName
 								property string presetPath
 								title: "Delete Preset"
-								text: "Delete Preset '" + presetName + "'?"
+								text: "Delete Preset '" + presetName + "'?" + (presetPath && presetName === controller.getPresetName() ? "\nThe triggers stay as they are now." : "")
 								standardButtons: StandardButton.Cancel | StandardButton.Yes
 								modality: Qt.ApplicationModal
 								onYes: {

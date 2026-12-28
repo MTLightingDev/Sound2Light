@@ -27,6 +27,8 @@
 #include "MonoAudioBuffer.h"
 #include "AudioInputInterface.h"
 #include "OSCNetworkManager.h"
+#include "ConsoleFinder.h"
+#include "ConnectionCheck.h"
 #include "OSCMapping.h"
 #include "versionInfo.h"
 
@@ -179,6 +181,9 @@ public slots:
 	// minimizes or restores the dialogs depending on visibility
 	void onVisibilityChanged();
 
+	// saves the current state shortly after a change, so that a crash doesn't lose it
+	void scheduleAutosave() { if (!m_autosaveTimer.isActive()) m_autosaveTimer.start(); }
+
 	// save all settings to QSettings
 	void savePresetIndependentSettings() const;
 	// load all settings from QSettings
@@ -328,6 +333,16 @@ public slots:
 	bool getAgcEnabled() const { return m_fft.getScaledSpectrum().getAgcEnabled(); }
 	void setAgcEnabled(bool value) { m_fft.getScaledSpectrum().setAgcEnabled(value); emit agcEnabledChanged(); emit presetChanged(); }
 
+	// returns if the text is a complete IP address ("10.1" is not, although Qt accepts it)
+	bool isIpAddress(const QString& text) const;
+	// sends to this console of the Eos family from now on, called when it was chosen from the list of found consoles
+	// - checks which protocols and ports work, and uses the best one
+	void useConsole(const QString& address);
+	// applies protocol and ports of a connection found by ConnectionCheck
+	void useConnection(const QVariantMap& connection);
+	// returns if this connection is the one in use
+	bool isUsedConnection(const QVariantMap& connection) const;
+
 	// forward calls to OSCNetworkManager
 	// see OSCNetworkManager.h for documentation
 	QString getOscIpAddress() const { return m_osc.getIpAddress().toString(); }
@@ -438,8 +453,11 @@ protected:
 	QString						m_consoleType;  // console type as string
 	QTimer						m_fftUpdateTimer;  // Timer used to trigger FFT update
 	QString						m_currentPresetFilename;  // file path and name of active preset
+	QTimer						m_autosaveTimer;  // Timer used to save the current state after a change
 	bool						m_presetChangedButNotSaved;  // true, if the preset has been changed but not saved yet
 	QMap<QString, QObject*>		m_dialogs;  // list of all open dialogs (QML-filename -> GUI element instance)
+	ConsoleFinder				m_consoleFinder;  // finds consoles on the network
+	ConnectionCheck				m_connectionCheck;  // finds the ports a console answers on
 	OSCMapping					m_oscMapping;  // OSCMapping instance
 	QTimer						m_oscUpdateTimer;  // Timer used to trigger OSC level feedback
     bool                        m_lowSoloMode;  // true if low solo mode is active

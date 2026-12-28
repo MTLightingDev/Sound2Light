@@ -37,6 +37,8 @@ Item {
 	property real stepSize: 0.1  // not used, only for compatibility with SpinBox
 	property string suffix: ""
 	property string prefix: ""
+	property string label: ""  // name for screen readers
+	property string help: ""  // tooltip
 	property string textReplacement: ""  // if set it replaces the displayed number and pre- and suffix
 
 	// ------------------------- Private Properties ------------------
@@ -120,6 +122,10 @@ Item {
         numBlockWindow.height = numBlockHeight
     }
 
+	Accessible.role: Accessible.Button
+	Accessible.name: label + ": " + displayedText.text
+	Accessible.onPressAction: click()
+
 	MouseArea {
 		anchors.fill: parent
 
@@ -127,6 +133,7 @@ Item {
             click()
 		}
 	}
+	HelpTip { text: root.help }
 
 	// ------------------------ NumBlock Window ------------------------
 

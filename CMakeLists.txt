@@ -30,6 +30,8 @@ find_package(Qt5 REQUIRED COMPONENTS
     Widgets
 )
 
+find_package(Threads REQUIRED)
+
 # Source files (all but main.cpp, which is not used by the tests)
 set(SOURCES
     src/FFTAnalyzer.cpp
@@ -51,6 +53,9 @@ set(SOURCES
     src/BPMOscControler.cpp
     src/BPMTapDetector.cpp
     src/DiagnosticLog.cpp
+    src/ConsoleFinder.cpp
+    src/ConnectionCheck.cpp
+    third_party/EosSyncKit/src/discovery.cpp
 )
 
 # Header files
@@ -101,6 +106,9 @@ set(HEADERS
     src/BPMOscControler.h
     src/BPMTapDetector.h
     src/DiagnosticLog.h
+    src/ConsoleFinder.h
+    src/ConnectionCheck.h
+    third_party/EosSyncKit/include/eossynckit/discovery.h
 )
 
 # Resource files
@@ -125,7 +133,13 @@ target_link_libraries(Sound2LightCore PUBLIC
     Qt5::QuickWidgets
     Qt5::Network
     Qt5::Widgets
+    Threads::Threads
 )
+if(WIN32)
+    # for third_party/EosSyncKit
+    target_link_libraries(Sound2LightCore PUBLIC ws2_32 iphlpapi)
+    set_source_files_properties(third_party/EosSyncKit/src/discovery.cpp PROPERTIES COMPILE_DEFINITIONS NOMINMAX)
+endif()
 
 # Debug symbols for release builds. They are kept apart from the app, see "Debug symbols" in doc/building.md
 if(MSVC)
@@ -140,6 +154,7 @@ endif()
 target_include_directories(Sound2LightCore PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ffft
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/EosSyncKit/include
 )
 
 # Compiler flags

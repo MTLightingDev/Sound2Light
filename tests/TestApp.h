@@ -42,6 +42,8 @@ struct TestAccess
 	static OSCMapping& mapping(MainController& c) { return c.m_oscMapping; }
 	static QMap<QString, QObject*>& dialogs(MainController& c) { return c.m_dialogs; }
 	static TriggerGenerator& bass(MainController& c) { return *c.m_bass; }
+	static ConsoleFinder& consoleFinder(MainController& c) { return c.m_consoleFinder; }
+	static ConnectionCheck& connectionCheck(MainController& c) { return c.m_connectionCheck; }
 	static void setModified(MainController& c, bool value) { c.m_presetChangedButNotSaved = value; }
 	static void setTappedBpm(MainController& c, float value) { c.m_bpmTap.restoreBpm(value); }
 	static float tappedBpm(MainController& c) { return c.m_bpmTap.getBpm(); }

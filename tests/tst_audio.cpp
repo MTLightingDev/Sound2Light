@@ -148,6 +148,56 @@ private slots:
 		QCOMPARE(messages.last(), QString("/t/level=1.000"));
 	}
 
+	// a light must not stay at its last level after the messages were stopped
+	void levelIsReleased_data()
+	{
+		QTest::addColumn<QString>("action");
+		for (const char* name : {"mute", "toggle", "output", "quit"}) QTest::newRow(name) << name;
+	}
+
+	void levelIsReleased()
+	{
+		QFETCH(QString, action);
+		auto* bass = c().m_bassController;
+		bass->setLevelMessage("/t/level=");
+		bass->setMinLevelValue(0.2);
+		bass->setMaxLevelValue(0.9);
+		auto stop = [&](bool value) {
+			if (action == "mute") TestAccess::bass(c()).setMute(value);
+			else if (action == "toggle") TestAccess::bass(c()).toggleMute();
+			else if (action == "output") c().setOscEnabled(!value);
+			else c().onExit();
+		};
+		playSilence(1);
+		playTone(2, 80);
+		QCOMPARE(m_app->sent().last(), QString("/t/level=0.900"));
+		stop(true);
+		if (action != "quit") playTone(0.5, 80);
+		QCOMPARE(m_app->sent(), QStringList("/t/level=0.200"));
+		if (action == "quit") return;
+		stop(false);
+		playTone(0.5, 80);  // a steady level is sent again
+		QCOMPARE(m_app->sent().value(0), QString("/t/level=0.900"));
+	}
+
+	void levelTargetIsChanged()
+	{
+		auto* bass = c().m_bassController;
+		bass->setLevelMessage("/t/a=");
+		playSilence(1);
+		playTone(2, 80);
+		m_app->sent();
+		bass->setLevelMessage("/t/b=");
+		playTone(0.5, 80);
+		QStringList messages = m_app->sent();
+		QCOMPARE(messages.value(0), QString("/t/a=0.000"));
+		QCOMPARE(messages.value(1), QString("/t/b=1.000"));
+		playSilence(5);
+		m_app->sent();
+		c().onExit();  // it is at the minimum already
+		QCOMPARE(m_app->sent(), QStringList());
+	}
+
 	void tempo_data()
 	{
 		QTest::addColumn<int>("bpm");

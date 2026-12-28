@@ -47,6 +47,10 @@ public:
 	// returns a reference to the internal TriggerFilter
 	virtual TriggerFilter& getTriggerFilter() = 0;
 
+	// switches off everything at the console that this trigger has switched on
+	// - to be called before the output gets muted or disabled, or the tool is closed
+	virtual void releaseOutput() = 0;
+
 	// saves parameters in QSettings
 	virtual void save(QSettings& settings) const = 0;
 

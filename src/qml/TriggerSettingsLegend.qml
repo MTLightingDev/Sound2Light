@@ -47,6 +47,7 @@ Column {
         width: parent.width
         height: 30
         text: "OSC Monitor"
+        tooltip: "Lists the messages that are sent and received"
         onClicked: controller.openDialog("qrc:/qml/OscLogDialog.qml")
     }
 	// ------------------------- Send OSC Checkbox ---------------------
@@ -58,6 +59,7 @@ Column {
 		checked: controller.getOscEnabled()
 		onClicked: controller.setOscEnabled(checked)
 		text: "OSC Output"
+		help: "Sends messages to the console. Switching it off releases everything that is on."
 		Connections {
 			target: controller
 			function onSettingsChanged() { sendOscCheckbox.checked = controller.getOscEnabled() }
@@ -71,6 +73,7 @@ Column {
 		checked: controller.getOscInputEnabled()
 		onClicked: controller.setOscInputEnabled(checked)
 		text: "OSC Input"
+		help: "Obeys remote control commands from the console"
 		Connections {
 			target: controller
 			function onSettingsChanged() { oscInputCheckbox.checked = controller.getOscInputEnabled() }

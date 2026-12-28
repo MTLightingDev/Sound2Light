@@ -39,6 +39,9 @@
 #include <QMessageBox>
 
 
+// time between a change and the autosave in ms
+static const int AUTOSAVE_DELAY = 3000;
+
 MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent)
 	: QObject(parent)
 	, m_qmlEngine(qmlEngine)
@@ -58,6 +61,11 @@ MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent
     , m_liveView(true)
 {
 	PlotItem::registerType();
+
+	m_autosaveTimer.setSingleShot(true);
+	m_autosaveTimer.setInterval(AUTOSAVE_DELAY);
+	connect(&m_autosaveTimer, &QTimer::timeout, this, [this] { savePresetIndependentSettings(); autosave(); });
+
 	m_audioInput = new QAudioInputWrapper(&m_buffer);
 
 	initializeGenerators();
@@ -100,6 +108,15 @@ void MainController::initBeforeQmlIsLoaded()
 	connect(&m_osc, SIGNAL(messageReceived(OSCMessage)), &m_oscMapping, SLOT(handleMessage(OSCMessage)));
 	connect(&m_oscUpdateTimer, SIGNAL(timeout()), &m_oscMapping, SLOT(sendLevelFeedback()));
 
+	m_qmlEngine->rootContext()->setContextProperty("consoleFinder", &m_consoleFinder);
+	m_qmlEngine->rootContext()->setContextProperty("connectionCheck", &m_connectionCheck);
+	connect(&m_osc, SIGNAL(messageReceived(OSCMessage)), &m_connectionCheck, SLOT(handleMessage(OSCMessage)));
+	connect(&m_connectionCheck, &ConnectionCheck::finished, this, [this] {
+		const QVariantList connections = m_connectionCheck.getConnections();
+		// the address may have been changed since the check was started:
+		if (!connections.isEmpty() && m_connectionCheck.getAddress() == getOscIpAddress()) useConnection(connections.first().toMap());
+	});
+
 	// load settings that may be used while QML file is loaded:
 	loadPresetIndependentSettings();
 	restorePreset();
@@ -116,6 +133,10 @@ void MainController::initAfterQmlIsLoaded()
 	m_qmlEngine->rootContext()->setContextProperty("mainWindow", QVariant::fromValue<QQuickWindow*>(getMainWindow()));
 
 	connect(this, SIGNAL(presetChanged()), this, SLOT(onPresetChanged()));
+	for (auto signal : {&MainController::presetChanged, &MainController::presetNameChanged, &MainController::settingsChanged,
+			&MainController::addressChanged, &MainController::useTcpChanged, &MainController::liveViewChanged}) {
+		connect(this, signal, this, &MainController::scheduleAutosave);
+	}
 	connect(getMainWindow(), SIGNAL(visibilityChanged(QWindow::Visibility)), this, SLOT(onVisibilityChanged()));
 }
 
@@ -172,7 +193,7 @@ void MainController::connectGeneratorsWithGui()
 
 QQuickWindow *MainController::getMainWindow() const
 {
-	QQuickWindow* window = qobject_cast<QQuickWindow*>(m_qmlEngine->rootObjects()[0]);
+	QQuickWindow* window = qobject_cast<QQuickWindow*>(m_qmlEngine->rootObjects().value(0));
 	return window;
 }
 
@@ -273,7 +294,7 @@ void MainController::setOscEnabled(bool value) {
 	if (!value) {
 		// switch off everything that is still on, this is not possible anymore after disabling:
 		for (int i=0; i<m_triggerContainer.size(); ++i) {
-			m_triggerContainer[i]->getTriggerFilter().releaseOutput();
+			m_triggerContainer[i]->releaseOutput();
 		}
 	}
 	m_osc.setEnabled(value); emit settingsChanged();
@@ -359,8 +380,14 @@ void MainController::updateDisplayTimer() {
 
 void MainController::onExit()
 {
+    m_autosaveTimer.stop();
     savePresetIndependentSettings();
     autosave();
+
+    // don't leave anything switched on at the console:
+    m_fftUpdateTimer.stop();
+    for (TriggerGeneratorInterface* trigger : m_triggerContainer) trigger->releaseOutput();
+    m_osc.flush(500);
 }
 
 void MainController::onVisibilityChanged()
@@ -402,15 +429,17 @@ void MainController::savePresetIndependentSettings() const
 	independentSettings.setValue("oscIsEnabled", getOscEnabled());
 	independentSettings.setValue("oscUseTcp", getUseTcp());
 	independentSettings.setValue("oscUse_1_1", getUseOsc_1_1());
-    QRect windowGeometry = getMainWindow()->geometry();
-    if (windowGeometry.width() < 300) {
-        // -> minimal mode, save default geometry
-        windowGeometry.setWidth(1200);
-        windowGeometry.setHeight(800);
+    if (const QQuickWindow* window = getMainWindow()) {
+        QRect windowGeometry = window->geometry();
+        if (windowGeometry.width() < 300) {
+            // -> minimal mode, save default geometry
+            windowGeometry.setWidth(1200);
+            windowGeometry.setHeight(800);
+        }
+        independentSettings.setValue("windowGeometry", windowGeometry);
+        bool maximized = (window->width() == QGuiApplication::primaryScreen()->availableSize().width());
+        independentSettings.setValue("maximized", maximized);
     }
-    independentSettings.setValue("windowGeometry", windowGeometry);
-	bool maximized = (getMainWindow()->width() == QGuiApplication::primaryScreen()->availableSize().width());
-	independentSettings.setValue("maximized", maximized);
 	independentSettings.setValue("inputDeviceName", m_audioInput->getInputNameToSave());
 	independentSettings.setValue("presetFileName", m_currentPresetFilename);
 	independentSettings.setValue("presetChangedButNotSaved", m_presetChangedButNotSaved);
@@ -633,6 +662,44 @@ bool MainController::saveCurrentPreset()
 	}
 }
 
+bool MainController::isIpAddress(const QString& text) const
+{
+	QHostAddress address;
+	if (!address.setAddress(text)) return false;
+	return address.protocol() == QAbstractSocket::IPv6Protocol || address.toString() == text;
+}
+
+void MainController::useConsole(const QString& address)
+{
+	if (!isIpAddress(address)) return;
+	if (address != getOscIpAddress()) setOscIpAddress(address);
+	// the type is part of the preset, so don't mark it as changed without need:
+	if (m_consoleType != "Eos") setConsoleType("Eos");
+	m_connectionCheck.start(QHostAddress(address), getOscTcpPort(), getOscUdpTxPort(), getOscUdpRxPort());
+}
+
+void MainController::useConnection(const QVariantMap& connection)
+{
+	if (isUsedConnection(connection)) return;
+	const bool useTcp = connection["useTcp"].toBool();
+	if (useTcp) {
+		setUseOsc_1_1(connection["osc_1_1"].toBool());
+		setOscTcpPort(quint16(connection["tcpPort"].toUInt()));
+	} else {
+		setOscUdpTxPort(quint16(connection["udpTxPort"].toUInt()));
+		setOscUdpRxPort(quint16(connection["udpRxPort"].toUInt()));
+	}
+	if (useTcp != getUseTcp()) setUseTcp(useTcp);
+	emit settingsChanged();
+}
+
+bool MainController::isUsedConnection(const QVariantMap& connection) const
+{
+	if (connection["useTcp"].toBool() != getUseTcp()) return false;
+	if (getUseTcp()) return connection["osc_1_1"].toBool() == getUseOsc_1_1() && connection["tcpPort"].toUInt() == getOscTcpPort();
+	return connection["udpTxPort"].toUInt() == getOscUdpTxPort() && connection["udpRxPort"].toUInt() == getOscUdpRxPort();
+}
+
 void MainController::autosave()
 {
 	savePresetAs(getPresetDirectory() + "/autosave.ats", true);
@@ -700,15 +767,14 @@ void MainController::resetPreset()
 
 void MainController::deletePreset(const QString &fileName)
 {
-	// if the preset to delete is currently loaded, reset to default settings:
-	if (m_currentPresetFilename == fileName) {
-		resetPreset();
-	}
-
 	QFile file(fileName);
 	// delete the file:
-	if (file.exists()) {
-		file.remove();
+	if (file.exists() && !file.remove()) return;
+
+	// the triggers may be in use, so they stay as they are if this preset is loaded, but they are not saved anymore:
+	if (m_currentPresetFilename == fileName) {
+		m_currentPresetFilename = ""; emit presetNameChanged();
+		m_presetChangedButNotSaved = true; emit presetChangedButNotSavedChanged();
 	}
 }
 

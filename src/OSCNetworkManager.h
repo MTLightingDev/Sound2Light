@@ -120,6 +120,10 @@ public:
 	// clears the log
 	void clearLog() const { m_log.clear(); emit logChanged(); }
 
+	// waits until all TCP messages are handed over to the system, but not longer than the timeout
+	// - to be called before the tool is closed, UDP messages don't have to wait
+	void flush(int timeoutMs);
+
 public slots:
 
 	// ------------------- Send Message --------------------

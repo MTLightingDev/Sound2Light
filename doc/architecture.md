@@ -74,6 +74,14 @@ Level messages do not pass through `TriggerFilter`, so delays do not affect them
 
 `TriggerFilter` remembers the *Off* message that belongs to the last *On* message. `releaseOutput()` sends it when the trigger is muted or OSC Output is switched off, so nothing stays on at the console, even if a preset has replaced the messages in the meantime.
 
+`TriggerGenerator` does the same for levels: it remembers the message that sets the last level target back to its minimum. `TriggerGenerator::releaseOutput()` releases both, and is called for mute, OSC Output off and quit. A level target that is replaced while it is in use, for example by a preset, is released too. When the output is back on, the level is sent again even if it did not change.
+
+When the tool closes, `MainController::onExit()` releases all triggers and then waits up to half a second for TCP to send the messages.
+
+### Finding a console and its ports
+
+`ConsoleFinder` searches the network in its own thread. `ConnectionCheck` then pings the chosen console with asynchronous sockets, first over TCP and then over UDP. Eos sends its state as soon as a TCP client connects, which shows the framing it uses. It returns the argument of a ping, so each UDP ping contains the port it was sent to, and a reply shows both directions. The UDP port the tool itself uses can't be opened twice, so replies there arrive through `OSCNetworkManager::messageReceived()`.
+
 ### Low Solo Mode
 
 `FFTAnalyzer::calculateFFT()` goes through the triggers in the order they were added in `MainController::initializeGenerators()`. Once a band is active, the following bands are forced off. The order in that list is therefore the priority.

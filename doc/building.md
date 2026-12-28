@@ -8,7 +8,7 @@
 
 **Qt 6 will not work** without porting. The interface uses Qt Quick Controls 1, and the audio input uses `QAudioInput` and `QAudioDeviceInfo` in their Qt 5 form.
 
-All other code, including the FFTReal library in `src/ffft/`, is in the repository.
+All other code, including the FFTReal library in `src/ffft/` and the console search of EosSyncKit in `third_party/EosSyncKit`, is in the repository.
 
 ### Status of each platform
 

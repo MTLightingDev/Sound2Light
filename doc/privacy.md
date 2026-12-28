@@ -1,6 +1,6 @@
 # Privacy policy
 
-Applies to the Sound2Light app from [this repository](https://github.com/MTLightingDev/Sound2Light), including the version in the Microsoft Store. Last changed: December 26, 2026.
+Applies to the Sound2Light app from [this repository](https://github.com/MTLightingDev/Sound2Light), including the version in the Microsoft Store. Last changed: December 28, 2026.
 
 **Sound2Light does not collect any data about you, and sends nothing to its developers.** It has no accounts, advertising, analytics or crash reporting.
 
@@ -10,7 +10,11 @@ The app listens to the audio input you select, for example a microphone or a lin
 
 ## Network
 
-The app sends control messages (OSC) to the one address you enter in the settings, normally a lighting console in your own network. It also receives such messages, so that other devices can control it. These messages are not encrypted. They contain levels, tempo, preset names and the commands you set up, but no audio.
+The app sends control messages (OSC) to the one address you enter or choose in the settings, normally a lighting console in your own network. It also receives such messages, so that other devices can control it. These messages are not encrypted. They contain levels, tempo, preset names and the commands you set up, but no audio.
+
+### Finding consoles
+
+Only when you open **Find Console**, the app asks your local network for lighting consoles of the Eos family (SLP, a standard search protocol). It may briefly open a connection to a console that answers, to see which of its addresses works. When you choose a console, the app sends it a short test message (a ping) on a few common ports to find out which ones work. The answers contain the name, address and version of the console and the name of its open show. They are only shown to you, and only the address you choose is saved.
 
 ### Updates (macOS)
 

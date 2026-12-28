@@ -24,6 +24,8 @@ import QtQuick.Controls.Styles 1.4
 
 // ------------- Dark styled ComboBox -----------------
 ComboBox {
+	property string help: ""  // tooltip
+	HelpTip { text: help }
 	style: ComboBoxStyle {
 		background: Rectangle {
 			anchors.fill: parent
@@ -42,7 +44,7 @@ ComboBox {
 				font.pointSize: 10
 			}
 		}
-        textColor: enabled ? "#888" : "#666"
+        textColor: enabled ? "#B5B7BA" : "#666"
 		font.pointSize: 10
 	}
 }

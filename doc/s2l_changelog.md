@@ -3,6 +3,28 @@
 
 Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [this repository](https://github.com/MTLightingDev/Sound2Light), which continues the abandoned original.
 
+### Next version
+
+**New features**
+
+- **Find Console** in the Settings lists the Eos family consoles on your network, so you can click one instead of typing its address. It also finds the protocol and ports that work, TCP first, even if the UDP ports are swapped.
+
+- **Tooltips** explain most controls, and more controls have names for screen readers.
+
+**Improvements**
+
+- **Levels** go back to their minimum when you mute a trigger, switch off **OSC Output** or load a preset with another target. Before, the console kept the last level.
+
+- **Closing the tool** switches off everything that is still on at the console.
+
+- **OSC IP Address** is applied when you press Enter, not after each character. Incomplete addresses are refused.
+
+- **Changes** are saved after a few seconds, so a crash or power failure no longer loses them.
+
+- **Deleting the loaded preset** no longer resets the triggers.
+
+- **Text** that was dark grey is easier to read.
+
 ### Version 1.0.5 - December 2026
 
 **New features**

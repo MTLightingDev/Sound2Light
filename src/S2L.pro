@@ -28,7 +28,14 @@ SOURCES += main.cpp \
     BPMDetector.cpp \
     BPMOscControler.cpp \
     BPMTapDetector.cpp \
-    DiagnosticLog.cpp
+    DiagnosticLog.cpp \
+    ConsoleFinder.cpp \
+    ConnectionCheck.cpp \
+    ../third_party/EosSyncKit/src/discovery.cpp
+
+INCLUDEPATH += ../third_party/EosSyncKit/include
+win32: LIBS += -lws2_32 -liphlpapi
+win32: DEFINES += NOMINMAX
 
 RESOURCES += qml.qrc \
     images.qrc
@@ -85,7 +92,10 @@ HEADERS += \
     BPMDetector.h \
     BPMOscControler.h \
     BPMTapDetector.h \
-    DiagnosticLog.h
+    DiagnosticLog.h \
+    ConsoleFinder.h \
+    ConnectionCheck.h \
+    ../third_party/EosSyncKit/include/eossynckit/discovery.h
 
 DISTFILES += \
     LICENSE.txt \

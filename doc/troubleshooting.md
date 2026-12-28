@@ -16,6 +16,8 @@ This page is for the version in this repository. ETC and ETCLabs do not support 
 | macOS asks about, or has blocked, the local network | Allow Sound2Light in *System Settings > Privacy & Security > Local Network* |
 | UDP is selected | The dot cannot show a failed connection. Check that Tx equals the console's receive port. |
 | **Test** works but triggers do not | Tick **OSC Output**. Check that the trigger is not muted. |
+| **Find Console** says that the console does not answer | Switch on **OSC RX** and **OSC TX** at the console. For UDP, its TX IP address must be this computer. |
+| **Find Console** finds nothing, or a console is missing | Search again. The search only covers Eos family consoles on the same subnet, and a firewall can block the answers. Typing the address always works. |
 | Eos Nomad is on the same computer | Use the address shown in Nomad's network settings, not `127.0.0.1` |
 
 ### No spectrum, or it does not move

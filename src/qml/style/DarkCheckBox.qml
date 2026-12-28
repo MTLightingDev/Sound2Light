@@ -25,6 +25,8 @@ import QtQuick.Controls.Styles 1.4
 // ------------- Dark styled CheckBox -----------------
 CheckBox {
 	property int fontSize: 10
+	property string help: ""  // tooltip
+	HelpTip { text: help }
 	property color textColor: "#b5b7ba"
     property color disabledTextColor: "#666"
 	style: CheckBoxStyle {
