@@ -22,6 +22,8 @@
 #include "TestApp.h"
 #include "PlotItem.h"
 
+#include <eossynckit/discovery.h>
+
 #include <QDesktopServices>
 #include <QFileDialog>
 #include <QMessageBox>
@@ -548,6 +550,110 @@ private slots:
 		for (const char* owner : {"Electronic Theatre Controls", "Proactive LLC", "The Qt Company"}) QVERIFY(text->property("text").toString().contains(owner));
 		QVERIFY2(text->property("contentHeight").toDouble() <= text->height(),
 				 qPrintable(QString("%1 > %2").arg(text->property("contentHeight").toDouble()).arg(text->height())));
+	}
+
+	void ipAddress()
+	{
+		c().initBeforeQmlIsLoaded();
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		c().setOscIpAddress("10.1.2.3");
+		QObject* dialog = open("SettingsDialog");
+		QQuickItem* field = findItem(contentItem(dialog), [](QQuickItem* i) { return i->objectName() == "ipAddress"; });
+		QQuickItem* ok = findByType(dialog, "DarkButton", "OK");
+		QVERIFY(field && ok);
+		QSignalSpy changes(&c(), SIGNAL(addressChanged()));
+
+		// each change interrupts the connection, so there must be only one:
+		const QString address = "10.101.1.20";
+		for (int i = 1; i <= address.size(); ++i) field->setProperty("text", address.left(i));
+		QCOMPARE(changes.size(), 0);
+		QMetaObject::invokeMethod(field, "editingFinished");
+		QCOMPARE(changes.size(), 1);
+		QCOMPARE(c().getOscIpAddress(), address);
+
+		for (const char* invalid : {"", "10.1", "10.1.2.300", "console"}) {
+			field->setProperty("text", invalid);
+			QMetaObject::invokeMethod(ok, "clicked");
+			QVERIFY2(dialog->property("visible").toBool(), invalid);
+			QCOMPARE(c().getOscIpAddress(), address);
+		}
+		field->setProperty("text", " 10.1.2.4 ");
+		QMetaObject::invokeMethod(ok, "clicked");
+		QCOMPARE(c().getOscIpAddress(), QString("10.1.2.4"));
+		QCOMPARE(changes.size(), 2);
+	}
+
+	void findConsole()
+	{
+		// never search the real network in a test:
+		TestAccess::consoleFinder(c()).setSearch([](int, std::string& note) {
+			note = "Test note";
+			eossynckit::FoundConsole a, b;
+			a.name = "Booth"; a.ip = "127.0.0.3";
+			b.name = "Nomad"; b.ip = "127.0.0.2"; b.model = "ETCnomad"; b.version = "3.3.11";
+			return std::vector<eossynckit::FoundConsole>{a, b};
+		});
+		c().initBeforeQmlIsLoaded();
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		// nothing answers there, and no real console may be contacted:
+		TestAccess::connectionCheck(c()).setPorts({}, {}, {});
+		c().setOscTcpPort(48003);
+		c().setConsoleType("Hog 4");
+		QObject* settings = open("SettingsDialog");
+		QObject* dialog = open("ConsoleListDialog");
+		QVERIFY(dialog);
+		ConsoleFinder& finder = TestAccess::consoleFinder(c());
+		QTRY_VERIFY(!finder.isSearching());
+		QCOMPARE(finder.getConsoles().size(), 2);
+		QCOMPARE(finder.getNote(), QString("Test note"));
+		QTest::qWait(50);
+
+		QQuickItem* list = findItem(contentItem(dialog), [](QQuickItem* i) { return i->objectName() == "consoleList"; });
+		QVERIFY(list);
+		QCOMPARE(list->property("count").toInt(), 2);
+		QQuickItem* button = findItem(list, [](QQuickItem* i) {
+			return QString(i->metaObject()->className()).startsWith("DarkButton") && i->y() > 0;
+		});
+		QVERIFY(button);
+		QVERIFY(!button->property("highlighted").toBool());
+		QMetaObject::invokeMethod(button, "clicked");
+		QCOMPARE(c().getOscIpAddress(), QString("127.0.0.2"));
+		QCOMPARE(c().getConsoleType(), QString("Eos"));
+		QVERIFY(button->property("highlighted").toBool());
+		// the open settings follow:
+		QQuickItem* field = findItem(contentItem(settings), [](QQuickItem* i) { return i->objectName() == "ipAddress"; });
+		QCOMPARE(field->property("text").toString(), QString("127.0.0.2"));
+		QVERIFY(findItem(contentItem(settings), [](QQuickItem* i) { return i->property("currentText").toString() == "Eos"; }));
+
+		// the settings also follow the ports that were found, but stay as they are if there are none:
+		auto shows = [&](const QString& protocol) {
+			return findItem(contentItem(settings), [&](QQuickItem* i) { return i->property("currentText").toString() == protocol; }) != nullptr;
+		};
+		QVERIFY(TestAccess::connectionCheck(c()).isRunning());
+		QTRY_VERIFY(!TestAccess::connectionCheck(c()).isRunning());
+		QVERIFY(!c().getUseTcp());
+		QCOMPARE(c().getOscUdpTxPort(), quint16(48001));
+		QVERIFY(shows("UDP"));
+		c().useConnection({{"useTcp", true}, {"osc_1_1", true}, {"tcpPort", 48004}});
+		QVERIFY(c().getUseTcp() && c().getUseOsc_1_1());
+		QCOMPARE(c().getOscTcpPort(), quint16(48004));
+		QVERIFY(shows("TCP 1.1"));
+	}
+
+	// a crash must not lose more than the last seconds
+	void autosaveAfterChange()
+	{
+		auto* input = new FakeInput(TestAccess::buffer(c()));
+		input->works = true;
+		TestAccess::setAudioInput(c(), input);
+		c().initBeforeQmlIsLoaded();
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		c().initAfterQmlIsLoaded();
+		QTest::qWait(100);
+		c().setOscUdpTxPort(48002);
+		QVERIFY(QSettings().value("oscTxPort").toInt() != 48002);
+		QTRY_COMPARE_WITH_TIMEOUT(QSettings().value("oscTxPort").toInt(), 48002, 6000);
+		QSettings().clear();
 	}
 
 	void openWithoutError_data()

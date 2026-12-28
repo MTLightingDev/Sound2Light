@@ -81,6 +81,7 @@ Sound2Light was created at ETCLabs, Electronic Theatre Controls' open-source col
 - **Original software:** Copyright (c) 2016 Electronic Theatre Controls, Inc. Written by Tim Henning and Hendrik Noeller at ETCLabs.
 - **Changes since the fork:** Copyright (c) 2025 Proactive LLC. Developed by [MTLightingDev](https://github.com/MTLightingDev).
 - **FFT:** the FFTReal library in `src/ffft/`, by Laurent de Soras.
+- **Console search:** two files of [EosSyncKit](https://github.com/MTLightingDev/EosSyncKit) in `third_party/EosSyncKit/`, MIT License, Copyright (c) 2026 Proactive LLC.
 
 The code of Sound2Light is under the MIT license, see [LICENSE.txt](LICENSE.txt). This project has no connection to ETC, but it contains their code. The MIT license requires their copyright and license notices to stay in all copies, so keep both copyright lines if you reuse this code. Used libraries are listed in the [third-party notices](packaging/licenses/THIRD-PARTY-NOTICES.txt).
 

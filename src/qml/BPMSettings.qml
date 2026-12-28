@@ -43,8 +43,10 @@ Item {
                 id: bpmLabel
                 anchors.fill: parent
                 text: controller.getBPM() > 0 ? controller.getBPM().toFixed(1) : "";
-                fontColor: '#666666'
+                fontColor: '#8c8f93'
                 fontPointSize: 36
+                tooltip: "Tempo. Click in time with the music to tap it."
+                Accessible.name: "Tap tempo, " + (text ? text + " BPM" : "no tempo")
                 onClicked: controller.triggerBeat()
 
 
@@ -88,7 +90,7 @@ Item {
                 if (controller.getBPMManual()) {
                     bpmLabel.fontColor = "#FF6633"
                 } else if (controller.bpmIsOld() || !controller.getBPMActive()) {
-                    bpmLabel.fontColor = '#666666'
+                    bpmLabel.fontColor = '#8c8f93'
                 } else {
                     bpmLabel.fontColor = '#b5b7ba'
                 }
@@ -114,6 +116,7 @@ Item {
                     }
                 }
                 text: "Auto BPM"
+                help: "Finds the tempo in the music and sends it"
 
                 Component.onCompleted: checked = controller.autoBpm
 
@@ -137,6 +140,8 @@ Item {
                 height: width
                 text: ""
                 visible: !minimalMode
+                tooltip: "Enter the tempo"
+                Accessible.name: tooltip
 
                 onClicked: {
                     bpmNumberInput.initialized = false
@@ -180,6 +185,7 @@ Item {
             enabled: controller.liveView
             onClicked: controller.waveformVisible = checked
             text: "Waveform"
+            help: "Shows the last five seconds of audio with the detected beats"
         }
 
         // ------------------------------ Range Picker ---------------------------
@@ -192,7 +198,7 @@ Item {
             CenterLabel {
                 id: bpmRangeLabel
                 text: "BPM Range"
-                color: bpmActiveCheckbox.checked ? "#BBB" : "#666"
+                color: "#BBB"  // applies to a tapped tempo as well
             }
 
             // ------------------------ Range Selection --------------------------
@@ -204,6 +210,8 @@ Item {
                 x: 10
                 height: 30
                 model: ranges
+                Accessible.name: "BPM Range"
+                help: "Tempos outside of this range are doubled or halved"
 
                 Component.onCompleted: rangeComboBox.updateFromController()
 
@@ -256,6 +264,7 @@ Item {
             width: parent.width - 2*x
             height: 30
             text: "BPM Target"
+            tooltip: "Choose the effects that follow the tempo"
             onClicked: controller.openDialog("qrc:/qml/BPMOscMessageDialog.qml")
         }
         // ------------------------------- Mute ---------------------------
@@ -265,6 +274,8 @@ Item {
             x: 10
             width: parent.width - 2*x
             muted: controller.bpmMuted
+            target: "BPM"
+            tooltip: muted ? "Muted. Click to send the tempo again." : "Sending the tempo. Click to mute."
             onClicked: controller.toggleBPMMute()
         }
 
@@ -281,6 +292,8 @@ Item {
             height: width
             x: parent.width - width - 10
             text: ""
+            tooltip: minimalMode ? "Show the whole window" : "Show only the tempo"
+            Accessible.name: tooltip
             onClicked: minimalMode = !minimalMode
             Image {
                 anchors.fill: parent

@@ -36,6 +36,8 @@ TriggerGenerator::TriggerGenerator(QString name, OSCNetworkManager* osc, bool is
 	, m_width(0.1)
 	, m_threshold(0.5)
 	, m_isActive(false)
+	, m_lastValue(0)
+	, m_resendLevel(false)
 	, m_oscParameters()
     , m_filter(osc, m_oscParameters, m_mute)
 {
@@ -45,17 +47,31 @@ TriggerGenerator::TriggerGenerator(QString name, OSCNetworkManager* osc, bool is
 // toggles mute on and off
 void TriggerGenerator::toggleMute()
 {
-    m_mute = !m_mute;
+    setMute(!m_mute);
+}
+
+// sets if this trigger is muted
+void TriggerGenerator::setMute(bool mute)
+{
+    if (mute) releaseLevel();
+    m_mute = mute;
     m_filter.setMute(m_mute);
     m_osc->sendMessage("/s2l/out/" + m_name + "/mute", (m_mute ? "1" : "0"), true);
 }
 
-// toggles mute on and off
-void TriggerGenerator::setMute(bool mute)
+void TriggerGenerator::releaseOutput()
 {
-    m_mute = mute;
-    m_filter.setMute(m_mute);
-    m_osc->sendMessage("/s2l/out/" + m_name + "/mute", (m_mute ? "1" : "0"), true);
+	m_filter.releaseOutput();
+	releaseLevel();
+}
+
+void TriggerGenerator::releaseLevel()
+{
+	if (m_pendingLevelMessage.isEmpty()) return;
+	m_osc->sendMessage(m_levelReleaseMessage);
+	m_pendingLevelMessage.clear();
+	// a steady level would otherwise not be sent again when the output is switched on:
+	m_resendLevel = true;
 }
 
 bool TriggerGenerator::checkForTrigger(ScaledSpectrum &spectrum, bool forceRelease)
@@ -79,16 +95,24 @@ bool TriggerGenerator::checkForTrigger(ScaledSpectrum &spectrum, bool forceRelea
 		m_filter.triggerOff();
     }
 
+    // the target was changed (i.e. by another preset), don't leave the old one at its last value:
+	if (m_pendingLevelMessage != m_oscParameters.getLevelMessage()) releaseLevel();
+
     // send level if levelMessage is set and band is not muted:
-	// and if difference to last value is greater than 0.001:
+	// and if difference to last value is greater than 0.001, or if the level was released since:
     qreal diff = qAbs(m_lastValue - value);
-    if (diff > 0.001 && !m_oscParameters.getLevelMessage().isEmpty() && m_threshold > 0 && !m_mute) {
+    if ((diff > 0.001 || m_resendLevel) && !m_oscParameters.getLevelMessage().isEmpty() && m_threshold > 0 && !m_mute
+			&& m_osc->getEnabled()) {
         qreal valueUnderThreshold = limit(0, (value / m_threshold), 1);
         qreal minValue = m_oscParameters.getMinLevelValue();
         qreal maxValue = m_oscParameters.getMaxLevelValue();
         qreal scaledValue = minValue + valueUnderThreshold * (maxValue - minValue);
         QString oscMessage = m_oscParameters.getLevelMessage() + QString::number(scaledValue, 'f', 3);
         m_osc->sendMessage(oscMessage);
+        m_resendLevel = false;
+        // remember how to release this target, the parameters may change until then:
+        m_levelReleaseMessage = m_oscParameters.getLevelMessage() + QString::number(minValue, 'f', 3);
+        m_pendingLevelMessage = (oscMessage == m_levelReleaseMessage) ? QString() : m_oscParameters.getLevelMessage();
     }
 
 	m_lastValue = value;
@@ -108,6 +132,7 @@ void TriggerGenerator::save(QSettings& settings) const
 void TriggerGenerator::restore(QSettings& settings)
 {
     m_mute = settings.value(m_name + "/mute", false).toBool();
+    if (m_mute) releaseLevel();
     m_filter.setMute(m_mute);
 	setThreshold(settings.value(m_name + "/threshold").toReal());
 	setMidFreq(settings.value(m_name + "/midFreq").toReal());

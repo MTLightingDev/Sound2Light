@@ -61,6 +61,20 @@ private slots:
 	}
 	void cleanup() { m_app.reset(); }
 
+	// the triggers may be in use, so they must not be reset
+	void deleteLoadedPreset()
+	{
+		QString file = m_app->path("loaded.s2l");
+		c().m_bassController->setThreshold(0.77);
+		QVERIFY(c().savePresetAs(file));
+		QVERIFY(!c().getPresetChangedButNotSaved());
+		c().deletePreset(file);
+		QVERIFY(!QFile::exists(file));
+		QCOMPARE(c().m_bassController->getThreshold(), 0.77);
+		QVERIFY(c().getPresetName().isEmpty());
+		QVERIFY(c().getPresetChangedButNotSaved());
+	}
+
 	void changesAreMarked()
 	{
 		auto marks = [&](const std::function<void()>& change) {

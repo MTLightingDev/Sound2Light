@@ -20,6 +20,7 @@
 
 #include "OSCNetworkManager.h"
 
+#include <QElapsedTimer>
 #include <QTime>
 
 // http://www.rfc-editor.org/rfc/rfc1055.txt
@@ -139,6 +140,16 @@ void OSCNetworkManager::sendMessageData(char* packet, size_t outSize)
 	emit packetSent();
 }
 
+void OSCNetworkManager::flush(int timeoutMs)
+{
+	QElapsedTimer timer;
+	timer.start();
+	while (m_tcpSocket.state() == QAbstractSocket::ConnectedState && m_tcpSocket.bytesToWrite() > 0) {
+		const int remaining = timeoutMs - int(timer.elapsed());
+		if (remaining <= 0 || !m_tcpSocket.waitForBytesWritten(remaining)) break;
+	}
+}
+
 void OSCNetworkManager::setUseTcp(bool value)
 {
 	m_useTcp = value;
@@ -160,7 +171,9 @@ bool OSCNetworkManager::getUseOsc_1_1() const
 
 void OSCNetworkManager::setUseOsc_1_1(bool value)
 {
+	if (value == getUseOsc_1_1()) return;
 	m_tcpFrameMode = value ? OSCStream::FRAME_MODE_1_1 : OSCStream::FRAME_MODE_1_0;
+	reconnect();  // data received so far can't be read with the other framing
 }
 
 void OSCNetworkManager::reconnect()

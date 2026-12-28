@@ -25,6 +25,8 @@ import QtQuick.Controls.Styles 1.4
 // ------------- Dark styled Slider with optional level indiactor -----------------
 Slider {
 	property real indicator: 0.0
+	property string help: ""  // tooltip
+	HelpTip { text: help }
 	property bool showIndicator: true
 	property color handleActiveColor: "#B5B7BA"
 	// While a vertical slider is created, Qt reads the not yet updated position of the handle back as its value,

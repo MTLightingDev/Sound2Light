@@ -20,8 +20,54 @@
 
 // OSC over the network: UDP in both directions, both TCP framings, reconnecting
 #include "TestApp.h"
+#include "OSCParser.h"
 
 #include <QTcpServer>
+
+// Answers pings like an Eos console on this computer
+struct FakeConsole
+{
+	QTcpServer tcp;
+	QUdpSocket udp;
+	quint16 udpTxPort = 0;
+	bool osc_1_1 = false;
+
+	QByteArray framed(const QByteArray& packet) const
+	{
+		size_t size = size_t(packet.size());
+		char* data = OSCStream::CreateFrame(osc_1_1 ? OSCStream::FRAME_MODE_1_1 : OSCStream::FRAME_MODE_1_0, packet.constData(), size);
+		QByteArray result(data, int(size));
+		delete[] data;
+		return result;
+	}
+
+	FakeConsole()
+	{
+		QObject::connect(&tcp, &QTcpServer::newConnection, [this] {
+			QTcpSocket* socket = tcp.nextPendingConnection();
+			socket->write(framed(oscPacket("/eos/out/user", 1)));
+			QObject::connect(socket, &QTcpSocket::readyRead, [this, socket] {
+				if (socket->readAll().contains("/eos/ping")) socket->write(framed(oscPacket("/eos/out/ping")));
+			});
+		});
+		QObject::connect(&udp, &QUdpSocket::readyRead, [this] {
+			while (udp.hasPendingDatagrams()) {
+				QByteArray data(int(udp.pendingDatagramSize()), '\0');
+				udp.readDatagram(data.data(), data.size());
+				if (!data.startsWith(QByteArray("/eos/ping\0\0\0", 12))) continue;
+				QByteArray reply = QByteArray("/eos/out/ping\0\0\0", 16) + data.mid(12);  // with the same argument
+				udp.writeDatagram(reply, QHostAddress::LocalHost, udpTxPort);
+			}
+		});
+	}
+
+	static quint16 freePort()
+	{
+		QUdpSocket socket;
+		socket.bind(0);
+		return socket.localPort();
+	}
+};
 
 class TestOsc : public QObject
 {
@@ -195,6 +241,63 @@ private slots:
 		waitForConnection();
 		send(frame(false, packet('d', 4)));
 		compare({text('d', 4)});
+	}
+
+	void connectionCheck_data()
+	{
+		QTest::addColumn<bool>("tcp");
+		QTest::addColumn<bool>("osc_1_1");
+		QTest::addColumn<bool>("udp");
+		QTest::addColumn<bool>("ownPort");
+		QTest::newRow("TCP 1.0") << true << false << false << false;
+		QTest::newRow("TCP 1.1 before UDP") << true << true << true << false;
+		QTest::newRow("UDP with swapped ports") << false << false << true << false;
+		QTest::newRow("UDP on the port in use") << false << false << true << true;
+		QTest::newRow("nothing") << false << false << false << false;
+	}
+
+	void connectionCheck()
+	{
+		QFETCH(bool, tcp);
+		QFETCH(bool, osc_1_1);
+		QFETCH(bool, udp);
+		QFETCH(bool, ownPort);
+		TestApp app;
+		app.c.initBeforeQmlIsLoaded();
+		FakeConsole console;
+		console.osc_1_1 = osc_1_1;
+		const quint16 consoleTx = FakeConsole::freePort();
+		console.udpTxPort = consoleTx;
+		QVERIFY(console.tcp.listen(QHostAddress::LocalHost));
+		const quint16 tcpPort = console.tcp.serverPort();
+		if (!tcp) console.tcp.close();
+		QVERIFY(console.udp.bind(QHostAddress(QHostAddress::LocalHost), quint16(0)));
+		const quint16 consoleRx = console.udp.localPort();
+		if (!udp) console.udp.close();
+
+		// the tool expects the ports the other way round:
+		app.c.setUseTcp(false);
+		app.c.setOscTcpPort(FakeConsole::freePort());
+		app.c.setOscUdpTxPort(consoleTx);
+		app.c.setOscUdpRxPort(ownPort ? consoleTx : 0);
+		ConnectionCheck& check = TestAccess::connectionCheck(app.c);
+		check.setPorts({tcpPort}, {consoleTx, consoleRx}, {consoleRx, consoleTx});
+		QSignalSpy finished(&check, SIGNAL(finished()));
+		app.c.useConsole("127.0.0.1");
+		QVERIFY(finished.wait(8000));
+
+		QCOMPARE(check.getConnections().size(), int(tcp) + int(udp));
+		QCOMPARE(app.c.getUseTcp(), tcp);
+		if (tcp) {
+			QCOMPARE(app.c.getOscTcpPort(), tcpPort);
+			QCOMPARE(app.c.getUseOsc_1_1(), osc_1_1);
+			QTRY_VERIFY(app.c.isConnected());
+		} else if (udp) {
+			QCOMPARE(app.c.getOscUdpTxPort(), consoleRx);
+			QCOMPARE(app.c.getOscUdpRxPort(), consoleTx);
+		} else {
+			QCOMPARE(app.c.getOscUdpTxPort(), consoleTx);  // not changed
+		}
 	}
 };
 

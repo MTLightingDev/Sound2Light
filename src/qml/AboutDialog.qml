@@ -81,7 +81,7 @@ Dialog {
 							+ "Developed by MTLightingDev. Available under the MIT License.\n\n"
 							+ "Unofficial software, not made or supported by ETC.\n\n"
 							+ "Uses Qt 5.15, Copyright © The Qt Company Ltd. and other contributors, "
-							+ "under the GNU LGPL version 3, and FFTReal by Laurent de Soras. "
+							+ "under the GNU LGPL version 3, FFTReal by Laurent de Soras, and EosSyncKit, Copyright © 2026 Proactive LLC. "
 							+ "The license texts are included with the app and linked below."
 					}
 				}

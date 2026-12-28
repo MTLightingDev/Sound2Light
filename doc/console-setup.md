@@ -49,13 +49,17 @@ Eos listens for OSC over TCP on port 3032 ([ETC support article](https://support
    | OSC TCP Port | `3032` |
    | Console Type | `Eos` |
 
-Newer Eos versions also offer a "Third Party OSC" connection on port 3037, which uses OSC 1.1. Sound2Light has not been tested with it. If you try it, choose `TCP 1.1` and port `3037`.
+**Find Console** in the Settings finds the port and the mode for you.
+
+Newer Eos versions also offer a "Third Party OSC" connection on port 3037, which uses OSC 1.1. With ETCnomad 3.3.11 it answers pings, but triggers have not been tested on it. If you try it, choose `TCP 1.1` and port `3037`.
 
 ### UDP
 
 1. Enable OSC RX and TX as above. In older versions, also enable *UDP Strings & OSC* in the shell's network settings.
 2. In Eos set the OSC UDP **RX** port to `8001`, the **TX** port to `8000`, and the TX IP address to the Sound2Light computer.
 3. In Sound2Light choose `UDP`, Tx `8001`, Rx `8000`.
+
+The console's **RX** port is Sound2Light's **Tx** port, and the other way round. If the console uses `8000` for RX, set Tx `8000` and Rx `8001`, or let **Find Console** do it.
 
 ### Notes
 

@@ -80,13 +80,13 @@ Rectangle {
 						text: tile.name
 						font.pointSize: 14
 						horizontalAlignment: Text.AlignHCenter
-						color: tile.lit ? "#222" : (tile.muted ? "#888" : "#DDD")
+						color: tile.lit ? "#222" : (tile.muted ? "#a5a5a5" : "#DDD")
 					}
 					GreyText {
 						width: parent.width
 						text: tile.muted ? "Muted" : "Enabled"
 						horizontalAlignment: Text.AlignHCenter
-						color: tile.lit ? "#222" : (tile.muted ? "#888" : "#b5b7ba")
+						color: tile.lit ? "#222" : (tile.muted ? "#a5a5a5" : "#b5b7ba")
 					}
 				}
 			}

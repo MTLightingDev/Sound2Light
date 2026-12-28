@@ -24,9 +24,12 @@ import QtQuick 2.5
 DarkButton {
 	id: root
 	property bool muted: false
+	property string target: ""  // whose messages are muted, for the tooltip and screen readers
 
 	height: 30
 	text: ""
+	tooltip: muted ? "Muted. Click to send messages again." : "Sending. Click to mute, this also releases what is on."
+	Accessible.name: (muted ? "Unmute " : "Mute ") + target
 	highlighted: true
 	highlightColor: muted ? "#FF6633" : "lightgreen"
 

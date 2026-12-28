@@ -95,6 +95,9 @@ public:
 	// checks if the max level within the frequency band is greater than the threshold
     bool checkForTrigger(ScaledSpectrum& spectrum, bool forceRelease) override;
 
+	// sends the pending off message, and the minimum value if the last level sent was higher
+	void releaseOutput() override;
+
 	// ---------------- Save and Restore ---------------
 
 	// saves parameters in QSettings
@@ -107,6 +110,9 @@ public:
 	void resetParameters();
 
 protected:
+	// sets the target of the last level message back to its minimum value, if it is not already there
+	void releaseLevel();
+
     const QString	m_name;  // name of the Trigger (used for save, restore and UI)
     OSCNetworkManager*	m_osc;  // pointer to OSCNetworkManager instance (i.e. of MainController)
 	const bool		m_invert;  // true if signal values should be inverted (i.e. for "silence" trigger)
@@ -117,6 +123,9 @@ protected:
 	qreal			m_threshold;  // threshold for Trigger generation [0...1]
 	bool			m_isActive;  // true if value is above threshold
 	qreal			m_lastValue;  // last value (used to check if new level message should be sent)
+	QString			m_pendingLevelMessage;  // level message without value that was sent last, empty if its target is at the minimum
+	QString			m_levelReleaseMessage;  // message that sets this target back to the minimum
+	bool			m_resendLevel;  // true if the level has to be sent even if it did not change, because it was released
 	TriggerOscParameters m_oscParameters;  // OSC parameter object (stores OSC messages)
 	TriggerFilter m_filter;  // TriggerFilter instance (for "filtering" in time domain: delays and decay)
 
