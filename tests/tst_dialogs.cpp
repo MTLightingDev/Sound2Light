@@ -381,11 +381,17 @@ private slots:
 		QCOMPARE(sends->property("mode").toString(), QString("Switch"));
 		QVERIFY(test->isEnabled());
 		m_app->sent();
-		QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, centre(test));
+		// The button is released when the mouse leaves it. On Windows, the real mouse is somewhere else and
+		// does that at any time, so the button is held with the keyboard:
+		window->requestActivate();
+		QVERIFY(QTest::qWaitForWindowActive(window));
+		QTest::qWait(100);  // closing the dialog above can also cause mouse events
+		test->forceActiveFocus();
+		QTest::keyPress(window, Qt::Key_Space);
 		QCOMPARE(m_app->sent(), QStringList({"/t/on"}));
 		// what was switched on is switched off, even if the trigger was changed in the meantime:
 		bass.setOscMessages("", "", "/t/level=", 0.25, 0.75, "Sub 2");
-		QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, centre(test));
+		QTest::keyRelease(window, Qt::Key_Space);
 		QCOMPARE(m_app->sent(), QStringList({"/t/off"}));
 
 		QCOMPARE(sends->property("mode").toString(), QString("Level"));
