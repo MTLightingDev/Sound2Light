@@ -54,6 +54,7 @@ Everything is driven by timers and signals in the Qt event loop, with no worker 
 | `BPMDetector` | Finds the tempo |
 | `BPMTapDetector` | Tapped and typed tempo |
 | `BPMOscControler` | Fills in the tempo placeholders and sends the messages |
+| `EffectSync` | Keeps an Eos effect on the beat. It adds up the speeds it has sent to know the position of the effect, see the comment in `EffectSync.h` |
 | `PlotItem` | Draws the spectrum and the waveform with the graphics card |
 | `OSCNetworkManager` | UDP and TCP sockets, framing, reconnecting, message log |
 | `OSCParser` | ETC's low-level OSC packet reader and writer |

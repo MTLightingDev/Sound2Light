@@ -14,6 +14,8 @@
         <file>qml/TopBar.qml</file>
         <file>qml/OutputButton.qml</file>
         <file>qml/ShowView.qml</file>
+        <file>qml/ResyncButton.qml</file>
+        <file>qml/EffectSyncDialog.qml</file>
         <file>qml/AudioInputDialog.qml</file>
         <file>qml/ConsoleDialog.qml</file>
         <file>qml/ConsoleState.qml</file>

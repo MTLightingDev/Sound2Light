@@ -124,7 +124,7 @@ QString UndoHistory::describe(const QSet<QString>& keys)
 		{"offDelay", "off delay"}, {"maxHold", "max on time"}, {"message", "message"}, {"mute", "mute"},
 		{"fftGain", "Gain"}, {"fftCompression", "Compressor"}, {"agcEnabled", "Auto Gain"}, {"dbConversion", "Convert to dB"},
 		{"lowSoloMode", "Lowest band wins"}, {"minBpm", "BPM range"}, {"bpmCommands", "BPM target"},
-		{"autoBpm", "Auto BPM"}, {"tappedBpm", "tempo"}, {"bpmMute", "BPM mute"}};
+		{"autoBpm", "Auto BPM"}, {"tappedBpm", "tempo"}, {"bpmMute", "BPM mute"}, {"effectSync", "Effect sync"}};
 	// these change another setting as well:
 	if (keys.contains("agcEnabled")) return names["agcEnabled"];
 	for (const char* key : {"autoBpm", "minBpm"}) {

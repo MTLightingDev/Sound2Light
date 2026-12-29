@@ -30,6 +30,7 @@ TextField {
 			color: "#333333"
 		}
 		textColor: control.enabled ? "#B5B7BA" : "#555"
+		placeholderTextColor: "#777"
 
 	}
 	Rectangle {

@@ -21,6 +21,8 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 
 - **One window for all presets:** load with one click, save, rename, duplicate and delete. Deleted presets go to the Trash. Loading no longer asks about unsaved changes, because **Undo** brings them back.
 
+- **Effect Sync** keeps an effect of an Eos console on the beat, and not only at the right speed. Choose a part of the tempo, for example 1/8 for a chase of 8 lights with one on each beat, and click **Resync** on the first beat. It also works with the **R** key and by OSC.
+
 - **The message window** opens beside its trigger and stays open. Click another trigger to switch to it, and use the main window at the same time, also on Windows. Changes are used when you click **Apply**, and the window asks before it closes or switches without them.
 
 - **Numbers can be edited directly:** type them, or use the arrow keys, the mouse wheel or the − and + buttons. A double click sets the default. The keypad still opens on a touchscreen, or if you hold the mouse button.

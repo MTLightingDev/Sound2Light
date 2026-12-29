@@ -57,6 +57,14 @@ ApplicationWindow {
         onTriggered: controller.autoBpm = !controller.autoBpm
     }
 
+    Action {
+        id: resyncAction
+        enabled: !mainMenuBar.menuIsOpen && effectSync.effect > 0
+        text: "Resync Effect"
+        shortcut: "R"
+        onTriggered: controller.resync()
+    }
+
     DarkBlueStripedBackground {}
 
     // -------------------------- Top Bar ---------------------------

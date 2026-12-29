@@ -41,6 +41,7 @@ struct TestAccess
 {
 	static OSCMapping& mapping(MainController& c) { return c.m_oscMapping; }
 	static QMap<QString, QObject*>& dialogs(MainController& c) { return c.m_dialogs; }
+	static EffectSync& sync(MainController& c) { return c.m_effectSync; }
 	static TriggerGenerator& bass(MainController& c) { return *c.m_bass; }
 	static ConsoleFinder& consoleFinder(MainController& c) { return c.m_consoleFinder; }
 	static ConnectionCheck& connectionCheck(MainController& c) { return c.m_connectionCheck; }

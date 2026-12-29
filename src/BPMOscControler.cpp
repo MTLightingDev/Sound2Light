@@ -23,6 +23,7 @@
 BPMOscControler::BPMOscControler(OSCNetworkManager &osc) :
     m_bpmMute(false)
   , m_osc(osc)
+  , m_syncedEffect(0)
   , m_oscCommands()
 {
 }
@@ -76,6 +77,7 @@ void BPMOscControler::transmitBPM(float bpm)
         if (command.indexOf("<BPM") == -1) {
             continue;
         }
+        if (m_syncedEffect > 0 && command.contains("/newcmd/Effect/" + QString::number(m_syncedEffect) + "/")) continue;
         QString message(command);
 
         //Every message is prefixed by a Zero because the EOS will interpret a single digit BPM incorrectly, e.g. "3" as "30"

@@ -32,6 +32,7 @@ SOURCES += main.cpp \
     ConsoleFinder.cpp \
     ConnectionCheck.cpp \
     UndoHistory.cpp \
+    EffectSync.cpp \
     ../third_party/EosSyncKit/src/discovery.cpp
 
 INCLUDEPATH += ../third_party/EosSyncKit/include
@@ -97,6 +98,7 @@ HEADERS += \
     ConsoleFinder.h \
     ConnectionCheck.h \
     UndoHistory.h \
+    EffectSync.h \
     ../third_party/EosSyncKit/include/eossynckit/discovery.h
 
 DISTFILES += \
