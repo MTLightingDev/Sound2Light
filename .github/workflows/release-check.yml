@@ -29,6 +29,10 @@ jobs:
         with:
           persist-credentials: false
 
+      # release.yml relies on this script after the merge
+      - name: Test the check of the Mac download
+        run: packaging/macos/test-check-download.sh
+
       - name: Check
         run: |
           packaging/check-release.sh | tee -a "$GITHUB_STEP_SUMMARY"
