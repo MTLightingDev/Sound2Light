@@ -117,7 +117,7 @@ A pull request with the label **`release`** publishes a new version when it is m
    ```
 
    This uploads the DMG and the update for installed copies. It stops if the app wasn't built from the same source as the tag.
-9. The workflow notices this, checks the signature of the DMG, adds it to the GitHub release and makes the release public. It waits almost 6 hours. After that, or if a step failed, choose **Re-run failed jobs**.
+9. The workflow notices this, checks that the DMG is signed with the update key, adds it to the GitHub release and makes the release public. It waits almost 6 hours. After that, or if a step failed, choose **Re-run failed jobs**. This skips jobs that GitHub cancelled, so start those with the button next to their name.
 
 The first submission to the Store and its access data are described in [Publishing in the Microsoft Store](../packaging/windows/store/README.md). Don't attach a Windows package to the GitHub release: it would be unsigned.
 
@@ -151,6 +151,8 @@ Once, on the Mac that publishes. The settings are in `packaging/macos/release.en
 - **Notarization:** `xcrun notarytool store-credentials <profile>`
 - **Update key:** in the login keychain, account `sound2light`. Its public half is in `packaging/macos/sparkle.pub`. Keep a backup of the private key: without it, installed copies can't be updated any more. Export it with `third_party/Sparkle/bin/generate_keys --account sound2light -x <file>`, and import it on another Mac with `-f <file>`.
 - **Storage:** a Linode Object Storage bucket `sound2light` in the region `us-ord-1`, and an access key for it, stored with `aws configure --profile sound2light`
+
+`release.sh publish` also needs OpenSSL 3 or later (`brew install openssl@3`). It signs the checksum of the DMG with the update key, so that GitHub can check the published DMG without a Mac.
 
 The automatic updates use [Sparkle](https://sparkle-project.org), which is in `third_party/Sparkle`. Only builds with `-DENABLE_UPDATES=ON` contain it.
 

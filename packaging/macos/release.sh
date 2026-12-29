@@ -119,7 +119,14 @@ publish() {
 	"$SPARKLE/generate_keys" --account "$KEY_ACCOUNT" -x "$K/key" >/dev/null
 	"$SPARKLE/generate_appcast" --ed-key-file "$K/key" --download-url-prefix "$PUBLIC_URL/releases/" \
 		--embed-release-notes --maximum-deltas 3 -o "$UPDATES/appcast.xml" "$UPDATES"
-	rm -rf "$K"
+
+	# lets GitHub check the DMG without a Mac, see check-download.sh
+	local new="$K/new" sum="$K/new/$LATEST_DMG.sha256"
+	mkdir "$new"; cp "$DMG" "$new/$LATEST_DMG"
+	(cd "$OUT" && shasum -a 256 "$(basename "$DMG")") > "$sum"
+	"$SPARKLE/sign_update" --ed-key-file "$K/key" --disable-signing-warning -p "$sum" > "$sum.sig"
+	rm "$K/key"
+	PUBLIC_URL="file://$new" packaging/macos/check-download.sh "$VERSION" "$K/before"   # before anything is uploaded
 	grep -q "<sparkle:version>$BUILD<" "$UPDATES/appcast.xml" && grep -q "$NAME.zip.*edSignature" "$UPDATES/appcast.xml" || {
 		echo "The new version isn't in appcast.xml, or not signed" >&2; exit 1; }
 
@@ -127,6 +134,8 @@ publish() {
 	# appcast.xml last, so that no Mac sees an update before it exists
 	aws_s3 s3 sync "$UPDATES/" "s3://$BUCKET/releases/" --exclude appcast.xml --exclude "old_updates/*" --exclude ".*" --acl public-read --no-progress
 	aws_s3 s3 cp "$DMG" "s3://$BUCKET/$LATEST_DMG" --acl public-read --content-type application/x-apple-diskimage --cache-control "no-cache, max-age=0" --no-progress
+	aws_s3 s3 cp "$sum" "s3://$BUCKET/$LATEST_DMG.sha256" --acl public-read --content-type text/plain --cache-control "no-cache, max-age=0" --no-progress
+	aws_s3 s3 cp "$sum.sig" "s3://$BUCKET/$LATEST_DMG.sha256.sig" --acl public-read --content-type text/plain --cache-control "no-cache, max-age=0" --no-progress
 	aws_s3 s3 cp "$UPDATES/appcast.xml" "s3://$BUCKET/appcast.xml" --acl public-read --content-type application/xml --cache-control "no-cache, max-age=0" --no-progress
 
 	step "Checking the published files"
@@ -134,7 +143,8 @@ publish() {
 		curl -fsSI -o /dev/null "$PUBLIC_URL/$f" || { echo "Can't be downloaded: $PUBLIC_URL/$f" >&2; exit 1; }
 	done
 	curl -fsS "$PUBLIC_URL/appcast.xml" | cmp - "$UPDATES/appcast.xml"
-	curl -fsS "$PUBLIC_URL/$LATEST_DMG" | cmp - "$DMG"
+	packaging/macos/check-download.sh "$VERSION" "$K/after"
+	cmp "$K/after/$(basename "$DMG")" "$DMG"
 	echo "Published $VERSION (build $BUILD): $PUBLIC_URL/$LATEST_DMG"
 	echo "GitHub now adds the DMG to its release: $REPOSITORY/actions/workflows/release.yml"
 	echo "Keep $SYMBOLS. It is needed to read crash reports, and exists only here."

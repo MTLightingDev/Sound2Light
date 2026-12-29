@@ -208,8 +208,8 @@ jobs:
   publish:
     name: GitHub release
     needs: [check, draft, wait-for-mac]
-    runs-on: macos-26
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04  # GitHub often has no free Mac
+    timeout-minutes: 15
     permissions:
       contents: write  # release
     env:
@@ -220,10 +220,7 @@ jobs:
           persist-credentials: false
 
       - name: Get and check the DMG
-        run: |
-          . packaging/macos/release.env
-          curl -fsS --retry 5 -o "Sound2Light_${VERSION}_macOS_arm64.dmg" "$PUBLIC_URL/$LATEST_DMG"
-          packaging/macos/check-dmg.sh "Sound2Light_${VERSION}_macOS_arm64.dmg" "$VERSION"
+        run: packaging/macos/check-download.sh "$VERSION" .
 
       - name: Publish the release
         run: |
