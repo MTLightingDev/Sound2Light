@@ -45,7 +45,7 @@ Rectangle {
 			Layout.maximumWidth: 260
 			Layout.preferredHeight: 34
 			text: (controller.presetName || "No preset") + (controller.presetChangedButNotSaved ? " (edited)" : "")
-			tooltip: "Preset: " + text + ". Click to load, save or reset."
+			tooltip: "Preset: " + text + ". Click to load, save or manage presets."
 			Accessible.name: "Presets: " + text
 			onClicked: controller.openDialog("qrc:/qml/PresetsDialog.qml")
 		}

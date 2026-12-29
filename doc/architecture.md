@@ -130,6 +130,8 @@ A change of a setting in `LIVE_KEYS` is written to all states, so undo leaves it
 
 `SettingsDialog.qml` only shows the audio input and the console in use. They are chosen in `AudioInputDialog.qml` and `ConsoleDialog.qml`, which the bar also opens. `ConsoleState.qml` describes the connection in words for both.
 
+`PresetsDialog.qml` lists the files in the preset folder and does everything with presets. `renamePreset()` and `deletePreset()` also update the undo history, so that undo never goes back to a file that is gone. The tests replace `m_moveToTrash`, so they don't fill the Trash.
+
 `NumericInput.qml` is used for all numbers. Buttons don't take the focus, so `MainController::eventFilter()` ends editing when something else is clicked.
 
 `OscMessageDialog.qml` is a tool window that belongs to the main window, so it stays in front without blocking it. `openDialog()` calls its `request()` function if it is already open. The form of each console type doesn't know if it was edited, so the window compares `getMessages()` with the result it had after loading. Everything that `getMessages()` returns must therefore depend on the controls of the form only.

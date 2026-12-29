@@ -40,6 +40,7 @@
 #include <QScreen>
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QRegularExpression>
 
 
 // time between a change and the autosave in ms
@@ -60,6 +61,7 @@ MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent
 	, m_undoHistory(LIVE_KEYS)
 	, m_groupingChanges(false)
 	, m_replacingPreset(false)
+	, m_moveToTrash([](const QString& fileName) { return QFile::moveToTrash(fileName); })
 	, m_oscMapping(this)
     , m_lowSoloMode(false)
     , m_bpmOSC(m_osc)
@@ -836,20 +838,79 @@ void MainController::resetPreset()
 	m_undoHistory.addStep(PresetState{getUndoValues(), m_currentPresetFilename}, tr("resetting"));
 }
 
-void MainController::deletePreset(const QString &fileName)
+bool MainController::isLoadedPreset(const QString& fileName) const
 {
-	QFile file(fileName);
-	// delete the file:
-	if (file.exists() && !file.remove()) return;
-	m_undoHistory.renameFile(fileName, "");
-	m_savedPresets.remove(fileName);
+	return !m_currentPresetFilename.isEmpty() && QFileInfo(fileName) == QFileInfo(m_currentPresetFilename);
+}
 
+QString MainController::checkPresetName(const QString& name, const QString& oldFileName) const
+{
+	if (name.isEmpty()) return tr("Enter a name");
+	// (names end at the first dot when they are displayed, and Windows doesn't allow the others)
+	static const QRegularExpression forbidden(R"([./\\:*?"<>|\x00-\x1f])");
+	if (forbidden.match(name).hasMatch()) return tr("A name can't contain . / \\ : * ? \" < > |");
+	const QFileInfo file(getPresetDirectory() + '/' + name + ".s2l");
+	const bool isOldFile = !oldFileName.isEmpty() && file == QFileInfo(oldFileName);
+	// ("autosave" is not shown in the list)
+	if ((file.exists() && !isOldFile) || name.toLower() == "autosave") return tr("This name is already used");
+	return QString();
+}
+
+QString MainController::saveNewPreset(const QString& name)
+{
+	const QString newName = name.trimmed();
+	const QString error = checkPresetName(newName);
+	if (!error.isEmpty()) return error;
+	QDir().mkpath(getPresetDirectory());
+	return savePresetAs(getPresetDirectory() + '/' + newName + ".s2l") ? QString() : tr("The preset could not be saved");
+}
+
+QString MainController::renamePreset(const QString& fileName, const QString& newName)
+{
+	const QString name = newName.trimmed();
+	const QString error = checkPresetName(name, fileName);
+	if (!error.isEmpty()) return error;
+	const QString newFileName = getPresetDirectory() + '/' + name + ".s2l";
+	if (newFileName == fileName) return QString();
+	const bool isLoaded = isLoadedPreset(fileName);
+	if (!QFile::rename(fileName, newFileName)) return tr("The preset could not be renamed");
+
+	// the loaded file may be known with another spelling:
+	for (const QString& oldName : {fileName, isLoaded ? m_currentPresetFilename : fileName}) {
+		m_undoHistory.renameFile(oldName, newFileName);
+		if (m_savedPresets.contains(oldName)) m_savedPresets[newFileName] = m_savedPresets.take(oldName);
+	}
+	if (isLoaded) { m_currentPresetFilename = newFileName; emit presetNameChanged(); }
+	return QString();
+}
+
+QString MainController::duplicatePreset(const QString& fileName)
+{
+	const QString name = QFileInfo(fileName).baseName() + tr(" copy");
+	QString newName = name;
+	for (int i = 2; !checkPresetName(newName).isEmpty() && i < 1000; ++i) newName = name + ' ' + QString::number(i);
+	// (this never replaces a file)
+	const bool success = QFile::copy(fileName, getPresetDirectory() + '/' + newName + ".s2l");
+	return success ? QString() : tr("The preset could not be duplicated");
+}
+
+QString MainController::deletePreset(const QString &fileName)
+{
+	const bool isLoaded = isLoadedPreset(fileName);
+	// a file that is already gone only has to be forgotten:
+	if (QFile::exists(fileName) && !m_moveToTrash(fileName)) return tr("The preset could not be deleted");
+
+	for (const QString& oldName : {fileName, isLoaded ? m_currentPresetFilename : fileName}) {
+		m_undoHistory.renameFile(oldName, "");
+		m_savedPresets.remove(oldName);
+	}
 	// the triggers may be in use, so they stay as they are if this preset is loaded, but they are not saved anymore:
-	if (m_currentPresetFilename == fileName) {
+	if (isLoaded) {
 		m_savedPresets.remove("");
 		m_currentPresetFilename = ""; emit presetNameChanged();
 		m_presetChangedButNotSaved = true; emit presetChangedButNotSavedChanged();
 	}
+	return QString();
 }
 
 QString MainController::getPresetDirectory() const

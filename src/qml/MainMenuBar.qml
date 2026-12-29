@@ -21,7 +21,6 @@
 
 import QtQuick 2.5
 import QtQuick.Controls 1.4
-import QtQuick.Dialogs 1.2
 
 import "style"  // import all files in style dir
 import "links.js" as Links
@@ -34,27 +33,6 @@ DarkMenuBar {
 	// true while a menu is open, its keys must not trigger other shortcuts then
 	property bool menuIsOpen: false
 
-	function openPreset() {
-		if (controller.presetChangedButNotSaved) {
-			unsavedChangesDialog.open()
-		} else {
-			controller.openLoadPresetDialog()
-		}
-	}
-
-	property MessageDialog unsavedChangesDialog: MessageDialog {
-		title: "Unsaved Changes"
-		text: "Discard unsaved changes?"
-		standardButtons: StandardButton.Cancel | StandardButton.Discard | StandardButton.Save
-		modality: Qt.ApplicationModal
-		onAccepted: {
-			// Save Button:
-			// only load another preset if the changes were really saved:
-			if (controller.saveCurrentPreset()) controller.openLoadPresetDialog()
-		}
-		onDiscard: controller.openLoadPresetDialog()
-	}
-
 	Menu {
 		title: "&File"
 		onAboutToShow: root.menuIsOpen = true
@@ -63,7 +41,7 @@ DarkMenuBar {
 		MenuItem {
 			text: "&Open..."
 			shortcut: StandardKey.Open
-			onTriggered: root.openPreset()
+			onTriggered: controller.openLoadPresetDialog()
 		}
 		MenuSeparator {}
 		MenuItem {

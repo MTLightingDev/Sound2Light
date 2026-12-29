@@ -41,7 +41,6 @@
         <file>qml/style/SliderWithIndicator.qml</file>
         <file>qml/style/CenterLabel.qml</file>
         <file>qml/PresetsDialog.qml</file>
-        <file>qml/PresetListDialog.qml</file>
         <file>qml/oscUtils.js</file>
         <file>qml/NumericInput.qml</file>
         <file>qml/style/NumBlockButton.qml</file>
