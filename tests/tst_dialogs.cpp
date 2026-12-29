@@ -816,6 +816,122 @@ private slots:
 		QVERIFY(c().getPresetChangedButNotSaved());
 	}
 
+	// everything needed to run a show, without the settings and graphs
+	void showView()
+	{
+		QDir dir(c().getPresetDirectory());
+		QVERIFY(dir.path().contains("Sound2LightTests"));
+		QVERIFY(dir.removeRecursively() && dir.mkpath("."));
+		auto* bass = c().m_bassController;
+		bass->setOscMessages("/t/on", "/t/off", "", 0, 1, "Sub 1");
+		bass->setThreshold(0.6);
+		QCOMPARE(c().saveNewPreset("One"), QString());
+		bass->setThreshold(0.7);
+		QCOMPARE(c().saveNewPreset("Two"), QString());
+
+		QQuickWindow* window = openMainWindow();
+		QVERIFY(window);
+		c().setAutoBpm(false);
+		auto visibleItem = [&](const std::function<bool(QQuickItem*)>& matches) {
+			return findItem(window->contentItem(), [&](QQuickItem* i) { return i->isVisible() && matches(i); }); };
+		auto isType = [&](const char* type) {
+			return visibleItem([&](QQuickItem* i) { return QString(i->metaObject()->className()).startsWith(type); }); };
+		auto tile = [&](const QString& name) {
+			return visibleItem([&](QQuickItem* i) { return i->objectName() == "triggerTile" && i->property("name").toString() == name; }); };
+		auto shows = [&](QQuickItem* item, const QString& text) {
+			return findItem(item, [&](QQuickItem* i) { return i->isVisible() && i->property("text").toString() == text; }) != nullptr; };
+		QVERIFY(isType("TriggerSettingsArea") && isType("SpectrumWithControls"));
+		QTRY_VERIFY(!c().getTriggerAreaHeight() || isType("TriggerSettingsArea")->height() > 0);
+		const qreal areaHeight = isType("TriggerSettingsArea")->height();
+		const int chosenHeight = c().getTriggerAreaHeight();
+
+		TestAccess::setModified(c(), false);
+		click(window, named(window, "viewButton"));
+		QVERIFY(c().getShowView());
+		QVERIFY(!c().getPresetChangedButNotSaved());  // belongs to the computer
+		QTest::qWait(100);
+		QVERIFY(!isType("TriggerSettingsArea") && !isType("SpectrumWithControls") && !isType("SliderWithIndicator"));
+		QVERIFY(!named(window, "outputButton")->isVisible());
+
+		// it saves processing power, live view itself stays as it was:
+		QVERIFY(c().getLiveView() && !c().getGraphsVisible());
+		QVERIFY(!TestAccess::bpmTimerIsActive(c()));
+		QSignalSpy updates(&c(), &MainController::displayUpdate);
+		QTest::qWait(150);
+		QCOMPARE(updates.count(), 0);
+		QVERIFY(!menuItem(window, "Live View")->property("enabled").toBool());
+
+		// a click on a tile mutes:
+		QVERIFY(tile("Bass"));
+		QVERIFY(shows(tile("Bass"), "Sub 1") && shows(tile("Bass"), "Ready"));
+		QVERIFY(shows(tile("High"), "Not assigned"));
+		TriggerFilter& filter = TestAccess::bass(c()).getTriggerFilter();
+		filter.triggerOn();
+		QTRY_VERIFY(tile("Bass")->property("lit").toBool());
+		QVERIFY(shows(tile("Bass"), "On"));
+		m_app->sent();
+		click(window, tile("Bass"));
+		QVERIFY(bass->getMute());
+		QCOMPARE(m_app->sent(), QStringList("/t/off"));  // what is on is released
+		QVERIFY(!tile("Bass")->property("lit").toBool());
+		QVERIFY(shows(tile("Bass"), "Muted"));
+		filter.triggerOff();
+		click(window, tile("Bass"));
+		QVERIFY(!bass->getMute());
+		bass->setOscMessages("/t/on", "/t/off", "", 0, 1, "Sub 2");
+		QVERIFY(shows(tile("Bass"), "Sub 2"));
+
+		// output:
+		click(window, named(window, "showOutputButton"));
+		QVERIFY(!c().getOscEnabled());
+		QVERIFY(shows(tile("Bass"), "Output off"));
+		click(window, named(window, "showOutputButton"));
+		QVERIFY(c().getOscEnabled());
+
+		// presets, with unsaved changes:
+		QTRY_VERIFY(visibleItem([](QQuickItem* i) { return i->objectName() == "show preset One"; }));
+		QTest::qWait(50);
+		click(window, named(window, "show preset One"));
+		QCOMPARE(c().getPresetName(), QString("One"));
+		QCOMPARE(bass->getThreshold(), 0.6);
+		QVERIFY(named(window, "show preset One")->property("highlighted").toBool());
+		QVERIFY(!named(window, "show preset Two")->property("highlighted").toBool());
+
+		// tapping replaces Auto BPM, and the button beside it brings it back:
+		click(window, named(window, "autoBpmButton"));
+		QVERIFY(c().getAutoBpm());
+		for (int i = 0; i < 4; ++i) {
+			click(window, named(window, "tapButton"));
+			QTest::qWait(400);
+		}
+		QVERIFY(!c().getAutoBpm());
+		QTRY_VERIFY(!named(window, "tapButton")->property("tempo").toString().isEmpty());
+		QCOMPARE(named(window, "tapButton")->property("source").toString(), QString("Manual"));
+
+		// it is remembered:
+		c().savePresetIndependentSettings();
+		QMetaObject::invokeMethod(menuItem(window, "Show View"), "trigger");
+		QVERIFY(!c().getShowView());
+		QVERIFY(c().getGraphsVisible());
+		QTRY_VERIFY(updates.count() > 3);
+		QVERIFY(isType("TriggerSettingsArea") && isType("SpectrumWithControls"));
+		QTRY_COMPARE(isType("TriggerSettingsArea")->height(), areaHeight);
+		QCOMPARE(c().getTriggerAreaHeight(), chosenHeight);
+		QVERIFY(named(window, "outputButton")->isVisible());
+		c().loadPresetIndependentSettings();
+		QVERIFY(c().getShowView());
+		QVERIFY(menuItem(window, "Show View")->property("checked").toBool());
+
+		// the small tempo window can't be combined with it:
+		c().setShowView(false);
+		window->setProperty("minimalMode", true);
+		c().setShowView(true);
+		QVERIFY(!window->property("minimalMode").toBool());
+		QTRY_VERIFY(tile("Bass"));
+		QSettings().clear();
+		QVERIFY(dir.removeRecursively());
+	}
+
 	// a muted trigger must not light up, and its button must show the state
 	void mutedTrigger()
 	{

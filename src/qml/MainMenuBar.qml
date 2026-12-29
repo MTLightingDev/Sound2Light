@@ -98,14 +98,26 @@ DarkMenuBar {
 			shortcut: "Ctrl+L"
 			checkable: true
 			checked: controller.liveView
+			enabled: !controller.showView  // it has no graphs
 			onTriggered: controller.liveView = checked
+		}
+		MenuItem {
+			id: showViewItem
+			text: "&Show View"
+			shortcut: "Ctrl+Shift+L"
+			checkable: true
+			checked: controller.showView
+			onTriggered: controller.showView = checked
 		}
 	}
 
-	// the item changes "checked" itself, so a binding would be lost:
+	// the items change "checked" themselves, so a binding would be lost:
 	property Connections liveViewConnection: Connections {
 		target: controller
-		function onLiveViewChanged() { liveViewItem.checked = controller.liveView }
+		function onLiveViewChanged() {
+			liveViewItem.checked = controller.liveView
+			showViewItem.checked = controller.showView
+		}
 	}
 
 	Menu {

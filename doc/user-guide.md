@@ -31,8 +31,8 @@ A separate BPM detector finds the tempo and sends it to console effects.
 
 | Area | Contents |
 |---|---|
-| Menu bar | **File**: open and save presets, Settings, Exit. **Edit**: Undo, Redo. **View**: Live View. **Help**: this guide, troubleshooting, reporting a problem, website, GitHub repository, About. On a Mac it is at the top of the screen. |
-| Bar at the top | Preset, Undo and Redo, audio input, console, Monitor and output |
+| Menu bar | **File**: open and save presets, Settings, Exit. **Edit**: Undo, Redo. **View**: Live View, Show View. **Help**: this guide, troubleshooting, reporting a problem, website, GitHub repository, About. On a Mac it is at the top of the screen. |
+| Bar at the top | Preset, Undo and Redo, audio input, console, Monitor, view and output |
 | Top left | BPM display and controls |
 | Top centre | Waveform (optional), spectrum with the four bands. Without Live View: one field for each trigger. |
 | Top right | Gain, Compressor, Auto Gain, Convert to dB, Lowest band wins, Live View |
@@ -51,6 +51,7 @@ Drag the divider to resize the top and bottom halves. The position is remembered
 | Audio input | The device or test signal in use | Opens [Audio input](#audio-input) |
 | Console | Console type and connection. Point at it to see the address and ports. | Opens [Console](#console) |
 | Monitor | | Opens the [OSC Monitor](#osc-monitor) |
+| Show view / Edit view | | Switches to the [Show view](#show-view) and back |
 | Output on / Output off | Whether messages are sent to the console | Switches the output |
 
 | Console button | Meaning |
@@ -60,6 +61,19 @@ Drag the divider to resize the top and bottom halves. The position is remembered
 | UDP, not confirmed | Messages are sent, but UDP cannot detect whether anything is listening |
 
 The two dots beside it flash green when a message was sent (**Out**) or a valid message arrived (**In**). **Out** is red while TCP is not connected.
+
+### Show view
+
+The Show view is for running a show. It has no thresholds and bands, so nobody can move them by accident. Click **Show view** in the bar at the top, or press Ctrl/Cmd + Shift + L, and do the same to go back. Sound2Light starts with the view you used last.
+
+| Area | Use |
+|---|---|
+| Presets | Click one to load it. As in the [Presets](#presets) window, it does not ask about unsaved changes, and **Undo** brings them back. |
+| Tiles | One for each trigger, with its name and what it sends. A tile lights up while its trigger is on. Click it to mute the trigger, and again to unmute it. |
+| Tap | Click in time with the music. This switches **Auto BPM** off, the button beside it switches it on again. |
+| Output on / Output off | Switches all messages to the console on or off |
+
+Muting changes the preset, so it is then shown as *(edited)*. The graphs are not drawn in this view, which saves processing power.
 
 ### Output and input switches
 
@@ -340,7 +354,7 @@ Loading does not ask about unsaved changes. Click **Undo** to get them back, as 
 
 **Saved in a preset:** gain, compressor, Auto Gain, dB conversion, Lowest band wins, console type, all trigger settings and messages, mute states, BPM range, targets, manual tempo, Auto BPM and waveform display.
 
-**Not saved in a preset:** IP address, ports, protocol, audio input, output on or off, OSC Input, OSC Monitor filters, Live View, Show all values, Graphics, window size and divider. These belong to the computer and are remembered separately.
+**Not saved in a preset:** IP address, ports, protocol, audio input, output on or off, OSC Input, OSC Monitor filters, Live View, Show view, Show all values, Graphics, window size and divider. These belong to the computer and are remembered separately.
 
 The current state is saved a few seconds after each change and when the tool closes, and restored the next time it starts, even if you did not save a preset.
 
@@ -360,6 +374,7 @@ Lists the last 1000 messages with their times. Tick **Incoming Messages** or **O
 | Ctrl/Cmd + Z | Undo |
 | Ctrl + Y (Windows), Ctrl/Cmd + Shift + Z (Linux, Mac) | Redo |
 | Ctrl/Cmd + L | Turn **Live View** on or off |
+| Ctrl/Cmd + Shift + L | Switch between the **Show view** and the settings |
 | Ctrl/Cmd + O | Open a preset |
 | Ctrl/Cmd + S | Save the preset |
 | Ctrl/Cmd + Shift + S | Save the preset as a new file |

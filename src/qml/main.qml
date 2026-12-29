@@ -67,15 +67,33 @@ ApplicationWindow {
         height: minimalMode ? 0 : 44
     }
 
+    // -------------------------- Show View ---------------------------
+    Loader {
+        anchors.top: topBar.bottom
+        anchors.bottom: parent.bottom
+        width: parent.width
+        active: controller.showView
+        source: "qrc:/qml/ShowView.qml"
+        onStatusChanged: if (status === Loader.Error) controller.showLoadingError(source)
+    }
+    Connections {
+        target: controller
+        function onLiveViewChanged() {
+            if (controller.showView) spectrumWithControls.minimalMode = false
+            else Qt.callLater(triggerSettingsArea.updateHeight)
+        }
+    }
+
     // -------------------------- SplitView ---------------------------
     DarkSplitView {
         id: splitView
+        visible: !controller.showView
         anchors.top: topBar.bottom
         anchors.bottom: parent.bottom
         width: parent.width
         orientation: Qt.Vertical
         // the position of the handle is remembered, but only if the user moved it:
-        onResizingChanged: if (!resizing && !minimalMode) controller.triggerAreaHeight = triggerSettingsArea.height
+        onResizingChanged: if (!resizing && !minimalMode && !controller.showView) controller.triggerAreaHeight = triggerSettingsArea.height
 
         // -------------------------- Top Area with Spectrum ---------------------------
         SpectrumWithControls {
@@ -93,7 +111,7 @@ ApplicationWindow {
             // Uses the height chosen by the user as soon as there is enough space for it.
             // Called later, because several of these values can change together.
             function updateHeight() {
-                if (minimalMode || splitView.resizing) return
+                if (minimalMode || controller.showView || splitView.resizing) return
                 height = Math.max(Layout.minimumHeight, Math.min(controller.triggerAreaHeight, splitView.height - 320))  // 300 for the graphs, 20 for the handle
             }
             Component.onCompleted: Qt.callLater(updateHeight)

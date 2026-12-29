@@ -126,6 +126,8 @@ A change of a setting in `LIVE_KEYS` is written to all states, so undo leaves it
 - `SpectrumWithControls.qml`: `BPMSettings`, `WavePlot`, `SpectrumPlot` with a `BandpassPreviewInSpectrum` for each band, and the gain controls. Without Live View, `TriggerStatusView` replaces the graphs.
 - `TriggerSettingsArea.qml`: `TriggerSettingsLegend` and six `TriggerSettings` columns
 
+`ShowView.qml` covers both halves if `MainController::showView` is on. It uses `TriggerStatusView` with `large` tiles. `graphsVisible` is only true with Live View and without the Show view, and controls the display timer.
+
 `MainController::triggerAreaHeight` is the height the user chose by dragging the divider. The lower half uses it whenever the window is large enough, so a small window does not change it.
 
 `SettingsDialog.qml` only shows the audio input and the console in use. They are chosen in `AudioInputDialog.qml` and `ConsoleDialog.qml`, which the bar also opens. `ConsoleState.qml` describes the connection in words for both.

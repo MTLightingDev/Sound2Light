@@ -101,6 +101,10 @@ class MainController : public QObject
     Q_PROPERTY(bool triggerValuesVisible READ getTriggerValuesVisible WRITE setTriggerValuesVisible NOTIFY windowLayoutChanged)
     Q_PROPERTY(int triggerAreaHeight READ getTriggerAreaHeight WRITE setTriggerAreaHeight NOTIFY windowLayoutChanged)
     Q_PROPERTY(bool liveView READ getLiveView WRITE setLiveView NOTIFY liveViewChanged)
+    // the view for running a show, with large tiles instead of the graphs and settings:
+    Q_PROPERTY(bool showView READ getShowView WRITE setShowView NOTIFY liveViewChanged)
+    // only true with live view, and never in the show view:
+    Q_PROPERTY(bool graphsVisible READ getGraphsVisible NOTIFY liveViewChanged)
     Q_PROPERTY(bool waveformVisible READ getWaveformVisible WRITE setWaveformVisible NOTIFY waveformVisibleChanged)
 
 public:
@@ -162,7 +166,7 @@ signals:
     // emitted if the waveform visiblity changed
     void waveformVisibleChanged();
 
-    // emitted if live view was switched on or off
+    // emitted if live view or the show view was switched on or off
     void liveViewChanged();
     // emitted when the values of the triggers are shown or hidden, or if their area was resized
     void windowLayoutChanged();
@@ -256,6 +260,9 @@ public slots:
 
 	// returns if the current preset has been changed but not stored yet
 	bool getPresetChangedButNotSaved() const { return m_presetChangedButNotSaved; }
+
+	// starts or stops what is only needed for the graphs
+	void updateGraphs();
 
 	// updates the presetChangedButNotSaved status
 	void onPresetChanged();
@@ -357,6 +364,10 @@ public slots:
     int getTriggerAreaHeight() const { return m_triggerAreaHeight; }
     void setTriggerAreaHeight(int value) { if (value > 0 && value != m_triggerAreaHeight) { m_triggerAreaHeight = value; emit windowLayoutChanged(); } }
     void setLiveView(bool value);
+    // set/get if the show view is used, also belongs to the computer
+    bool getShowView() const { return m_showView; }
+    void setShowView(bool value);
+    bool getGraphsVisible() const { return m_liveView && !m_showView; }
 
     // Gets or sets the osc commands sent by the bpm detector
     QStringList getBPMOscCommands() { return m_bpmOSC.getCommands(); }
@@ -551,6 +562,7 @@ protected:
     bool                        m_triggerValuesVisible; // true if frequency, width and times of the triggers are shown
     int                         m_triggerAreaHeight; // height of the area with the triggers in the main window
     bool                        m_liveView; // true if graphs and level indicators are shown
+    bool                        m_showView; // true if the main window has the view for running a show
     QTimer                      m_displayTimer; // Timer to redraw graphs and level indicators
 
 	TriggerGenerator* m_bass;  // pointer to Bass TriggerGenerator instance

@@ -163,28 +163,25 @@ Rectangle {
 			onClicked: controller.openDialog("qrc:/qml/OscLogDialog.qml")
 		}
 
+		// ------------------------------ View ------------------------------
+		DarkButton {
+			objectName: "viewButton"
+			Layout.preferredWidth: 90
+			Layout.preferredHeight: 34
+			text: controller.showView ? "Edit view" : "Show view"
+			tooltip: controller.showView ? "Shows the graphs and all settings" : "Shows only what is needed to run a show, in large"
+			onClicked: controller.showView = !controller.showView
+		}
+
 		Item { Layout.fillWidth: true }  // spacer
 
 		// ------------------------------ Output ------------------------------
-		DarkButton {
-			id: outputButton
+		OutputButton {
 			objectName: "outputButton"
-			property bool isOn: controller.getOscEnabled()
+			visible: !controller.showView  // it has a larger one
 			Layout.preferredWidth: 150
 			Layout.minimumWidth: 110
 			Layout.preferredHeight: 40
-			text: isOn ? "Output on" : "Output off"
-			fontPointSize: 13
-			fontColor: isOn ? "lightgreen" : "#FF9A73"
-			highlighted: true
-			highlightColor: isOn ? "lightgreen" : "#FF6633"
-			tooltip: isOn ? "Messages are sent. Click to stop, this also releases everything that is on."
-						  : "Nothing is sent. Click to send messages again."
-			onClicked: controller.setOscEnabled(!isOn)
-			Connections {
-				target: controller
-				function onSettingsChanged() { outputButton.isOn = controller.getOscEnabled() }
-			}
 		}
 	}
 }
