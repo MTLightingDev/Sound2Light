@@ -44,6 +44,7 @@ Dialog {
 		implicitHeight: 360
 
 		DarkBlueStripedBackground {}
+		EscapeToClose { target: root }
 
 		Column {
 			anchors.margins: 10

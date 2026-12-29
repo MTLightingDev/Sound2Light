@@ -98,6 +98,9 @@ public:
 	// sends the pending off message, and the minimum value if the last level sent was higher
 	void releaseOutput() override;
 
+	// releases the current target, to be called before the OSC messages are replaced
+	void releaseForNewTarget();
+
 	// ---------------- Save and Restore ---------------
 
 	// saves parameters in QSettings
@@ -108,6 +111,9 @@ public:
 
 	// resets all parameters to default values
 	void resetParameters();
+
+	struct Defaults { int midFreq; qreal width, threshold, onDelay, offDelay, maxHold; };
+	Defaults getDefaults() const;
 
 protected:
 	// sets the target of the last level message back to its minimum value, if it is not already there

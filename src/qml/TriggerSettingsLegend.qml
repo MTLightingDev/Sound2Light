@@ -44,10 +44,7 @@ Column {
 		height: 30
 		text: allMuted ? "Unmute all" : "Mute all"
 		tooltip: allMuted ? "All triggers send messages again" : "Mutes the six triggers and releases what is on. The tempo is still sent."
-		onClicked: {
-			var mute = !allMuted  // changes with the first trigger
-			triggers.forEach(function(trigger) { trigger.setMute(mute) })
-		}
+		onClicked: controller.setAllMuted(!allMuted)
 	}
 	DarkCheckBox {
 		id: oscInputCheckbox

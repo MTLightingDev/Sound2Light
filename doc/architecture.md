@@ -109,6 +109,16 @@ On Windows, `main()` asks Qt for Direct3D (`AA_UseOpenGLES`, through the ANGLE l
 
 `QSettings` in INI format stores both the application settings and presets. `savePresetIndependentSettings()` handles the settings for the computer, and `savePresetAs()` and `loadPreset()` handle presets. The keys are listed in [Files and preset format](file-formats.md).
 
+### Undo
+
+`UndoHistory` keeps the last states of all settings that belong to a preset, as maps from `MainController::getPresetValues()`. `onPresetChanged()` compares the current settings with the last state, so new settings only have to be added to `getPresetValues()` and `setPresetValues()` (or `getState()` and `setState()` of `TriggerGuiController`). Changes of the same setting within 0.7 s, or while something is dragged (`setDragging()`), are a single step.
+
+`getUndoValues()` adds the output switch, which is undone but doesn't belong to the preset. `changeAsStep()` makes several changes a single step, such as **Mute all** or a series of taps. Switches are never merged, because on and off again would be a step that does nothing.
+
+A change of a setting in `LIVE_KEYS` is written to all states, so undo leaves it alone unless a whole preset is undone.
+
+`setPresetValues()` must not send a tempo. `applyPresetState()` sends a manual tempo afterwards, but only if nothing except the tempo was undone. It switches the output off before and on after everything else, and `TriggerGenerator::releaseForNewTarget()` releases the old target before the messages are replaced.
+
 ## Interface
 
 `qml/main.qml` has the menu bar (`MainMenuBar.qml`), the bar with the state of preset, input, console and output (`TopBar.qml`), and two halves:
@@ -119,6 +129,10 @@ On Windows, `main()` asks Qt for Direct3D (`AA_UseOpenGLES`, through the ANGLE l
 `MainController::triggerAreaHeight` is the height the user chose by dragging the divider. The lower half uses it whenever the window is large enough, so a small window does not change it.
 
 `SettingsDialog.qml` only shows the audio input and the console in use. They are chosen in `AudioInputDialog.qml` and `ConsoleDialog.qml`, which the bar also opens. `ConsoleState.qml` describes the connection in words for both.
+
+`NumericInput.qml` is used for all numbers. Buttons don't take the focus, so `MainController::eventFilter()` ends editing when something else is clicked.
+
+`OscMessageDialog.qml` is a tool window that belongs to the main window, so it stays in front without blocking it. `openDialog()` calls its `request()` function if it is already open. The form of each console type doesn't know if it was edited, so the window compares `getMessages()` with the result it had after loading. Everything that `getMessages()` returns must therefore depend on the controls of the form only.
 
 Dialogs are loaded by `MainController::openDialog()`, which shows an error message if a file or QML module is missing. On macOS, dialogs with drop-down lists must not be modal, because native menus are disabled while a modal window is open. Reusable controls are in `qml/style/`. All web addresses are in `qml/links.js`. QML reaches the C++ side through the global objects `controller`, `bassController`, `loMidController`, `hiMidController`, `highController`, `envelopeController` and `silenceController`.
 

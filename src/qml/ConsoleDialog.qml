@@ -45,6 +45,10 @@ Dialog {
 		implicitHeight: 640
 
 		DarkBlueStripedBackground {}
+		EscapeToClose {
+			target: root
+			onAboutToClose: ipAddress.text = controller.getOscIpAddress()  // closing applies it
+		}
 
 		Column {
 			anchors.margins: 10
@@ -351,6 +355,7 @@ Dialog {
 						height: parent.height
 						minimumValue: 0
 						maximumValue: 65535
+						steps: false  // each change interrupts the connection
 						id: udpTxPortInput
 						value: controller.getOscUdpTxPort()
 						label: "OSC UDP Tx Port"
@@ -376,6 +381,7 @@ Dialog {
 						height: parent.height
 						minimumValue: 0
 						maximumValue: 65535
+						steps: false  // each change interrupts the connection
 						id: udpRxPortInput
 						value: controller.getOscUdpRxPort()
 						label: "OSC UDP Rx Port"
@@ -401,6 +407,7 @@ Dialog {
 						height: parent.height
 						minimumValue: 0
 						maximumValue: 65535
+						steps: false  // each change interrupts the connection
 						id: tcpPortInput
 						value: controller.getOscTcpPort()
 						label: "OSC TCP Port"

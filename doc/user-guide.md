@@ -31,8 +31,8 @@ A separate BPM detector finds the tempo and sends it to console effects.
 
 | Area | Contents |
 |---|---|
-| Menu bar | **File**: open and save presets, Settings, Exit. **View**: Live View. **Help**: this guide, troubleshooting, reporting a problem, website, GitHub repository, About. On a Mac it is at the top of the screen. |
-| Bar at the top | Preset, audio input, console, Monitor and output |
+| Menu bar | **File**: open and save presets, Settings, Exit. **Edit**: Undo, Redo. **View**: Live View. **Help**: this guide, troubleshooting, reporting a problem, website, GitHub repository, About. On a Mac it is at the top of the screen. |
+| Bar at the top | Preset, Undo and Redo, audio input, console, Monitor and output |
 | Top left | BPM display and controls |
 | Top centre | Waveform (optional), spectrum with the four bands. Without Live View: one field for each trigger. |
 | Top right | Gain, Compressor, Auto Gain, Convert to dB, Lowest band wins, Live View |
@@ -47,6 +47,7 @@ Drag the divider to resize the top and bottom halves. The position is remembered
 |---|---|---|
 | Preset | Name of the loaded preset. *(edited)* means unsaved changes. | Opens [Presets](#presets) |
 | Save | Only visible while there are unsaved changes | Saves the preset |
+| Undo, Redo | Point at them to see what would be undone or done again | [Undoes or repeats](#undo-and-redo) the last change |
 | Audio input | The device or test signal in use | Opens [Audio input](#audio-input) |
 | Console | Console type and connection. Point at it to see the address and ports. | Opens [Console](#console) |
 | Monitor | | Opens the [OSC Monitor](#osc-monitor) |
@@ -64,6 +65,18 @@ The two dots beside it flash green when a message was sent (**Out**) or a valid 
 
 - **Output on / Output off** turns console messages on or off. When you switch it off, triggers that are on send their *Off* message first, and levels go back to their minimum. The same happens when you close the tool. Status feedback and the **Test** buttons still send when it is off.
 - **OSC Input** decides whether incoming remote-control commands are obeyed. Ignored messages still appear in the Monitor.
+
+### Undo and Redo
+
+**Undo** takes back changes of triggers, messages, gain, compressor, the tempo, its range and targets, and also loading or resetting a preset. Muting, **Mute all** and **Output on / Output off** can be undone too. The last 100 steps are kept until you close the tool. A whole drag is one step.
+
+If you tap or type a tempo while **Auto BPM** is on, undo switches **Auto BPM** on again. If you replace a manual tempo, or tick **Auto BPM**, undo brings the manual tempo back and sends it to the console. All taps without a pause of 2 seconds are one step.
+
+The audio input, the console and the waveform are not undone. If you undo loading a preset, the waveform and the console type go back as well.
+
+Changes made by [remote control](osc-reference.md) can be undone in the same way. Point at **Undo** to see what the last change was.
+
+Undo never sends a cue or macro of its own. If it changes the target of a trigger that is on, mutes it or switches the output off, the light that is on is released first. If undo or redo switches the output on or unmutes a trigger, messages are sent again from then on. The triggers then continue with the restored settings.
 
 ## Settings
 
@@ -152,13 +165,24 @@ Set these before you adjust thresholds, because they change the level that every
 | On Delay | 0–20 s | The level must stay above the threshold this long before *On* is sent |
 | Off Delay | 0–20 s | The level must stay below the threshold this long before *Off* is sent |
 | Max on time | Off, or up to 20 s | The longest time the trigger stays on. *Off* is then sent even if the sound continues, and the trigger fires again only after the level has dropped below the threshold and risen again. |
-| Sends | | What the trigger sends, and the mode: *Switch* or *Level*. Click to choose. Shows *Not assigned* if nothing is sent. |
+| Sends | | What the trigger sends, and the mode: *Switch* or *Level*. Click to [choose](#assigning-osc-messages). Shows *Not assigned* if nothing is sent. |
 | Test | | Sends *On* (or the maximum level) while you hold it, and *Off* (or the minimum level) when you release it |
 | Mute | | Stops this trigger's messages. If the trigger is on, its *Off* message is sent first. A level goes back to its minimum. Speaker with a green outline: messages are sent. Crossed-out speaker with an orange outline: muted. A muted trigger does not light up, but its level is still shown. |
 
 Frequency, width and times are hidden until you click **Show all values**. The tool remembers this. **Mute all** mutes the six triggers together, but not the tempo.
 
 The delays and Max on time do not affect continuous *Level* messages, which are sent as the sound changes.
+
+### Changing numbers
+
+| Input | What happens |
+|---|---|
+| Click | Edits the number. Type a value and press **Enter**, or click something else, to apply it. **Escape** keeps the old value. |
+| Up and down arrow keys, **−** and **+**, or the mouse wheel | Change the number in steps while you edit it. The wheel does nothing before you click, so scrolling can't change a value by accident. |
+| Double click | Sets frequency, width and times to the [default](#defaults) |
+| Touch, or hold the mouse button | Opens a keypad |
+
+The ports of the console can only be typed, because each change interrupts the connection.
 
 ### Defaults
 
@@ -175,8 +199,10 @@ The delays and Max on time do not affect continuous *Level* messages, which are 
 
 - Drag the **top edge** of a band to change frequency and threshold together.
 - Drag the **body** to change frequency only.
-- Hold **Ctrl** (Windows) or **Cmd** (macOS) and drag the body to change the width.
+- Drag the **handles** at the left and right to change the width. The frequency stays the same.
 - On a touchscreen, pinch sideways to change the width, or vertically to change the threshold.
+
+While you drag, the values of the band are shown. If bands overlap, the one you used last is on top.
 
 ### Lowest band wins
 
@@ -193,13 +219,19 @@ Only one band is active at a time. Priority runs from left to right: Bass, LoMid
 
 ## Assigning OSC messages
 
-1. Click the button in the **Sends** row under the trigger.
+1. Click the button in the **Sends** row under the trigger. A window opens beside it.
 2. Choose a message type at the top left. The list depends on the Console Type.
 3. Fill in the target number and options.
-4. Hold **Test**. Pressing sends *On* (or the maximum level). Releasing sends *Off* (or the minimum level).
-5. Click **OK**.
+4. Hold **Test** to try what you entered. Pressing sends *On* (or the maximum level). Releasing sends *Off* (or the minimum level).
+5. Click **Apply**. Until then the trigger keeps sending its old message, and the window shows *Not applied yet*.
 
-If you open the window for another trigger while it is still open, it switches to that trigger. Changes you did not confirm with **OK** are lost.
+The window stays open, and you can use the main window at the same time. Click the **Sends** button of another trigger to switch to it. The window moves along, unless you have moved it yourself.
+
+If there are changes you did not apply, the window asks before it switches or closes: **Apply** them, **Discard** them, or **Keep editing**. **Escape** closes the window, or goes back to editing if it is asking.
+
+If the trigger is on when you apply another message, its old target is switched off first. The new one is used the next time the trigger switches on. A new level starts at once.
+
+If the message changes in another way, such as by Undo or loading a preset, the window shows the new one, but it never replaces what you are entering.
 
 Messages that do not fit any type of the current console type are shown as **Custom**.
 
@@ -318,7 +350,10 @@ Lists the last 1000 messages with their times. Tick **Incoming Messages** or **O
 | Input | Action |
 |---|---|
 | Return | Tap tempo |
-| Escape | Turn **Auto BPM** on or off |
+| Escape | Close a window, or stop editing a number without applying it |
+| Ctrl/Cmd + B | Turn **Auto BPM** on or off |
+| Ctrl/Cmd + Z | Undo |
+| Ctrl + Y (Windows), Ctrl/Cmd + Shift + Z (Linux, Mac) | Redo |
 | Ctrl/Cmd + L | Turn **Live View** on or off |
 | Ctrl/Cmd + O | Open a preset |
 | Ctrl/Cmd + S | Save the preset |
@@ -326,5 +361,5 @@ Lists the last 1000 messages with their times. Tick **Incoming Messages** or **O
 | Cmd + , (Mac) | Settings |
 | F1, or Cmd + ? on a Mac | User guide |
 | Alt + F4 (Windows), Ctrl + Q (Linux), Cmd + Q (Mac) | Exit |
-| Ctrl/Cmd + drag a band | Change band width |
+| Drag the side handles of a band, or Ctrl/Cmd + drag the band | Change band width |
 | Two-finger pinch on a band | Change width or threshold |

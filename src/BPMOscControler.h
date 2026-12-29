@@ -30,7 +30,7 @@ public:
     BPMOscControler(OSCNetworkManager& osc);
 
     // Getter/Setter for mute
-    bool getBPMMute() { return m_bpmMute; }
+    bool getBPMMute() const { return m_bpmMute; }
     void setBPMMute(bool mute);
     void toggleBPMMute();
 
@@ -45,7 +45,7 @@ public:
 
     // --------------------------------------- GUI Functions -----------------------------------------------
     // Returns the commands
-    QStringList getCommands() { return m_oscCommands; }
+    QStringList getCommands() const { return m_oscCommands; }
 
     // Sets the command at the given index
     void setCommands(QStringList commands) {

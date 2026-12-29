@@ -28,6 +28,9 @@
 #include "PlotItem.h"
 
 #include <QtMath>
+#include <algorithm>
+#include <QMouseEvent>
+#include <QTouchEvent>
 #include <QQmlContext>
 #include <QSettings>
 #include <QQuickItem>
@@ -42,6 +45,10 @@
 // time between a change and the autosave in ms
 static const int AUTOSAVE_DELAY = 3000;
 
+// Settings that belong to a preset, but also to the console or the window. Undo leaves them as they are, unless a whole
+// preset is undone.
+static const QStringList LIVE_KEYS{"consoleType", "waveformVisible"};
+
 MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent)
 	: QObject(parent)
 	, m_qmlEngine(qmlEngine)
@@ -50,6 +57,9 @@ MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent
 	, m_fft(m_buffer, m_triggerContainer)
 	, m_osc()
 	, m_consoleType("Eos")
+	, m_undoHistory(LIVE_KEYS)
+	, m_groupingChanges(false)
+	, m_replacingPreset(false)
 	, m_oscMapping(this)
     , m_lowSoloMode(false)
     , m_bpmOSC(m_osc)
@@ -63,6 +73,7 @@ MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent
     , m_liveView(true)
 {
 	PlotItem::registerType();
+	qApp->installEventFilter(this);
 
 	m_autosaveTimer.setSingleShot(true);
 	m_autosaveTimer.setInterval(AUTOSAVE_DELAY);
@@ -72,6 +83,10 @@ MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent
 
 	initializeGenerators();
 	connectGeneratorsWithGui();
+
+	connect(&m_undoHistory, &UndoHistory::changed, this, &MainController::undoChanged);
+	rememberSavedPreset();
+	m_undoHistory.reset(PresetState{getUndoValues(), m_currentPresetFilename});
 
 	connect(&m_displayTimer, &QTimer::timeout, this, &MainController::displayUpdate);
 	updateDisplayTimer();
@@ -95,6 +110,21 @@ MainController::~MainController()
     delete m_highController; m_highController = nullptr;
     delete m_envelopeController; m_envelopeController = nullptr;
     delete m_silenceController; m_silenceController = nullptr;
+}
+
+bool MainController::eventFilter(QObject* object, QEvent* event)
+{
+	if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::TouchBegin) {
+		auto* window = qobject_cast<QQuickWindow*>(object);
+		QQuickItem* editor = window ? window->activeFocusItem() : nullptr;
+		if (editor && editor->property("isNumberEditor").toBool()) {
+			const QPointF pos = event->type() == QEvent::MouseButtonPress ? static_cast<QMouseEvent*>(event)->localPos()
+					: static_cast<QTouchEvent*>(event)->touchPoints().value(0).pos();
+			QQuickItem* input = editor->parentItem();  // with the buttons beside the text
+			if (!input->contains(input->mapFromScene(pos))) editor->setFocus(false);
+		}
+	}
+	return QObject::eventFilter(object, event);
 }
 
 void MainController::initBeforeQmlIsLoaded()
@@ -122,6 +152,9 @@ void MainController::initBeforeQmlIsLoaded()
 	// load settings that may be used while QML file is loaded:
 	loadPresetIndependentSettings();
 	restorePreset();
+	if (m_presetChangedButNotSaved) m_savedPresets.remove(m_currentPresetFilename);  // not known without the file
+	else rememberSavedPreset();
+	m_undoHistory.reset(PresetState{getUndoValues(), m_currentPresetFilename});
 }
 
 void MainController::initAfterQmlIsLoaded()
@@ -139,6 +172,9 @@ void MainController::initAfterQmlIsLoaded()
 			&MainController::addressChanged, &MainController::useTcpChanged, &MainController::liveViewChanged,
 			&MainController::windowLayoutChanged}) {
 		connect(this, signal, this, &MainController::scheduleAutosave);
+	}
+	for (const auto& trigger : getNamedTriggers()) {
+		connect(trigger.second, &TriggerGuiController::presetChanged, this, &MainController::scheduleAutosave);
 	}
 	connect(getMainWindow(), SIGNAL(visibilityChanged(QWindow::Visibility)), this, SLOT(onVisibilityChanged()));
 }
@@ -261,20 +297,26 @@ void MainController::initAudioInput()
 
 void MainController::triggerBeat()
 {
-    setAutoBpm(false);
-    m_bpmTap.triggerBeat();
+    // all taps of one measurement are a single step, a longer pause starts a new one:
+    changeAsStep(tr("tap tempo"), 60000 / BpmConstants::MIN_BPM, [this] {
+        setAutoBpm(false);
+        m_bpmTap.triggerBeat();
+    });
 }
 
 void MainController::setBPM(float value)
 {
-    setAutoBpm(false);
-    m_bpmTap.setBpm(value);
+    changeAsStep(tr("tempo"), 0, [&] {
+        setAutoBpm(false);
+        m_bpmTap.setBpm(value);
+    });
 }
 
 void MainController::activateBPM()
 {
     m_bpm.resetCache();
-    m_bpmTap.reset();
+    // the waveform needs the detection as well, but it doesn't replace a manual tempo:
+    if (m_autoBpm) m_bpmTap.reset();
     m_bpmUpdatetimer.start(1000.0 / BPM_UPDATE_RATE);
 }
 
@@ -302,6 +344,15 @@ void MainController::setOscEnabled(bool value) {
 	}
 	m_osc.setEnabled(value); emit settingsChanged();
 	m_osc.sendMessage(QString("/s2l/out/enabled=").append(value ? "1" : "0"), true);
+	// (this doesn't belong to the preset, so it isn't marked as changed)
+	if (!m_replacingPreset) m_undoHistory.change(getUndoValues(), value ? tr("Output on") : tr("Output off"), 0);
+}
+
+void MainController::setAllMuted(bool mute)
+{
+	changeAsStep(mute ? tr("Mute all") : tr("Unmute all"), 0, [&] {
+		for (const auto& trigger : getNamedTriggers()) trigger.second->setMute(mute);
+	});
 }
 
 // enable or disables bpm detection
@@ -521,6 +572,9 @@ void MainController::loadPreset(const QString &constFileName, bool createIfNotEx
 	// do not restore anything if the format is not valid (or the file is new):
 	if (!settingsFormatIsValid(settings)) return;
 
+	m_undoHistory.change(getUndoValues());  // i.e. a tapped tempo
+	m_replacingPreset = true;
+
 	// restore all general, not independent settings from the preset file:
 	setDecibelConversion(settings.value("dbConversion").toBool());
 	setFftGain(settings.value("fftGain").toReal());
@@ -592,6 +646,10 @@ void MainController::loadPreset(const QString &constFileName, bool createIfNotEx
     emit m_highController->muteChanged();
     emit m_envelopeController->muteChanged();
     emit m_silenceController->muteChanged();
+
+	m_replacingPreset = false;
+	rememberSavedPreset();
+	m_undoHistory.addStep(PresetState{getUndoValues(), m_currentPresetFilename}, tr("loading a preset"));
 }
 
 bool MainController::savePresetAs(const QString &constFileName, bool isAutosave)
@@ -650,9 +708,11 @@ bool MainController::savePresetAs(const QString &constFileName, bool isAutosave)
 	}
 
 	if (!isAutosave) {
+		m_undoHistory.renameFile(m_currentPresetFilename, fileName);
 		// this is now the loaded preset, update the preset name:
 		m_currentPresetFilename = fileName; emit presetNameChanged();
 		m_presetChangedButNotSaved = false; emit presetChangedButNotSavedChanged();
+		rememberSavedPreset();
 	}
 	return true;
 }
@@ -737,6 +797,9 @@ void MainController::restorePreset()
 
 void MainController::resetPreset()
 {
+	m_undoHistory.change(getUndoValues());
+	m_replacingPreset = true;
+
 	// reset all values to default:
 	setFftGain(1.0);
 	setFftCompression(1.0);
@@ -767,6 +830,10 @@ void MainController::resetPreset()
 	// clear currentPresetFilename:
 	m_currentPresetFilename = ""; emit presetNameChanged();
 	m_presetChangedButNotSaved = false; emit presetChangedButNotSavedChanged();
+
+	m_replacingPreset = false;
+	rememberSavedPreset();
+	m_undoHistory.addStep(PresetState{getUndoValues(), m_currentPresetFilename}, tr("resetting"));
 }
 
 void MainController::deletePreset(const QString &fileName)
@@ -774,9 +841,12 @@ void MainController::deletePreset(const QString &fileName)
 	QFile file(fileName);
 	// delete the file:
 	if (file.exists() && !file.remove()) return;
+	m_undoHistory.renameFile(fileName, "");
+	m_savedPresets.remove(fileName);
 
 	// the triggers may be in use, so they stay as they are if this preset is loaded, but they are not saved anymore:
 	if (m_currentPresetFilename == fileName) {
+		m_savedPresets.remove("");
 		m_currentPresetFilename = ""; emit presetNameChanged();
 		m_presetChangedButNotSaved = true; emit presetChangedButNotSavedChanged();
 	}
@@ -793,8 +863,139 @@ QString MainController::getPresetName() const
 	return QFileInfo(m_currentPresetFilename).baseName();
 }
 
+QVector<QPair<QString, TriggerGuiController*>> MainController::getNamedTriggers() const
+{
+	return {{"bass", m_bassController}, {"loMid", m_loMidController}, {"hiMid", m_hiMidController},
+			{"high", m_highController}, {"envelope", m_envelopeController}, {"silence", m_silenceController}};
+}
+
+QVariantMap MainController::getPresetValues() const
+{
+	QVariantMap values{
+		{"dbConversion", getDecibelConversion()},
+		{"agcEnabled", getAgcEnabled()},
+		{"fftGain", getAgcEnabled() ? QVariant() : getFftGain()},  // Auto Gain changes it all the time
+		{"fftCompression", getFftCompression()},
+		{"consoleType", getConsoleType()},
+		{"lowSoloMode", getLowSoloMode()},
+		{"autoBpm", getAutoBpm()},
+		{"waveformVisible", m_waveformVisible},
+		{"tappedBpm", m_bpmTap.getBpm()},
+		{"minBpm", m_bpm.getMinBPM()},
+		{"bpmCommands", m_bpmOSC.getCommands()},
+		{"bpmMute", m_bpmOSC.getBPMMute()}};
+	for (const auto& trigger : getNamedTriggers()) {
+		const QVariantMap state = trigger.second->getState();
+		for (auto i = state.begin(); i != state.end(); ++i) values[trigger.first + '/' + i.key()] = i.value();
+	}
+	return values;
+}
+
+QVariantMap MainController::getUndoValues() const
+{
+	QVariantMap values = getPresetValues();
+	values["outputEnabled"] = getOscEnabled();
+	return values;
+}
+
+void MainController::changeAsStep(const QString& name, int mergeTime, const std::function<void()>& change)
+{
+	m_groupingChanges = true;
+	change();
+	m_groupingChanges = false;
+	m_undoHistory.change(getUndoValues(), name, mergeTime);
+}
+
+void MainController::setPresetValues(const QVariantMap& values)
+{
+	const QVariantMap current = getPresetValues();
+	auto isNew = [&](const char* key) { return values[key] != current[key]; };
+	if (isNew("dbConversion")) setDecibelConversion(values["dbConversion"].toBool());
+	if (isNew("agcEnabled")) setAgcEnabled(values["agcEnabled"].toBool());
+	if (isNew("fftGain") && !values["fftGain"].isNull()) setFftGain(values["fftGain"].toReal());
+	if (isNew("fftCompression")) setFftCompression(values["fftCompression"].toReal());
+	if (isNew("consoleType")) setConsoleType(values["consoleType"].toString());
+	if (isNew("lowSoloMode")) setLowSoloMode(values["lowSoloMode"].toBool());
+
+	// the mute state comes first and the tempo is only stored, so nothing is sent:
+	if (isNew("bpmMute")) { m_bpmOSC.setBPMMute(values["bpmMute"].toBool()); emit bpmMuteChanged(); }
+	if (isNew("bpmCommands")) setBPMOscCommands(values["bpmCommands"].toStringList());
+	if (isNew("autoBpm")) setAutoBpm(values["autoBpm"].toBool());
+	if (isNew("waveformVisible")) setWaveformVisible(values["waveformVisible"].toBool());
+	m_bpmTap.restoreBpm(values["tappedBpm"].toFloat());
+	if (isNew("minBpm")) setMinBPM(values["minBpm"].toInt());  // this moves the tapped tempo into the range
+
+	for (const auto& trigger : getNamedTriggers()) {
+		QVariantMap state;
+		for (auto i = values.begin(); i != values.end(); ++i) {
+			if (i.key().startsWith(trigger.first + '/')) state[i.key().mid(trigger.first.size() + 1)] = i.value();
+		}
+		trigger.second->setState(state);
+	}
+}
+
+void MainController::applyPresetState(const PresetState& state)
+{
+	const QVariantMap before = getUndoValues();
+	const bool output = state.values["outputEnabled"].toBool();
+	m_replacingPreset = true;
+	// what is on has to be released with the current messages, and the output is only switched on if all is restored:
+	if (!output && getOscEnabled()) setOscEnabled(false);
+	setPresetValues(state.values);
+	if (output && !getOscEnabled()) setOscEnabled(true);
+	m_replacingPreset = false;
+	m_undoHistory.setCurrentValues(getUndoValues());
+
+	// a restored manual tempo is sent like a new one, otherwise the console would keep the tempo that was undone:
+	QStringList changedKeys;
+	for (auto i = before.begin(); i != before.end(); ++i) {
+		if (state.values[i.key()] != i.value()) changedKeys << i.key();
+	}
+	const bool onlyTempo = !changedKeys.isEmpty() && std::all_of(changedKeys.begin(), changedKeys.end(),
+			[](const QString& key) { return key == "autoBpm" || key == "tappedBpm"; });
+	if (onlyTempo && getBPMManual()) m_bpmOSC.transmitBPM(m_bpmTap.getBpm());
+
+	QVariantMap values = getPresetValues();
+
+	if (m_currentPresetFilename != state.fileName) {
+		m_currentPresetFilename = state.fileName; emit presetNameChanged();
+		m_osc.sendMessage("/s2l/out/active_preset", getPresetName(), true);
+	}
+	// is this what the file contains?
+	QVariantMap saved = m_savedPresets.value(state.fileName);
+	saved.remove("tappedBpm");  // tapping isn't a change of the preset
+	values.remove("tappedBpm");
+	m_presetChangedButNotSaved = (saved != values); emit presetChangedButNotSavedChanged();
+	scheduleAutosave();
+}
+
+// Lets a text field that is being edited undo its own changes. Returns false if there is none.
+static bool forwardToTextField(const char* method)
+{
+	QObject* focus = QGuiApplication::focusObject();
+	if (!focus || !focus->property("cursorPosition").isValid() || focus->property("readOnly").toBool()) return false;
+	QMetaObject::invokeMethod(focus, method);
+	return true;
+}
+
+void MainController::undo()
+{
+	if (forwardToTextField("undo")) return;
+	m_undoHistory.change(getUndoValues());
+	if (m_undoHistory.canUndo()) applyPresetState(m_undoHistory.undo());
+}
+
+void MainController::redo()
+{
+	if (forwardToTextField("redo")) return;
+	m_undoHistory.change(getUndoValues());
+	if (m_undoHistory.canRedo()) applyPresetState(m_undoHistory.redo());
+}
+
 void MainController::onPresetChanged()
 {
+	if (m_replacingPreset) return;
+	if (!m_groupingChanges) m_undoHistory.change(getUndoValues());
 	if (!m_presetChangedButNotSaved) {
 		m_presetChangedButNotSaved = true;
 		emit presetChangedButNotSavedChanged();
@@ -813,6 +1014,11 @@ void MainController::openDialog(const QString &qmlDialogFile, QString propertyNa
 		// dialog is open
 		QObject* dialog = m_dialogs[qmlDialogFile];
 		if (dialog && dialog->property("visible").toBool()) {
+			if (dialog->metaObject()->indexOfMethod("request(QVariant)") >= 0) {
+				// it can switch to something else by itself, and asks if there are changes:
+				QMetaObject::invokeMethod(dialog, "request", Q_ARG(QVariant, propertyValue));
+				return;
+			}
 			if (propertyName.isEmpty() || dialog->property(propertyName.toLatin1()) == propertyValue) {
 				dialog->setProperty("visible", false);
 				dialog->setProperty("visible", true);
@@ -836,6 +1042,8 @@ void MainController::openDialog(const QString &qmlDialogFile, QString propertyNa
 		dialog->setProperty(propertyName.toLatin1(), propertyValue);
 	}
 	component->completeCreate();
+	// keeps it in front of the main window:
+	if (auto* window = qobject_cast<QQuickWindow*>(dialog)) window->setTransientParent(getMainWindow());
 	QMetaObject::invokeMethod(dialog, "open");
 	m_dialogs[qmlDialogFile] = dialog;
 }
@@ -894,6 +1102,30 @@ void MainController::dialogIsClosed(QObject *dialog)
 	// delete dialog object:
 	// FIXME: assertion error when deleting dialog
 	dialog->deleteLater();
+}
+
+QPoint MainController::getPositionBeside(QQuickItem* column, QQuickItem* row, int width, int height) const
+{
+	if (!column || !row || !column->window()) return QPoint();
+	const int gap = 8;
+	QQuickWindow* window = column->window();
+	const QRect screen = window->screen()->availableGeometry();
+	const QRect inside = QRect(window->mapToGlobal(QPoint(0, 0)), window->size()) & screen;
+	const int left = window->mapToGlobal(column->mapToScene(QPointF(0, 0)).toPoint()).x();
+	const int right = window->mapToGlobal(column->mapToScene(QPointF(column->width(), 0)).toPoint()).x();
+	const int atRight = right + gap, atLeft = left - gap - width;
+	// preferably over the main window, otherwise anywhere on the screen:
+	int x = atRight;
+	for (const QRect& area : {inside, screen}) {
+		if (atRight + width <= area.right() + 1) { x = atRight; break; }
+		if (atLeft >= area.left()) { x = atLeft; break; }
+	}
+	int y = window->mapToGlobal(row->mapToScene(QPointF(0, 0)).toPoint()).y() - gap - height;
+	// the title bar has to be on the screen as well:
+	const int titleBar = 30;
+	x = qMax(screen.left(), qMin(x, screen.right() + 1 - width));
+	y = qMax(screen.top() + titleBar, qMin(y, screen.bottom() + 1 - height));
+	return QPoint(x, y);
 }
 
 void MainController::setPropertyWithoutChangingBindings(const QVariant &item, QString name, QVariant value)

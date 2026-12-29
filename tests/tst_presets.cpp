@@ -107,6 +107,250 @@ private slots:
 		QVERIFY(!marks([&] { c().resetPreset(); }));
 	}
 
+	// quick changes of the same setting are one step, other changes are separate
+	void undoSteps()
+	{
+		auto* bass = c().m_bassController;
+		QVERIFY(!c().getCanUndo() && !c().getCanRedo());
+		c().undo();  // does nothing
+		for (double value : {0.6, 0.7, 0.8}) bass->setThreshold(value);
+		bass->setMidFreq(200);
+		c().setLowSoloMode(true);
+		QCOMPARE(c().getUndoName(), QString("Lowest band wins"));
+		c().undo();
+		QVERIFY(!c().getLowSoloMode());
+		QCOMPARE(c().getUndoName(), QString("Bass frequency"));
+		QCOMPARE(c().getRedoName(), QString("Lowest band wins"));
+		c().undo();
+		QCOMPARE(bass->getMidFreq(), 80);
+		QCOMPARE(bass->getThreshold(), 0.8);
+		c().undo();
+		QCOMPARE(bass->getThreshold(), 0.5);
+		QVERIFY(!c().getCanUndo());
+		c().redo();
+		c().redo();
+		QCOMPARE(bass->getThreshold(), 0.8);
+		QCOMPARE(bass->getMidFreq(), 200);
+		QVERIFY(c().getCanRedo());
+		bass->setWidth(0.3);  // another change
+		QVERIFY(!c().getCanRedo());
+		QCOMPARE(bass->getMidFreq(), 200);
+
+		// Auto Gain changes the gain all the time, this is not a change by the user:
+		c().setAgcEnabled(false);
+		c().setFftGain(3);
+		QTest::qWait(800);
+		c().setAgcEnabled(true);
+		TestAccess::gain(c(), 1.7);
+		c().setDecibelConversion(true);
+		c().undo();
+		QCOMPARE(float(c().getFftGain()), 1.7f);
+		c().undo();
+		QVERIFY(!c().getAgcEnabled());
+		QCOMPARE(c().getFftGain(), 3.0);
+	}
+
+	// the console type and the waveform are left as they are
+	void undoKeepsConsoleType()
+	{
+		c().m_bassController->setThreshold(0.7);
+		c().setConsoleType("Hog 4");
+		c().setWaveformVisible(!c().getWaveformVisible());
+		const bool waveform = c().getWaveformVisible();
+		QCOMPARE(c().getUndoName(), QString("Bass threshold"));
+		c().undo();
+		QCOMPARE(c().m_bassController->getThreshold(), 0.5);
+		QCOMPARE(c().getConsoleType(), QString("Hog 4"));
+		QCOMPARE(c().getWaveformVisible(), waveform);
+	}
+
+	void undoMute()
+	{
+		auto* bass = c().m_bassController;
+		auto* high = c().m_highController;
+		bass->toggleMute();
+		bass->toggleMute();  // quickly, but still two steps
+		QCOMPARE(c().getUndoName(), QString("Bass mute"));
+		c().undo();
+		QVERIFY(bass->getMute());
+		c().undo();
+		QVERIFY(!bass->getMute() && !c().getCanUndo());
+
+		// Mute all is one step, and undo keeps what was muted before:
+		high->toggleMute();
+		c().setAllMuted(true);
+		QVERIFY(bass->getMute() && c().m_silenceController->getMute());
+		QCOMPARE(c().getUndoName(), QString("Mute all"));
+		c().undo();
+		QVERIFY(!bass->getMute() && !c().m_silenceController->getMute() && high->getMute());
+		c().redo();
+		QVERIFY(bass->getMute() && high->getMute());
+		c().setAllMuted(false);
+		QCOMPARE(c().getUndoName(), QString("Unmute all"));
+		c().undo();
+		QVERIFY(bass->getMute() && high->getMute());
+
+		c().toggleBPMMute();
+		QCOMPARE(c().getUndoName(), QString("BPM mute"));
+		c().undo();
+		QVERIFY(!c().getBPMMute());
+	}
+
+	// the output is a step, but not a change of the preset
+	void undoOutput()
+	{
+		c().setOscEnabled(false);
+		QCOMPARE(c().getUndoName(), QString("Output off"));
+		QVERIFY(!c().getPresetChangedButNotSaved());
+		c().undo();
+		QVERIFY(c().getOscEnabled());
+		QCOMPARE(c().getRedoName(), QString("Output off"));
+		QVERIFY(!c().getPresetChangedButNotSaved());
+		c().redo();
+		QVERIFY(!c().getOscEnabled());
+		c().setOscEnabled(true);
+		QCOMPARE(c().getUndoName(), QString("Output on"));
+		c().undo();
+		QVERIFY(!c().getOscEnabled());
+	}
+
+	// tapping switches Auto BPM off, undo switches it on again
+	void undoTapTempo_data()
+	{
+		QTest::addColumn<bool>("waveform");  // the detection is always running with it
+		QTest::newRow("with waveform") << true;
+		QTest::newRow("without waveform") << false;
+	}
+	void undoTapTempo()
+	{
+		QFETCH(bool, waveform);
+		c().setWaveformVisible(waveform);
+		c().setBPMOscCommands({"/t/bpm=<BPM>"});
+		c().setAutoBpm(true);
+		m_app->sent();
+		auto tap = [&](int ms) { c().triggerBeat(); QTest::qWait(ms); c().triggerBeat(); QTest::qWait(ms); c().triggerBeat(); };
+		tap(800);  // longer than the time that merges other changes
+		const float first = TestAccess::tappedBpm(c());
+		QVERIFY(first > 60 && !c().getAutoBpm());
+		QCOMPARE(c().getUndoName(), QString("tap tempo"));
+		m_app->sent();
+		c().undo();
+		QVERIFY(c().getAutoBpm() && c().getBPMActive());
+		QCOMPARE(m_app->sent(), QStringList());  // the detection sends its own
+		QCOMPARE(c().getUndoName(), QString("Auto BPM"));
+		c().redo();
+		QVERIFY(!c().getAutoBpm());
+		QCOMPARE(TestAccess::tappedBpm(c()), first);
+		QCOMPARE(m_app->sent(), QStringList({"/t/bpm=0" + QString::number(qRound(first))}));
+
+		// a typed tempo is another step, undo brings the tapped one back and sends it:
+		c().setBPM(140);
+		QCOMPARE(c().getUndoName(), QString("tempo"));
+		m_app->sent();
+		c().undo();
+		QVERIFY(!c().getAutoBpm());
+		QCOMPARE(TestAccess::tappedBpm(c()), first);
+		QCOMPARE(m_app->sent(), QStringList({"/t/bpm=0" + QString::number(qRound(first))}));
+
+		// ticking Auto BPM is undone to the manual value:
+		c().redo();
+		c().setAutoBpm(true);
+		c().undo();
+		QVERIFY(!c().getAutoBpm());
+		QCOMPARE(TestAccess::tappedBpm(c()), 140.f);
+
+		// a muted tempo is restored, but not sent:
+		c().toggleBPMMute();
+		c().setBPM(90);
+		m_app->sent();
+		c().undo();
+		QCOMPARE(TestAccess::tappedBpm(c()), 140.f);
+		QCOMPARE(m_app->sent(), QStringList());
+	}
+
+	// showing the waveform starts the detection, but a manual tempo stays
+	void waveformKeepsManualTempo()
+	{
+		c().setWaveformVisible(false);
+		c().setBPM(140);
+		c().setWaveformVisible(true);
+		QCOMPARE(TestAccess::tappedBpm(c()), 140.f);
+		c().setLiveView(false);
+		c().setLiveView(true);
+		QCOMPARE(c().getBPM(), 140.f);
+		QCOMPARE(c().getUndoName(), QString("tempo"));
+	}
+
+	// the name has to follow, otherwise Save would write into the wrong file
+	void undoLoading()
+	{
+		auto* bass = c().m_bassController;
+		const QString a = m_app->path("a.s2l"), b = m_app->path("b.s2l");
+		c().setBPMOscCommands({"/t/bpm=<BPM>"});
+		TestAccess::setTappedBpm(c(), 100);
+		bass->setThreshold(0.6);
+		bass->setOscMessages("/t/a_on", "/t/a_off", "", 0, 1, "A");
+		QVERIFY(c().savePresetAs(a));
+		bass->setThreshold(0.7);
+		bass->setMute(true);
+		TestAccess::setTappedBpm(c(), 120);
+		c().setConsoleType("Hog 4");
+		bass->setOscMessages("/t/b_on", "/t/b_off", "", 0, 1, "B");
+		QVERIFY(c().savePresetAs(b));
+		c().loadPreset(a);
+		QCOMPARE(bass->getThreshold(), 0.6);
+		QCOMPARE(c().getUndoName(), QString("loading a preset"));
+		m_app->sent();
+
+		c().undo();
+		QCOMPARE(c().getPresetName(), QString("b"));
+		QVERIFY(!c().getPresetChangedButNotSaved());
+		QCOMPARE(bass->getThreshold(), 0.7);
+		QCOMPARE(bass->getOnMessage(), QString("/t/b_on"));
+		QVERIFY(bass->getMute());
+		QCOMPARE(c().getConsoleType(), QString("Hog 4"));
+		QCOMPARE(TestAccess::tappedBpm(c()), 120.f);
+		QCOMPARE(m_app->sent(), QStringList());  // no tempo and no message of a trigger
+
+		// what was changed before saving is not what the file contains:
+		c().undo();
+		QCOMPARE(c().getPresetName(), QString("b"));
+		QVERIFY(c().getPresetChangedButNotSaved());
+		c().redo();
+		QVERIFY(!c().getPresetChangedButNotSaved());
+		c().redo();
+		QCOMPARE(c().getPresetName(), QString("a"));
+		QCOMPARE(bass->getThreshold(), 0.6);
+		QVERIFY(!c().getPresetChangedButNotSaved());
+
+		// a deleted file is not used again:
+		c().deletePreset(b);
+		c().undo();
+		QVERIFY(c().getPresetName().isEmpty());
+		QVERIFY(c().getPresetChangedButNotSaved());
+
+		c().resetPreset();
+		QCOMPARE(bass->getThreshold(), 0.5);
+		c().undo();
+		QCOMPARE(bass->getThreshold(), 0.7);
+		QCOMPARE(bass->getOnMessage(), QString("/t/b_on"));
+	}
+
+	// the range moves a tapped tempo, undo moves it back without sending it
+	void undoRange()
+	{
+		c().setBPMOscCommands({"/t/bpm=<BPM>"});
+		c().setBPM(80);
+		m_app->sent();
+		c().setMinBPM(150);
+		QCOMPARE(TestAccess::tappedBpm(c()), 160.f);
+		m_app->sent();
+		c().undo();
+		QCOMPARE(c().getMinBPM(), 75);
+		QCOMPARE(TestAccess::tappedBpm(c()), 80.f);
+		QCOMPARE(m_app->sent(), QStringList());
+	}
+
 	void saveToInvalidFolder()
 	{
 		QFile file(m_app->path("file"));  // a file can't be used as a folder

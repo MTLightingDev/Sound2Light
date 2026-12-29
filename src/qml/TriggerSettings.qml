@@ -32,6 +32,7 @@ Item {
 	property color color: "darkblue"
 	property bool detailsVisible: false
 	property bool isBandpass: true
+	readonly property Item sendsItem: sendsButton  // the message window opens above it
 
 	TriggerLight {
 		id: light
@@ -129,11 +130,13 @@ Item {
 					height: 30
 					minimumValue: 20
 					maximumValue: 22050
-					stepSize: 20
+					stepSize: 1
+					stepFactor: 0.05
+					defaultValue: triggerController.defaults.midFreq
 					suffix: " Hz"
 					value: isBandpass ? triggerController.midFreq : 100
-				label: triggerName + " Frequency"
-				help: "Centre of the band"
+					label: triggerName + " Frequency"
+					help: "Centre of the band"
 					onValueChanged: if (triggerController.midFreq !== value) triggerController.midFreq = value
 					visible: isBandpass
 				}
@@ -145,10 +148,11 @@ Item {
 					maximumValue: 10
 					decimals: 1
 					stepSize: 0.1
+					defaultValue: triggerController.defaults.width * 10
 					value: isBandpass ? triggerController.width * 10 : 0.5
-				label: triggerName + " Width"
-				help: "Width of the band in octaves"
-					onValueChanged: if (Math.abs(triggerController.width - value / 10) > 0.01) triggerController.width = value / 10
+					label: triggerName + " Width"
+					help: "Width of the band in octaves"
+					onValueChanged: if (Math.abs(triggerController.width - value / 10) > 0.001) triggerController.width = value / 10
 					visible: isBandpass
 				}
 			}
@@ -163,6 +167,7 @@ Item {
 				stepSize: 0.1
 				decimals: 2
 				suffix: " s"
+				defaultValue: triggerController.defaults.onDelay
 				value: triggerController.onDelay
 				label: triggerName + " On Delay"
 				help: "How long the level must stay above the threshold before the trigger switches on"
@@ -177,6 +182,7 @@ Item {
 				stepSize: 0.1
 				decimals: 2
 				suffix: " s"
+				defaultValue: triggerController.defaults.offDelay
 				value: triggerController.offDelay
 				label: triggerName + " Off Delay"
 				help: "How long the level must stay below the threshold before the trigger switches off"
@@ -192,6 +198,7 @@ Item {
 				decimals: 2
 				suffix: " s"
 				textReplacement: (value <= 0.0) ? "Off" : ""
+				defaultValue: triggerController.defaults.maxHold
 				value: triggerController.maxHold
 				label: triggerName + " Max on time"
 				help: "The longest time the trigger stays on"
@@ -209,7 +216,7 @@ Item {
 			height: 44
 			tooltip: "Choose what " + triggerName + " sends"
 			Accessible.name: triggerName + " sends: " + target + ", " + mode
-			onClicked: controller.openDialog("qrc:/qml/OscMessageDialog.qml", "triggerController", root.triggerController)
+			onClicked: controller.openDialog("qrc:/qml/OscMessageDialog.qml", "trigger", root)
 
 			function update() {
 				var level = triggerController.getLevelMessage()

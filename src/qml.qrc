@@ -35,6 +35,7 @@
         <file>qml/style/DarkTabView.qml</file>
         <file>qml/style/DarkTextField.qml</file>
         <file>qml/style/GreyText.qml</file>
+        <file>qml/style/EscapeToClose.qml</file>
         <file>qml/style/HelpTip.qml</file>
         <file>qml/style/LinkText.qml</file>
         <file>qml/style/SliderWithIndicator.qml</file>

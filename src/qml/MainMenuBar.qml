@@ -91,6 +91,25 @@ DarkMenuBar {
 	}
 
 	Menu {
+		title: "&Edit"
+		onAboutToShow: root.menuIsOpen = true
+		onAboutToHide: root.menuIsOpen = false
+
+		MenuItem {
+			text: "&Undo" + (controller.undoName ? " " + controller.undoName : "")
+			shortcut: StandardKey.Undo
+			enabled: controller.canUndo
+			onTriggered: controller.undo()
+		}
+		MenuItem {
+			text: "&Redo" + (controller.redoName ? " " + controller.redoName : "")
+			shortcut: Qt.platform.os === "windows" ? "Ctrl+Y" : "Ctrl+Shift+Z"
+			enabled: controller.canRedo
+			onTriggered: controller.redo()
+		}
+	}
+
+	Menu {
 		title: "&View"
 		onAboutToShow: root.menuIsOpen = true
 		onAboutToHide: root.menuIsOpen = false

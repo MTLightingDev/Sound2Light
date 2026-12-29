@@ -56,7 +56,7 @@ public:
 
     void setMinBPM(int value); // Sets the minimum bpm of the range
 
-    int getMinBPM() { return m_minBPM; } // Returns the minium bpm of the range
+    int getMinBPM() const { return m_minBPM; } // Returns the minium bpm of the range
 
     void setTransmitBpm(bool value) { m_transmitBpm = value; }
 

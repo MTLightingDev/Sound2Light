@@ -33,6 +33,7 @@ TriggerFilter::TriggerFilter(OSCNetworkManager* osc, TriggerOscParameters& oscPa
 	, m_maxHold(0.0)
 	, m_outputIsActive(false)
 	, m_pendingOffMessage()
+	, m_skipOffMessage(false)
 	, m_osc(osc)
 	, m_oscParameters(oscParameters)
 {
@@ -55,6 +56,12 @@ void TriggerFilter::releaseOutput()
 	if (m_pendingOffMessage.isEmpty()) return;
 	m_osc->sendMessage(m_pendingOffMessage);
 	m_pendingOffMessage.clear();
+}
+
+void TriggerFilter::releaseForNewTarget()
+{
+	releaseOutput();
+	m_skipOffMessage = m_outputIsActive;
 }
 
 void TriggerFilter::triggerOn()
@@ -89,6 +96,7 @@ void TriggerFilter::triggerOff()
 
 void TriggerFilter::sendOnSignal()
 {
+	m_skipOffMessage = false;
 	QString message = m_oscParameters.getOnMessage();
 	if (!message.isEmpty() && !m_mute) {
 		m_osc->sendMessage(message);
@@ -102,7 +110,7 @@ void TriggerFilter::sendOffSignal()
 {
 	if (!m_pendingOffMessage.isEmpty()) {
 		releaseOutput();
-	} else {
+	} else if (!m_skipOffMessage) {
 		QString message = m_oscParameters.getOffMessage();
 		if (!message.isEmpty() && !m_mute) m_osc->sendMessage(message);
 	}

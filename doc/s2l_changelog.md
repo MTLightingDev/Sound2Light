@@ -15,7 +15,19 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 
 - **Finding consoles:** the console window lists the Eos family consoles on your network, so you can click one instead of typing its address. It also finds the protocol and ports that work, TCP first, even if the UDP ports are swapped.
 
+- **Undo and Redo** for triggers, messages, gain, tempo, muting, the output and loading a preset, in the bar at the top and in the new **Edit** menu (Ctrl/Cmd + Z).
+
+- **The message window** opens beside its trigger and stays open. Click another trigger to switch to it, and use the main window at the same time, also on Windows. Changes are used when you click **Apply**, and the window asks before it closes or switches without them.
+
+- **Numbers can be edited directly:** type them, or use the arrow keys, the mouse wheel or the − and + buttons. A double click sets the default. The keypad still opens on a touchscreen, or if you hold the mouse button.
+
+- **Bands in the spectrum** have handles at the sides to change their width, and show their values while you drag.
+
 - **Tooltips** explain most controls, and more controls have names for screen readers.
+
+**Changed keys**
+
+- **Escape** now closes a window or cancels an entry. To switch **Auto BPM** on or off, press **Ctrl/Cmd + B** instead.
 
 **Improvements**
 
@@ -28,6 +40,10 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 - **Changes** are saved after a few seconds, so a crash or power failure no longer loses them.
 
 - **A lost TCP connection** is shown at once. Before, the display could stay at "connected".
+
+- **Assigning another message** to a trigger that is on switches the old target off at once. The new target never gets an *Off* message without an *On* message before.
+
+- **A tapped or typed tempo** is kept when you switch on the waveform or Live View.
 
 - **Deleting the loaded preset** no longer resets the triggers.
 

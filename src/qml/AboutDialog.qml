@@ -36,6 +36,7 @@ Dialog {
 		implicitHeight: 540
 
 		DarkBlueStripedBackground {}
+		EscapeToClose { target: dialog }
 
 		// ------------------------ Top Area with Text and Logo ----------------
 		Column {

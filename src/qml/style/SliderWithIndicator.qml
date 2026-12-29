@@ -34,6 +34,7 @@ Slider {
 	property bool ready: false
 	updateValueWhileDragging: ready
 	Component.onCompleted: ready = true
+	onPressedChanged: controller.setDragging(pressed)  // a single step for undo
 	orientation: Qt.Vertical
 	minimumValue: 0.0
 	maximumValue: 1.0

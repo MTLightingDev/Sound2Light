@@ -81,6 +81,59 @@ private slots:
 		QCOMPARE(m_app->sent(), QStringList({"/t/on", "/t/off"}));
 	}
 
+	// undo releases what is on, and must not send the off message (maybe a cue) of a target that was never switched on
+	void undoTargetWhileOn()
+	{
+		auto* controller = c().m_bassController;
+		controller->setOscMessages("/t/old_on", "/t/old_off", "", 0, 1, "old");
+		QTest::qWait(800);  // the next change is another step
+		controller->setOscMessages("/t/new_on", "/t/new_off", "", 0, 1, "new");
+		on();
+		c().undo();
+		QCOMPARE(m_app->sent(), QStringList({"/t/new_on", "/t/new_off"}));
+		off();
+		QCOMPARE(m_app->sent(), QStringList());
+		on(); off();
+		QCOMPARE(m_app->sent(), QStringList({"/t/old_on", "/t/old_off"}));
+	}
+
+	// the message window can be used while the music is playing
+	void changeTargetWhileOn()
+	{
+		auto* controller = c().m_bassController;
+		on();
+		controller->setOscMessages("/t/new_on", "/t/new_off", "", 0, 1, "new");
+		QCOMPARE(m_app->sent(), QStringList({"/t/on", "/t/off"}));
+		off();
+		QCOMPARE(m_app->sent(), QStringList());
+		on();
+		controller->setOscMessages("/t/new_on", "/t/new_off", "", 0, 1, "other name");  // the same target stays on
+		QCOMPARE(m_app->sent(), QStringList({"/t/new_on"}));
+		off();
+		QCOMPARE(m_app->sent(), QStringList({"/t/new_off"}));
+	}
+
+	// undo can mute or switch off again, which releases what is on
+	void undoWhileOn()
+	{
+		bass().setMute(true);
+		c().m_loMidController->setThreshold(0.6);  // makes the mute state known to undo
+		c().m_bassController->setMute(false);
+		on();
+		c().undo();
+		QVERIFY(bass().getMute());
+		QCOMPARE(m_app->sent(), QStringList({"/t/on", "/t/off"}));
+
+		off();
+		c().m_bassController->setMute(false);
+		c().setOscEnabled(false);
+		c().setOscEnabled(true);
+		on();
+		c().undo();
+		QVERIFY(!c().getOscEnabled());
+		QCOMPARE(m_app->sent(), QStringList({"/t/on", "/t/off"}));
+	}
+
 	void disableOutputWhileOn()
 	{
 		on();

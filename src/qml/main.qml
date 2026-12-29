@@ -53,7 +53,7 @@ ApplicationWindow {
         id: bpmToggleAction
         enabled: !mainMenuBar.menuIsOpen
         text: controller.autoBpm ? "Disable BPM" : "Enable BPM"
-        shortcut: "Escape"
+        shortcut: "Ctrl+B"  // the Command key on macOS
         onTriggered: controller.autoBpm = !controller.autoBpm
     }
 

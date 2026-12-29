@@ -47,6 +47,8 @@ struct TestAccess
 	static void setModified(MainController& c, bool value) { c.m_presetChangedButNotSaved = value; }
 	static void setTappedBpm(MainController& c, float value) { c.m_bpmTap.restoreBpm(value); }
 	static float tappedBpm(MainController& c) { return c.m_bpmTap.getBpm(); }
+	static void gain(MainController& c, qreal value) { c.m_fft.getScaledSpectrum().setGain(value); }  // like Auto Gain
+	static bool autosaveIsScheduled(MainController& c) { return c.m_autosaveTimer.isActive(); }
 	static bool bpmTimerIsActive(MainController& c) { return c.m_bpmUpdatetimer.isActive(); }
 
 	static void setInputName(MainController& c, const QString& name)
@@ -156,6 +158,15 @@ inline QQuickItem* findByType(QObject* dialog, const QString& type, const QStrin
 		return QString(i->metaObject()->className()).startsWith(type)
 				&& (text.isNull() || i->property("text").toString() == text);
 	});
+}
+
+// returns the column of a trigger in the main window, i.e. "Bass"
+inline QVariant triggerColumn(QQmlApplicationEngine& engine, const QString& name)
+{
+	auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+	return QVariant::fromValue<QObject*>(window ? findItem(window->contentItem(), [&](QQuickItem* i) {
+		return QString(i->metaObject()->className()).startsWith("TriggerSettings_") && i->property("triggerName").toString() == name;
+	}) : nullptr);
 }
 
 // Settings and presets of the installed app are never touched, and the microphone is never opened.

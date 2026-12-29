@@ -56,6 +56,7 @@ Grid {
 	// ----------------------- Spectrum Plot -----------------------
 	PlotItem {
 		id: plot
+		property QtObject front  // the band that was used last can be reached if bands overlap
 		width: parent.width - leftLegend.width
 		height: parent.height - bottomLegend.height
 		type: PlotItem.Spectrum
@@ -70,24 +71,36 @@ Grid {
 		BandpassPreviewInSpectrum {
 			anchors.fill: parent
 			bandpassController: bassController
+			triggerName: "Bass"
+			z: plot.front === bassController ? 1 : 0
+			onTouched: plot.front = bassController
 			color: Qt.rgba(1, 0.1, 0.1, 1)
 		}
 
 		BandpassPreviewInSpectrum {
 			anchors.fill: parent
 			bandpassController: loMidController
+			triggerName: "LoMid"
+			z: plot.front === loMidController ? 1 : 0
+			onTouched: plot.front = loMidController
 			color: Qt.rgba(1, 0.8, 0.1, 1)
 		}
 
 		BandpassPreviewInSpectrum {
 			anchors.fill: parent
 			bandpassController: hiMidController
+			triggerName: "HiMid"
+			z: plot.front === hiMidController ? 1 : 0
+			onTouched: plot.front = hiMidController
 			color: Qt.rgba(0.1, 1.0, 0.1, 1)
 		}
 
 		BandpassPreviewInSpectrum {
 			anchors.fill: parent
 			bandpassController: highController
+			triggerName: "High"
+			z: plot.front === highController ? 1 : 0
+			onTouched: plot.front = highController
 			color: Qt.rgba(0.1, 0.2, 1, 1)
 		}
 	}

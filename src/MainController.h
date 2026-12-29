@@ -30,6 +30,7 @@
 #include "ConsoleFinder.h"
 #include "ConnectionCheck.h"
 #include "OSCMapping.h"
+#include "UndoHistory.h"
 #include "versionInfo.h"
 
 #include <QObject>
@@ -38,6 +39,9 @@
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QFileInfo>
+#include <QHash>
+
+#include <functional>
 #include <QQmlComponent>
 #include <QUrl>
 #include <QGuiApplication>
@@ -82,6 +86,11 @@ class MainController : public QObject
 	Q_PROPERTY(QString presetName READ getPresetName NOTIFY presetNameChanged)
 	// this property indicates if the current preset has been changed but not stored yet:
 	Q_PROPERTY(bool presetChangedButNotSaved READ getPresetChangedButNotSaved NOTIFY presetChangedButNotSavedChanged)
+	// what can be undone or done again, i.e. "Bass threshold":
+	Q_PROPERTY(bool canUndo READ getCanUndo NOTIFY undoChanged)
+	Q_PROPERTY(bool canRedo READ getCanRedo NOTIFY undoChanged)
+	Q_PROPERTY(QString undoName READ getUndoName NOTIFY undoChanged)
+	Q_PROPERTY(QString redoName READ getRedoName NOTIFY undoChanged)
     // this property is used for the lowSoloMode checkbox:
     Q_PROPERTY(bool lowSoloMode READ getLowSoloMode WRITE setLowSoloMode NOTIFY lowSoloModeChanged)
 
@@ -104,6 +113,9 @@ public:
 	// initializes everything that has to be done after QML is loaded
 	void initAfterQmlIsLoaded();
 
+	// ends editing a number when something else is clicked, because buttons don't take the focus
+	bool eventFilter(QObject* object, QEvent* event) override;
+
 signals:
 	// emitted when the input device was changed
 	void inputChanged();
@@ -119,6 +131,9 @@ signals:
 
 	// emitted when presetChangedButNotSaved state changed
 	void presetChangedButNotSavedChanged();
+
+	// emitted when there is something else to undo or to do again
+	void undoChanged();
 
 	// emitted when the preset name changed
 	void presetNameChanged();
@@ -243,6 +258,23 @@ public slots:
 	void openLoadPresetDialog();
 
 
+	// ------------------- Undo --------------------------------
+
+	bool getCanUndo() const { return m_undoHistory.canUndo(); }
+	bool getCanRedo() const { return m_undoHistory.canRedo(); }
+	QString getUndoName() const { return m_undoHistory.undoName(); }
+	QString getRedoName() const { return m_undoHistory.redoName(); }
+
+	// undoes or repeats the last change of the preset settings, or of the text that is being edited
+	// - never sends a cue or macro, only what is needed to release a target that is replaced, muted or switched off
+	// - sends a tempo only if a tapped or typed one is restored by undoing just the tempo
+	void undo();
+	void redo();
+
+	// all changes between true and false are a single step for undo
+	void setDragging(bool dragging) { m_undoHistory.setDragging(dragging); }
+
+
 	// ------------------- Functions used by GUI -----------------------------
 
 	// returns the chosen consoleType as a string
@@ -292,6 +324,8 @@ public slots:
 
     // set/get bpm mute
     bool getBPMMute() { return m_bpmOSC.getBPMMute(); }
+    // mutes or unmutes the six triggers, as a single step for undo
+    void setAllMuted(bool mute);
     void toggleBPMMute() { m_bpmOSC.toggleBPMMute(); emit bpmMuteChanged(); emit presetChanged(); }
 
     // set/get the waveform visibility
@@ -399,6 +433,10 @@ public slots:
 	// removes dialog from openend dialogs list
 	void dialogIsClosed(QObject* object);
 
+	// returns the position on the screen for a window of this size beside a column of the main window, and above a row
+	// in it, so that the column and the whole row stay visible
+	QPoint getPositionBeside(QQuickItem* column, QQuickItem* row, int width, int height) const;
+
 	// returns if the CTRL key is pressed
 	bool controlIsPressed() const { return QGuiApplication::keyboardModifiers() & Qt::ControlModifier; }
 
@@ -417,6 +455,22 @@ public slots:
 	void enableOscLevelFeedback(bool value);
 
 private:
+	// ------------- used by undo and redo -------------
+	// returns the triggers with the names used in the preset file
+	QVector<QPair<QString, TriggerGuiController*>> getNamedTriggers() const;
+	// returns all settings that belong to a preset
+	QVariantMap getPresetValues() const;
+	// returns everything that can be undone: the settings of the preset, and if the output is on
+	QVariantMap getUndoValues() const;
+	// makes all changes done by the function a single step for undo, together with other changes of that name that
+	// follow within mergeTime in ms
+	void changeAsStep(const QString& name, int mergeTime, const std::function<void()>& change);
+	// applies the settings, but only the ones that are different
+	void setPresetValues(const QVariantMap& values);
+	void applyPresetState(const PresetState& state);
+	// remembers the current settings as the content of the preset file, to know if it was changed
+	void rememberSavedPreset() { m_savedPresets[m_currentPresetFilename] = getPresetValues(); }
+
 	// instantiates the trigger generators
 	void initializeGenerators();
 
@@ -463,7 +517,11 @@ protected:
 	QTimer						m_fftUpdateTimer;  // Timer used to trigger FFT update
 	QString						m_currentPresetFilename;  // file path and name of active preset
 	QTimer						m_autosaveTimer;  // Timer used to save the current state after a change
-	bool						m_presetChangedButNotSaved;  // true, if the preset has been changed but not saved yet
+	bool						m_presetChangedButNotSaved = false;  // true, if the preset has been changed but not saved yet
+	UndoHistory					m_undoHistory;  // previous states of the preset settings
+	bool						m_groupingChanges;  // true while changeAsStep() is running
+	bool						m_replacingPreset;  // true while many settings are replaced at once, these are not single changes
+	QHash<QString, QVariantMap>	m_savedPresets;  // settings that were saved in or loaded from a file (file name -> settings)
 	QMap<QString, QObject*>		m_dialogs;  // list of all open dialogs (QML-filename -> GUI element instance)
 	ConsoleFinder				m_consoleFinder;  // finds consoles on the network
 	ConnectionCheck				m_connectionCheck;  // finds the ports a console answers on
