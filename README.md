@@ -26,7 +26,7 @@ Built-in test signals let you try it without a sound source. With **Live View** 
 | Consoles | OSC output is tested in software. This version has not been checked with every supported console, so test yours before a show. |
 | License | [MIT](LICENSE.txt) |
 
-The badges show the latest automatic build and test of the source code. See [Tests](doc/building.md#tests) for what they cover.
+The badges show the last automatic run for `master`. Only releases are built and tested there. For other changes a badge only means that nothing had to run. See [Tests](doc/building.md#tests) for what they cover.
 
 ## Install
 

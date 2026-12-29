@@ -1,0 +1,20 @@
+#!/bin/bash
+# Runs tools/check.sh before a push, also from CLion, and stops the push if it fails. It is skipped if exactly these
+# files already passed, or if only documents changed. Turn it on once: git config core.hooksPath tools/hooks
+set -euo pipefail
+unset $(git rev-parse --local-env-vars)   # git sets these for hooks, and they would confuse other uses of git
+cd "$(git rev-parse --show-toplevel)"
+passed="$(git rev-parse --absolute-git-dir)/check-passed"
+
+while read -r _ commit _ _; do
+  [[ "$commit" =~ ^0+$ ]] && continue   # deletes a branch
+  tree=$(git rev-parse "$commit^{tree}")
+  [ "$tree" = "$(cat "$passed" 2>/dev/null)" ] && continue
+  base=$(git merge-base "$commit" origin/master 2>/dev/null || true)
+  [ -n "$base" ] && git diff --quiet "$base" "$commit" -- . ':!*.md' && continue
+  tools/check.sh
+  [ "$tree" = "$(cat "$passed")" ] || {
+    echo "The checks passed, but your folder differs from what is being pushed. Commit or put away the other changes." >&2
+    exit 1
+  }
+done
