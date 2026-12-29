@@ -226,9 +226,9 @@ inline float bpmInRange(float bpm, const int minBPM) {
 BPMDetector::BPMDetector(const MonoAudioBuffer &buffer, BPMOscControler *osc) :
     m_inputBuffer(buffer)
   , m_lastInputBufferNumSamples(0)
+  , m_framesSinceLastBPMDetection(0)
   , m_refreshesSinceCalculation(0)
   , m_bpm(0)
-  , m_framesSinceLastBPMDetection(0)
   , m_minBPM(75)
   , m_fft()
   , m_window(NUM_BPM_FFT_SAMPLES)
