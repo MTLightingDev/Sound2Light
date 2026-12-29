@@ -68,6 +68,9 @@ MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent
     , m_bpm(m_buffer, &m_bpmOSC)
     , m_bpmTap(&m_bpmOSC)
     , m_bpmActive(false)
+    , m_effectSync([this](const QString& path, const QString& argument) {
+        argument.isEmpty() ? m_osc.sendMessage(path) : m_osc.sendMessage(path, argument);
+    }, [this] { return double(getBPM()); })
     , m_waveformVisible(true)
     , m_autoBpm(false)
     , m_triggerValuesVisible(false)
@@ -92,6 +95,13 @@ MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent
 	m_undoHistory.reset(PresetState{getUndoValues(), m_currentPresetFilename});
 
 	connect(&m_displayTimer, &QTimer::timeout, this, &MainController::displayUpdate);
+
+	m_qmlEngine->rootContext()->setContextProperty("effectSync", &m_effectSync);
+	connect(&m_effectSync, &EffectSync::settingsChanged, this, &MainController::presetChanged);
+	connect(&m_effectSync, &EffectSync::stateChanged, this, [this] {
+		m_bpmOSC.setSyncedEffect(m_effectSync.isActive() ? m_effectSync.getEffect() : 0);
+	});
+	connect(this, &MainController::bpmMuteChanged, this, [this] { m_effectSync.setMuted(getBPMMute()); });
 	updateDisplayTimer();
 }
 
@@ -260,6 +270,8 @@ void MainController::onConnectedChanged()
 	// send current state via OSC if a new connection was made:
 	if (m_osc.isConnected()) {
 		m_oscMapping.sendCurrentState();
+	} else {
+		m_effectSync.stop();  // it is not known anymore what the effect does
 	}
 }
 
@@ -305,6 +317,27 @@ void MainController::triggerBeat()
         setAutoBpm(false);
         m_bpmTap.triggerBeat();
     });
+    if (m_effectSync.isActive()) m_effectSync.markBeat();
+}
+
+void MainController::resync()
+{
+    if (m_effectSync.getEffect() <= 0) {
+        openDialog("qrc:/qml/EffectSyncDialog.qml");
+        return;
+    }
+    if (!getOscEnabled() || getBPMMute()) return;
+    const bool isTapping = !m_autoBpm && m_resyncTaps.isValid() && m_resyncTaps.elapsed() < 60000 / BpmConstants::MIN_BPM;
+    if (isTapping || (getBPM() <= 0 && !m_autoBpm)) {
+        // the first one is the first beat, the others are only needed for the tempo:
+        m_resyncTaps.start();
+        if (!isTapping) m_effectSync.markFirstBeat();
+        triggerBeat();
+        if (!m_effectSync.isActive()) m_effectSync.start();
+    } else {
+        m_effectSync.markFirstBeat();
+        m_effectSync.start();
+    }
 }
 
 void MainController::setBPM(float value)
@@ -344,6 +377,7 @@ void MainController::setOscEnabled(bool value) {
 		for (int i=0; i<m_triggerContainer.size(); ++i) {
 			m_triggerContainer[i]->releaseOutput();
 		}
+		m_effectSync.stop();
 	}
 	m_osc.setEnabled(value); emit settingsChanged();
 	m_osc.sendMessage(QString("/s2l/out/enabled=").append(value ? "1" : "0"), true);
@@ -612,6 +646,7 @@ void MainController::loadPreset(const QString &constFileName, bool createIfNotEx
 
     // Restore the settings in the BPMOscController
     m_bpmOSC.restore(settings);
+    m_effectSync.restore(settings);
 
     // Restore the mute state before the manual BPM, because it decides if the BPM may be sent
     m_bpmOSC.setBPMMute(settings.value("bpm/mute", false).toBool());
@@ -708,6 +743,7 @@ bool MainController::savePresetAs(const QString &constFileName, bool isAutosave)
 
     // save the settings in the BPMOscController
     m_bpmOSC.save(settings);
+    m_effectSync.save(settings);
 
     // save the manual BPM
     settings.setValue("bpm/tapvalue", m_bpmTap.getBpm());
@@ -828,6 +864,7 @@ void MainController::resetPreset()
     m_bpmTap.reset();
     setMinBPM(75);
     setBPMOscCommands(QStringList());
+    m_effectSync.setState(QVariantMap());
     setWaveformVisible(true);
 
     emit bpmActiveChanged();
@@ -958,7 +995,8 @@ QVariantMap MainController::getPresetValues() const
 		{"tappedBpm", m_bpmTap.getBpm()},
 		{"minBpm", m_bpm.getMinBPM()},
 		{"bpmCommands", m_bpmOSC.getCommands()},
-		{"bpmMute", m_bpmOSC.getBPMMute()}};
+		{"bpmMute", m_bpmOSC.getBPMMute()},
+		{"effectSync", m_effectSync.getState()}};
 	for (const auto& trigger : getNamedTriggers()) {
 		const QVariantMap state = trigger.second->getState();
 		for (auto i = state.begin(); i != state.end(); ++i) values[trigger.first + '/' + i.key()] = i.value();
@@ -995,6 +1033,7 @@ void MainController::setPresetValues(const QVariantMap& values)
 	// the mute state comes first and the tempo is only stored, so nothing is sent:
 	if (isNew("bpmMute")) { m_bpmOSC.setBPMMute(values["bpmMute"].toBool()); emit bpmMuteChanged(); }
 	if (isNew("bpmCommands")) setBPMOscCommands(values["bpmCommands"].toStringList());
+	if (isNew("effectSync")) m_effectSync.setState(values["effectSync"].toMap());
 	if (isNew("autoBpm")) setAutoBpm(values["autoBpm"].toBool());
 	if (isNew("waveformVisible")) setWaveformVisible(values["waveformVisible"].toBool());
 	m_bpmTap.restoreBpm(values["tappedBpm"].toFloat());

@@ -82,6 +82,9 @@ void OSCMapping::handleMessage(OSCMessage msg)
         if (msg.arguments().size() == 0 || msg.arguments().at(0).toBool()) {
             m_controller->triggerBeat();
         }
+    } else if (msg.pathStartsWith("/s2l/bpm/resync")) {
+        // This moment is the first beat of the synchronized effect
+        if (msg.arguments().size() == 0 || msg.arguments().at(0).toBool()) m_controller->resync();
     } else if (msg.pathStartsWith("/s2l/bpm/mute")) {
         if (msg.isTrue()) m_controller->toggleBPMMute();
     } else if (msg.pathStartsWith("/s2l/bass/mute")) {

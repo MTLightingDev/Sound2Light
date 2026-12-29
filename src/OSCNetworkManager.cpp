@@ -346,6 +346,8 @@ void OSCNetworkManager::onConnected()
 	qInfo() << "TCP connected, port" << m_tcpPort;
 	// a new connection starts with a new stream, discard incomplete data of the old one:
 	m_incompleteStreamData.clear();
+	// small messages must not wait until the console has confirmed the previous one:
+	m_tcpSocket.setSocketOption(QAbstractSocket::LowDelayOption, 1);
 	emit isConnectedChanged();
 }
 

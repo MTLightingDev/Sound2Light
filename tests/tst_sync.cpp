@@ -1,0 +1,379 @@
+// Copyright (c) 2026 Proactive LLC
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+
+// Tests of the effect that is kept on the beat, with a simulated console and clock.
+
+#include "TestApp.h"
+
+#include <cmath>
+
+// An effect as it was measured in Eos 3.3.11
+struct Console
+{
+	double now = 0;
+	double delay = 0.027;  // from a message to the output
+	double storedBpm = 12;
+	bool running = false;
+	double position = 0;  // in cycles, at the output
+	double bpm = 0;
+	double stoppedAt = -1;
+	QStringList log;
+	QList<QPair<double, QString>> queue;
+
+	void receive(const QString& path, const QString& argument)
+	{
+		log << path + (argument.isEmpty() ? "" : "=" + argument);
+		queue.append({now + delay, log.last()});
+	}
+	void advance(double seconds)
+	{
+		now += seconds;
+		if (running) position += seconds * bpm / 60;
+		while (!queue.isEmpty() && queue.first().first <= now) apply(queue.takeFirst().second);
+	}
+	void apply(const QString& message)
+	{
+		const bool off = message.endsWith("/sub/9=0") || message.endsWith("Chan 1 Thru 4 Effect #") || message == "/off";
+		const bool on = message.endsWith("/sub/9=1") || message.endsWith("Chan 1 Thru 4 Effect 916 #") || message == "/on";
+		if (off) { running = false; stoppedAt = now; }
+		// it doesn't start again without a pause, and an effect that runs is not restarted:
+		if (on && !running && now - stoppedAt >= 0.05) { running = true; position = 0; bpm = storedBpm; }
+		const QString command = "/eos/user/0/newcmd=Effect 916 BPM ";
+		if (running && message.startsWith(command)) bpm = std::floor(message.mid(command.size()).remove(" #").toDouble());
+	}
+};
+
+struct Setup
+{
+	Console console;
+	double tempo = 120;
+	EffectSync sync{[this](const QString& p, const QString& a) { console.receive(p, a); }, [this] { return tempo; }};
+	double firstBeat = 0;  // time of the last press
+	double largestStep = 0;  // of the speed, compared with the one that is needed
+
+	explicit Setup(const QString& speed = "1/1", const QString& restart = "submaster")
+	{
+		console.now = 100;
+		sync.setClock([this] { return console.now; });
+		sync.setEffect(916);
+		sync.setSpeed(speed);
+		sync.setRestart(restart);
+		sync.setSubmaster(9);
+		sync.setChannels("1 Thru 4");
+		sync.setOffMessage("/off");
+		sync.setOnMessage("/on");
+	}
+	void press() { firstBeat = console.now; sync.markFirstBeat(); sync.start(); }
+	void run(double seconds, double step = 0.01)
+	{
+		for (double end = console.now + seconds; console.now < end;) { console.advance(step); sync.update(); }
+	}
+	// returns how late the output is, in ms
+	double lateness(double beatsPerCycle) const
+	{
+		const double cycle = beatsPerCycle * 60 / tempo;
+		double difference = (console.now - firstBeat) / cycle - console.position;
+		return (difference - std::round(difference)) * cycle * 1000;
+	}
+};
+
+class TestSync : public QObject
+{
+	Q_OBJECT
+
+private slots:
+
+	void startsOnTheBeat_data()
+	{
+		QTest::addColumn<QString>("restart");
+		for (const char* restart : {"submaster", "channels", "messages"}) QTest::newRow(restart) << restart;
+	}
+	void startsOnTheBeat()
+	{
+		QFETCH(QString, restart);
+		Setup s("1/1", restart);
+		s.console.running = true;  // it is already somewhere
+		s.console.position = 0.3;
+		s.press();
+		QCOMPARE(s.sync.getStatus(), QString("Waiting for the beat"));
+		s.run(1);
+		QVERIFY(s.console.running);
+		QCOMPARE(s.console.bpm, 120.0);  // and not the stored speed
+		QVERIFY2(qAbs(s.lateness(1)) <= 20, qPrintable(QString::number(s.lateness(1))));
+		QCOMPARE(s.sync.getStatus(), QString("Following the beat"));
+	}
+
+	void multipliers_data()
+	{
+		QTest::addColumn<double>("tempo");
+		QTest::addColumn<QString>("speed");
+		QTest::addColumn<double>("beats");
+		QTest::newRow("whole notes") << 120.0 << "1/4" << 4.0;
+		QTest::newRow("whole notes, 31.5 BPM") << 126.0 << "1/4" << 4.0;
+		QTest::newRow("two beats") << 101.0 << "1/2" << 2.0;
+		QTest::newRow("beat, decimals") << 120.9 << "1/1" << 1.0;
+		QTest::newRow("double") << 97.3 << "2/1" << 0.5;
+		QTest::newRow("four bars") << 128.0 << "1/16" << 16.0;
+		QTest::newRow("very slow") << 75.0 << "1/32" << 32.0;
+	}
+	// the effect must not drift away, although Eos ignores decimals
+	void multipliers()
+	{
+		QFETCH(double, tempo); QFETCH(QString, speed); QFETCH(double, beats);
+		Setup s(speed);
+		s.tempo = tempo;
+		QCOMPARE(s.sync.getBeatsPerCycle(), beats);
+		s.press();
+		s.run(60);
+		s.console.log.clear();
+		double largest = 0;
+		for (int i = 0; i < 300; ++i) { s.run(1); largest = qMax(largest, qAbs(s.lateness(beats))); }
+		QVERIFY2(largest <= qMax(25.0, 0.08 * 60000 / tempo), qPrintable(QString::number(largest)));
+		QVERIFY2(s.console.log.size() < 6 * 300, qPrintable(QString::number(s.console.log.size())));  // not too many messages, very slow speeds need the most
+		QVERIFY(s.console.log.filter("sub").isEmpty());  // and never restarted
+	}
+	void speeds_data()
+	{
+		QTest::addColumn<double>("bpm");  // at a tempo of 120
+		QTest::newRow("1/4") << 30.0; QTest::newRow("1/8") << 15.0; QTest::newRow("1/16") << 7.5;
+		QTest::newRow("1/18") << 120 / 18.0; QTest::newRow("1/36") << 120 / 36.0; QTest::newRow("1/1") << 120.0;
+		QTest::newRow("1/3") << 40.0; QTest::newRow("1/6") << 20.0; QTest::newRow("2/3") << 80.0; QTest::newRow("3/4") << 90.0;
+		QTest::newRow("3/1") << 360.0;
+	}
+	// a chase with one light for each beat: each light has to be on its beat, during the whole cycle
+	void speeds()
+	{
+		QFETCH(double, bpm);
+		Setup s(QTest::currentDataTag());
+		QVERIFY2(qAbs(s.sync.getEffectBpm() - bpm) < 1e-6, qPrintable(QString::number(s.sync.getEffectBpm())));
+		s.press();
+		s.run(6);
+		QVERIFY(s.console.running);
+		double largest = 0;
+		for (int i = 0; i < 1200; ++i) { s.run(0.1); largest = qMax(largest, qAbs(s.lateness(120 / bpm))); }
+		QVERIFY2(largest <= 45, qPrintable(QString::number(largest)));  // less than a tenth of a beat
+		QCOMPARE(s.console.log.filter("sub").size(), 2);
+		QVERIFY2(s.console.log.size() < 6 * 126, qPrintable(QString::number(s.console.log.size())));
+	}
+	// a press that is one of eight beats off must not take a long time
+	void longCycleRestarts()
+	{
+		Setup s("1/8");
+		s.press();
+		s.run(4.6);
+		s.press();
+		s.run(1.5);
+		QCOMPARE(s.console.log.filter("sub").size(), 4);
+		QVERIFY2(qAbs(s.lateness(8)) <= 45, qPrintable(QString::number(s.lateness(8))));
+	}
+	void speedList()
+	{
+		const QStringList speeds = EffectSync::getSpeeds();
+		QCOMPARE(speeds.toSet().size(), speeds.size());
+		QCOMPARE(speeds.first(), Setup("nothing").sync.getSpeed());  // the default
+		Setup s;
+		for (const QString& speed : speeds) { s.sync.setSpeed(speed); QCOMPARE(s.sync.getSpeed(), speed); QVERIFY(s.sync.getBeatsPerCycle() > 0.2); }
+	}
+
+	void quarterSpeed()
+	{
+		Setup s("1/4");
+		s.press();
+		s.run(3);
+		QCOMPARE(s.console.bpm, 30.0);
+		QVERIFY(s.console.log.last().endsWith("Effect 916 BPM 030 #"));
+	}
+
+	// a second press corrects a small difference without a restart
+	void nudge()
+	{
+		Setup s;
+		s.press();
+		s.run(5);
+		s.console.log.clear();
+		s.run(0.08);  // 80 ms after a beat, or so
+		s.run(std::ceil((s.console.now - s.firstBeat) / 0.5) * 0.5 + 0.06 - (s.console.now - s.firstBeat));
+		s.press();
+		s.run(2);
+		QVERIFY(s.console.log.filter("sub").isEmpty());
+		QVERIFY2(qAbs(s.lateness(1)) <= 20, qPrintable(QString::number(s.lateness(1))));
+	}
+	// a large one restarts it
+	void restartsIfFarAway()
+	{
+		Setup s("1/4");
+		s.press();
+		s.run(10.8);  // two beats and more after the first one
+		s.console.log.clear();
+		s.press();
+		s.run(3);
+		QCOMPARE(s.console.log.filter("sub").size(), 2);
+		QVERIFY2(s.console.log.first().contains("sub"), qPrintable(s.console.log.first()));  // no correction before it
+		QVERIFY2(qAbs(s.lateness(4)) <= 45, qPrintable(QString::number(s.lateness(4))));
+	}
+
+	// an effect in a cue is never restarted, but can be adjusted
+	void effectInCue()
+	{
+		Setup s("1/1", "none");
+		s.console.running = true;
+		s.press();
+		s.run(3);
+		QVERIFY(s.console.log.filter("sub").isEmpty());
+		const double before = s.lateness(1);
+		for (int i = 0; i < 4; ++i) s.sync.shift(1 / 16.0);  // a quarter of a beat, 125 ms
+		s.run(3);
+		QVERIFY2(qAbs(before - s.lateness(1) - 125) <= 35, qPrintable(QString::number(before - s.lateness(1))));
+		QVERIFY(s.console.log.filter("sub").isEmpty());
+	}
+
+	void tempoChanges()
+	{
+		Setup s;
+		s.press();
+		s.run(5);
+		// the beats go on from here with the new tempo:
+		const double beats = (s.console.now - s.firstBeat) * 2;
+		s.tempo = 100;
+		s.sync.update();
+		s.firstBeat = s.console.now - beats * 0.6;
+		s.run(10);
+		QVERIFY2(qAbs(s.lateness(1)) <= 25, qPrintable(QString::number(s.lateness(1))));
+		// no tempo at all: goes on with the last one
+		s.tempo = 0;
+		s.run(5);
+		QCOMPARE(s.console.bpm, 100.0);
+	}
+
+	void tapsKeepTheCount()
+	{
+		Setup s("1/4");
+		s.press();
+		s.run(10.55);  // 50 ms after a beat that isn't the first of a bar
+		s.sync.markBeat();
+		s.firstBeat += 0.05;
+		s.run(5);
+		QVERIFY2(qAbs(s.lateness(4)) <= 45, qPrintable(QString::number(s.lateness(4))));
+	}
+
+	void nothingIsSent()
+	{
+		Setup s;
+		s.sync.setMuted(true);
+		s.press();
+		s.run(2);
+		QVERIFY(s.console.log.isEmpty());
+		QVERIFY(!s.sync.isActive());
+		s.sync.setMuted(false);
+		s.sync.stop();
+		s.run(2);
+		QVERIFY(s.console.log.isEmpty());
+		s.press();
+		s.run(2);
+		s.sync.setEffect(5);  // nothing is known about this one
+		QVERIFY(!s.sync.isActive());
+	}
+
+	void channelsAreFiltered()
+	{
+		Setup s;
+		s.sync.setChannels(" 1 Thru 4 # Delete / Cue 1 Enter\n");
+		QVERIFY(!s.sync.getChannels().contains(QRegularExpression("[#/\\n]")));
+	}
+
+	// ------------------------------ In the app ------------------------------
+
+	void preset()
+	{
+		TestApp app;
+		EffectSync& sync = TestAccess::sync(app.c);
+		const QVariantMap defaults = sync.getState();
+		sync.setEffect(916); sync.setSpeed("1/8"); sync.setRestart("channels"); sync.setChannels("1 Thru 4"); sync.setLeadTime(40);
+		const QVariantMap state = sync.getState();
+		QVERIFY(app.c.savePresetAs(app.path("a.s2l")));
+		app.c.resetPreset();
+		QCOMPARE(sync.getState(), defaults);
+		app.c.loadPreset(app.path("a.s2l"));
+		QCOMPARE(sync.getState(), state);
+		QCOMPARE(app.c.getPresetChangedButNotSaved(), false);
+		// presets of older versions don't have it:
+		QSettings settings(app.path("a.s2l"), QSettings::IniFormat);
+		settings.remove("sync");
+		settings.sync();
+		app.c.loadPreset(app.path("a.s2l"));
+		QCOMPARE(sync.getState(), defaults);
+	}
+
+	void undo()
+	{
+		TestApp app;
+		connect(&app.c, &MainController::presetChanged, &app.c, &MainController::onPresetChanged);
+		EffectSync& sync = TestAccess::sync(app.c);
+		sync.setSpeed("1/8");
+		QCOMPARE(app.c.getUndoName(), QString("Effect sync"));
+		app.c.undo();
+		QCOMPARE(sync.getSpeed(), QString("1/4"));
+		app.c.redo();
+		QCOMPARE(sync.getSpeed(), QString("1/8"));
+	}
+
+	void remoteControl()
+	{
+		TestApp app;
+		EffectSync& sync = TestAccess::sync(app.c);
+		sync.setEffect(916); sync.setSubmaster(9); sync.setSpeed("1/1");
+		app.c.setBPMOscCommands({"/eos/user/0/newcmd/Effect/916/BPM/<BPM1>/#", "/eos/user/0/newcmd/Effect/91/BPM/<BPM1>/#"});
+		app.c.setBPM(120);
+		QCOMPARE(app.sent("/eos/").size(), 2);
+		TestAccess::mapping(app.c).handleMessage(OSCMessage(oscPacket("/s2l/bpm/resync", 0)));
+		QVERIFY(!sync.isActive());
+		TestAccess::mapping(app.c).handleMessage(OSCMessage(oscPacket("/s2l/bpm/resync")));
+		QVERIFY(sync.isActive());
+		QTest::qWait(1200);
+		const QStringList sent = app.sent("/eos/");
+		QVERIFY2(sent.size() >= 3, qPrintable(sent.join('\n')));
+		QCOMPARE(sent.mid(0, 2), QStringList({"/eos/user/0/sub/9=0", "/eos/user/0/sub/9=1"}));
+		QVERIFY(sent[2].startsWith("/eos/user/0/newcmd=Effect 916 BPM 0"));
+		// the BPM target of the same effect would disturb it, others are still sent:
+		app.c.setBPM(121);
+		const QStringList targets = app.sent("/eos/user/0/newcmd/");
+		QCOMPARE(targets, QStringList{"/eos/user/0/newcmd/Effect/91/BPM/0121/#"});
+
+		app.c.setOscEnabled(false);
+		QVERIFY(!sync.isActive());
+		app.c.resync();
+		QVERIFY(!sync.isActive());
+	}
+
+	// without a tempo, Resync is tapped
+	void tapWithResync()
+	{
+		TestApp app;
+		EffectSync& sync = TestAccess::sync(app.c);
+		sync.setEffect(916); sync.setSubmaster(9);
+		app.c.resync();
+		QVERIFY(!sync.isActive());
+		for (int i = 0; i < 3; ++i) { QTest::qWait(500); app.c.resync(); QVERIFY(sync.isActive()); }
+		QVERIFY2(qAbs(app.c.getBPM() - 120) < 8, qPrintable(QString::number(app.c.getBPM())));
+	}
+};
+
+SOUND2LIGHT_TEST_MAIN(TestSync)
+#include "tst_sync.moc"

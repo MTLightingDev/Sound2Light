@@ -31,6 +31,7 @@
 #include "ConnectionCheck.h"
 #include "OSCMapping.h"
 #include "UndoHistory.h"
+#include "EffectSync.h"
 #include "versionInfo.h"
 
 #include <QObject>
@@ -40,6 +41,7 @@
 #include <QQuickWindow>
 #include <QFileInfo>
 #include <QHash>
+#include <QElapsedTimer>
 
 #include <functional>
 #include <QQmlComponent>
@@ -316,6 +318,10 @@ public slots:
     // Triggers a BPM Tap
     void triggerBeat();
 
+    // this moment is the first beat of the synchronized effect, it is moved there
+    // - without a tempo, it has to be called in time with the music and taps the tempo as well
+    void resync();
+
     // Sets a manual BPM
     void setBPM(float value);
 
@@ -556,6 +562,8 @@ protected:
     BPMDetector                 m_bpm; // BPMDetector instance
     BPMTapDetector              m_bpmTap; // BPMTapDetector instance
     bool                        m_bpmActive; // true if the bpm detection is active
+    EffectSync                  m_effectSync; // keeps an effect on the beat
+    QElapsedTimer               m_resyncTaps; // time since the last call of resync() that tapped the tempo
     QTimer                      m_bpmUpdatetimer; // Timer to trigger bpm update
     bool                        m_waveformVisible; // true if the waveform is visible
     bool                        m_autoBpm; // true if BPM should be set automatically

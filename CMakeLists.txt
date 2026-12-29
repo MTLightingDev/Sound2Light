@@ -56,6 +56,7 @@ set(SOURCES
     src/ConsoleFinder.cpp
     src/ConnectionCheck.cpp
     src/UndoHistory.cpp
+    src/EffectSync.cpp
     third_party/EosSyncKit/src/discovery.cpp
 )
 
@@ -110,6 +111,7 @@ set(HEADERS
     src/ConsoleFinder.h
     src/ConnectionCheck.h
     src/UndoHistory.h
+    src/EffectSync.h
     third_party/EosSyncKit/include/eossynckit/discovery.h
 )
 

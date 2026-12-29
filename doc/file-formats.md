@@ -70,6 +70,18 @@ Presets are INI text files. A file with `formatVersion` missing or below 1 is ig
 | `osc\count` | Integer | Number of tempo targets |
 | `osc\0`, `osc\1`, … | Text | Tempo messages, see [templates](osc-reference.md#tempo-targets) |
 
+### `[sync]`
+
+Effect Sync. Presets of older versions don't have this section, the defaults are used then.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `effect` | Number | Effect number, 0 if none (default) |
+| `speed` | Text | Part of the tempo, for example `1/4` (default) for one cycle in 4 beats, or `2/1` for two cycles per beat |
+| `restart` | Text | `submaster` (default), `channels`, `messages` or `none` |
+| `submaster`, `channels`, `offMessage`, `onMessage` | Integer, text | What is used to restart the effect |
+| `leadTime` | Integer | Time in ms by which everything is sent earlier (default 27) |
+
 ### Example
 
 A Bass trigger that bumps Eos submaster 1:

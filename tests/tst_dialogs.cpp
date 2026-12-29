@@ -932,6 +932,85 @@ private slots:
 		QVERIFY(dir.removeRecursively());
 	}
 
+	// the effect that is kept on the beat
+	void effectSync()
+	{
+		EffectSync& sync = TestAccess::sync(c());
+		QQuickWindow* window = openMainWindow();
+		QVERIFY(window);
+		c().setAutoBpm(false);
+		c().setBPM(120);
+
+		// without an effect, the button opens the settings instead of sending something:
+		click(window, named(window, "resyncButton"));
+		QVERIFY(!sync.isActive());
+		QObject* dialog = TestAccess::dialogs(c()).value("qrc:/qml/EffectSyncDialog.qml");
+		QVERIFY(dialog && dialog->property("visible").toBool());
+		auto item = [&](const QString& name) {
+			return findItem(contentItem(dialog), [&](QQuickItem* i) { return i->objectName() == name; }); };
+		QVERIFY(!item("dialogResyncButton")->isEnabled() && !item("syncEarlier")->isEnabled());
+
+		c().setPropertyWithoutChangingBindings(QVariant::fromValue(item("syncEffect")), "value", 916);
+		c().setPropertyWithoutChangingBindings(QVariant::fromValue(item("syncSubmaster")), "value", 9);
+		QCOMPARE(sync.getEffect(), 916.0);
+		QCOMPARE(sync.getSubmaster(), 9);
+		QCOMPARE(sync.getSpeed(), QString("1/4"));
+		QCOMPARE(item("syncBpm")->property("text").toString(), QString("120.0 BPM, effect at 30.0 BPM\nOne beat for each of 4 lights"));
+		QMetaObject::invokeMethod(item("syncSpeed"), "activated", Q_ARG(int, 1));
+		QCOMPARE(sync.getSpeed(), QString("1/8"));
+		QCOMPARE(item("syncSpeed")->property("currentText").toString(), QString("1/8 (1 cycle in 8 beats)"));
+		QCOMPARE(item("syncBpm")->property("text").toString(), QString("120.0 BPM, effect at 15.0 BPM\nOne beat for each of 8 lights"));
+
+		// only the fields of the chosen way are shown:
+		QVERIFY(item("syncSubmaster")->isVisible() && !item("syncChannels")->isVisible());
+		sync.setRestart("channels");
+		QVERIFY(!item("syncSubmaster")->isVisible() && item("syncChannels")->isVisible());
+		sync.setChannels("1 Thru 4");
+		QCOMPARE(item("syncChannels")->property("text").toString(), QString("1 Thru 4"));
+
+		// changes made elsewhere are shown, also after editing here:
+		sync.setEffect(5); sync.setSpeed("2/1");
+		QCOMPARE(item("syncEffect")->property("value").toDouble(), 5.0);
+		QCOMPARE(item("syncSpeed")->property("currentText").toString(), QString("2x (2 cycles per beat)"));
+
+		// everything fits into the window:
+		QQuickItem* last = item("syncStop");
+		QQuickItem* content = contentItem(dialog);
+		content->setSize(QSizeF(content->implicitWidth(), content->implicitHeight()));  // the window has no size without a screen
+		for (const char* restart : {"none", "messages", "channels", "submaster"}) {
+			sync.setRestart(restart);
+			QTest::qWait(20);
+			QVERIFY(last->mapToItem(content, QPointF(0, last->height())).y() <= content->height());
+		}
+
+		click(window, named(window, "resyncButton"));
+		QVERIFY(sync.isActive());
+		QTRY_COMPARE(item("syncStatus")->property("text").toString(), QString("Following the beat"));
+		QVERIFY(named(window, "resyncButton")->property("highlighted").toBool());
+		QMetaObject::invokeMethod(item("syncStop"), "clicked");
+		QVERIFY(!sync.isActive());
+		window->requestActivate();  // the settings window has the keyboard until then
+		QTRY_VERIFY(window->isActive());
+		QTest::keyClick(window, Qt::Key_R);
+		QVERIFY(sync.isActive());
+		c().toggleBPMMute();
+		QCOMPARE(item("syncStatus")->property("text").toString(), QString("The tempo is muted"));
+		c().toggleBPMMute();
+		c().setOscEnabled(false);
+		QCOMPARE(item("syncStatus")->property("text").toString(), QString("The output is off"));
+		c().setOscEnabled(true);
+
+		// in the show view, the button is only there if an effect is chosen:
+		c().setShowView(true);
+		QTRY_VERIFY(named(window, "showResyncButton"));
+		QVERIFY(named(window, "showResyncButton")->isVisible());
+		click(window, named(window, "showResyncButton"));
+		QVERIFY(sync.isActive());
+		sync.setEffect(0);
+		QVERIFY(!named(window, "showResyncButton")->isVisible());
+		c().setShowView(false);
+	}
+
 	// a muted trigger must not light up, and its button must show the state
 	void mutedTrigger()
 	{

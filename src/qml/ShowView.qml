@@ -138,7 +138,7 @@ Item {
 			objectName: "tapButton"
 			property string tempo
 			property string source
-			width: (parent.width - 10) * 0.6
+			width: (parent.width - 10) * (resyncButton.visible ? 0.45 : 0.6)
 			height: parent.height
 			text: ""
 			tooltip: "Click in time with the music. This switches Auto BPM off."
@@ -188,10 +188,20 @@ Item {
 				}
 			}
 		}
+		ResyncButton {
+			id: resyncButton
+			objectName: "showResyncButton"
+			visible: effectSync.effect > 0
+			anchors.left: tapButton.right
+			anchors.leftMargin: 10
+			width: visible ? parent.width * 0.2 : 0
+			height: parent.height
+			fontPointSize: 18
+		}
 		// tapping switches it off, so this is the way back
 		DarkButton {
 			objectName: "autoBpmButton"
-			anchors.left: tapButton.right
+			anchors.left: resyncButton.visible ? resyncButton.right : tapButton.right
 			anchors.leftMargin: 10
 			anchors.right: parent.right
 			height: 34
@@ -203,7 +213,7 @@ Item {
 		OutputButton {
 			id: outputButton
 			objectName: "showOutputButton"
-			anchors.left: tapButton.right
+			anchors.left: resyncButton.visible ? resyncButton.right : tapButton.right
 			anchors.leftMargin: 10
 			anchors.right: parent.right
 			anchors.bottom: parent.bottom

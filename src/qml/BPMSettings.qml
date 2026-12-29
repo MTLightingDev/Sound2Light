@@ -290,25 +290,54 @@ Item {
             height: parent.height - bpmLabelItem.height - activationRow.height - rangePicker.height - (minimalMode ? 0 : waveformVisibleCheckbox.height + oscSettingsButton.height + muteButton.height) - minimalModeButton.height - 10
         }
 
-        // ----------------------- Minimal Mode Button --------------------
-        DarkButton {
-            id: minimalModeButton
-            width: 25
-            height: width
-            x: parent.width - width - 10
-            text: ""
-            tooltip: minimalMode ? "Show the whole window" : "Show only the tempo"
-            Accessible.name: tooltip
-            onClicked: minimalMode = !minimalMode
-            Image {
-                anchors.fill: parent
-                source: "qrc:/images/minimize.png"
-                visible: !minimalMode
+        // ----------------------- Effect Sync and Minimal Mode Button --------------------
+        Item {
+            width: parent.width
+            height: minimalModeButton.height
+            ResyncButton {
+                objectName: "resyncButton"
+                anchors.left: parent.left
+                anchors.leftMargin: 10
+                anchors.right: syncSettingsButton.visible ? syncSettingsButton.left : minimalModeButton.left
+                anchors.rightMargin: 5
+                height: parent.height
             }
-            Image {
-                anchors.fill: parent
-                source: "qrc:/images/maximize.png"
-                visible: minimalMode
+            DarkButton {
+                id: syncSettingsButton
+                objectName: "syncSettingsButton"
+                visible: !minimalMode
+                anchors.right: minimalModeButton.left
+                anchors.rightMargin: 5
+                width: 25
+                height: width
+                text: ""
+                tooltip: "Choose the effect that is kept on the beat, and its speed"
+                Accessible.name: tooltip
+                onClicked: controller.openDialog("qrc:/qml/EffectSyncDialog.qml")
+                Image {
+                    anchors.fill: parent
+                    source: "qrc:/images/edit.png"
+                }
+            }
+            DarkButton {
+                id: minimalModeButton
+                width: 25
+                height: width
+                x: parent.width - width - 10
+                text: ""
+                tooltip: minimalMode ? "Show the whole window" : "Show only the tempo"
+                Accessible.name: tooltip
+                onClicked: minimalMode = !minimalMode
+                Image {
+                    anchors.fill: parent
+                    source: "qrc:/images/minimize.png"
+                    visible: !minimalMode
+                }
+                Image {
+                    anchors.fill: parent
+                    source: "qrc:/images/maximize.png"
+                    visible: minimalMode
+                }
             }
         }
     }
