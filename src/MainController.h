@@ -235,8 +235,18 @@ public slots:
 	// resets all values to their defaults
 	void resetPreset();
 
-	// deletes the file of a preset
-	void deletePreset(const QString& fileName);
+	// These return why it was not possible, or an empty string. They never replace another preset.
+	// - saves the current state as a new preset in the preset folder
+	QString saveNewPreset(const QString& name);
+	// - changes only the name of the file, the triggers and unsaved changes stay as they are
+	QString renamePreset(const QString& fileName, const QString& newName);
+	// - copies the file as it was saved last, the copy is not loaded
+	QString duplicatePreset(const QString& fileName);
+	// - moves the file to the Trash, the triggers stay as they are
+	QString deletePreset(const QString& fileName);
+
+	// returns if this is the file of the loaded preset
+	bool isLoadedPreset(const QString& fileName) const;
 
 	// returns the directory where the preset files are stored
 	QString getPresetDirectory() const;
@@ -468,6 +478,8 @@ private:
 	// applies the settings, but only the ones that are different
 	void setPresetValues(const QVariantMap& values);
 	void applyPresetState(const PresetState& state);
+	// returns why the file "<name>.s2l" can't be created, or an empty string. The file oldFileName may be replaced.
+	QString checkPresetName(const QString& name, const QString& oldFileName = QString()) const;
 	// remembers the current settings as the content of the preset file, to know if it was changed
 	void rememberSavedPreset() { m_savedPresets[m_currentPresetFilename] = getPresetValues(); }
 
@@ -521,6 +533,7 @@ protected:
 	UndoHistory					m_undoHistory;  // previous states of the preset settings
 	bool						m_groupingChanges;  // true while changeAsStep() is running
 	bool						m_replacingPreset;  // true while many settings are replaced at once, these are not single changes
+	std::function<bool(const QString&)> m_moveToTrash;  // the tests replace it, to keep the Trash of the user clean
 	QHash<QString, QVariantMap>	m_savedPresets;  // settings that were saved in or loaded from a file (file name -> settings)
 	QMap<QString, QObject*>		m_dialogs;  // list of all open dialogs (QML-filename -> GUI element instance)
 	ConsoleFinder				m_consoleFinder;  // finds consoles on the network

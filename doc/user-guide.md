@@ -323,15 +323,20 @@ The button with the arrows at the bottom of the BPM area shrinks the window to t
 
 ## Presets
 
-Click the preset name at the top left, or use the **File** menu to open and save presets.
+Click the preset name at the top left. The window can stay open while you use the main window. The **File** menu also opens and saves presets.
 
-| Button | Action |
+| Control | Action |
 |---|---|
-| Preset List | Load a preset by clicking its name, or delete it with the bin icon. The loaded preset is outlined green, or blue if it has unsaved changes. Deleting the loaded preset does not change the triggers. |
-| Save | Save to the loaded preset |
-| Save As | Save as a new preset (`.s2l`) |
-| Load From File | Load a preset from any folder |
-| Reset | Restore defaults, except the console type |
+| Name in the list | Loads the preset. The loaded one is outlined green, or blue if it has unsaved changes. |
+| Rename | Changes the name. If it is the loaded preset, unsaved changes stay. |
+| Duplicate | Copies the preset as it was saved last |
+| Bin icon | Moves the preset to the Trash (Recycle Bin on Windows). Deleting the loaded preset does not change the triggers. |
+| Save | Saves to the loaded preset |
+| Save as | Saves as a new preset. It never replaces another one, but **File > Save As** can. |
+| Open | Loads a preset from any folder |
+| Reset | Restores the defaults, except the console type |
+
+Loading does not ask about unsaved changes. Click **Undo** to get them back, as long as Sound2Light is running. Undo does not bring back a deleted preset: take it out of the Trash.
 
 **Saved in a preset:** gain, compressor, Auto Gain, dB conversion, Lowest band wins, console type, all trigger settings and messages, mute states, BPM range, targets, manual tempo, Auto BPM and waveform display.
 
@@ -339,7 +344,7 @@ Click the preset name at the top left, or use the **File** menu to open and save
 
 The current state is saved a few seconds after each change and when the tool closes, and restored the next time it starts, even if you did not save a preset.
 
-Keep presets in the default folder if you want them to appear in the Preset List or be loaded over OSC. Avoid dots and purely numeric names: see [known issues](troubleshooting.md#known-issues).
+Keep presets in the default folder if you want them to appear in the list or be loaded over OSC. Avoid purely numeric names, and dots if you name files yourself: see [known issues](troubleshooting.md#known-issues).
 
 ## OSC Monitor
 

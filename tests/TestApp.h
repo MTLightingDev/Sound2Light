@@ -48,6 +48,7 @@ struct TestAccess
 	static void setTappedBpm(MainController& c, float value) { c.m_bpmTap.restoreBpm(value); }
 	static float tappedBpm(MainController& c) { return c.m_bpmTap.getBpm(); }
 	static void gain(MainController& c, qreal value) { c.m_fft.getScaledSpectrum().setGain(value); }  // like Auto Gain
+	static void setTrash(MainController& c, const std::function<bool(const QString&)>& moveToTrash) { c.m_moveToTrash = moveToTrash; }
 	static bool autosaveIsScheduled(MainController& c) { return c.m_autosaveTimer.isActive(); }
 	static bool bpmTimerIsActive(MainController& c) { return c.m_bpmUpdatetimer.isActive(); }
 
@@ -98,6 +99,7 @@ struct TestApp
 
 	TestApp()
 	{
+		TestAccess::setTrash(c, [](const QString& file) { return QFile::remove(file); });  // not the one of the user
 		c.setUseTcp(false);
 		c.setOscIpAddress("127.0.0.1");
 		c.setOscUdpTxPort(48001);

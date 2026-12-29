@@ -31,28 +31,6 @@ class TestPresets : public QObject
 	std::unique_ptr<TestApp> m_app;
 	MainController& c() { return m_app->c; }
 
-	// The prompt of a dialog that asks what to do with unsaved changes
-	static QObject* unsavedPrompt(QObject* object)
-	{
-		if (!object) return nullptr;
-		if (object->property("title").toString() == "Unsaved Changes") return object;
-		QObjectList children = object->children();
-		if (auto* item = qobject_cast<QQuickItem*>(object)) {
-			for (QQuickItem* child : item->childItems()) children << child;
-		}
-		for (QObject* child : children) {
-			if (QObject* result = unsavedPrompt(child)) return result;
-		}
-		return nullptr;
-	}
-
-	void makeUnsavedChanges()
-	{
-		c().resetPreset();
-		c().setBPMOscCommands({"/mine=<BPM>"});
-		TestAccess::setModified(c(), true);
-	}
-
 private slots:
 	void init()
 	{
@@ -456,45 +434,91 @@ private slots:
 			QMetaObject::invokeMethod(dialog, "accept");
 		});
 		timer.start(60);
-
-		QDir presets(c().getPresetDirectory());
-		QVERIFY(presets.path().contains("Sound2LightTests"));
-		QVERIFY(presets.mkpath("."));
-		QVERIFY(c().savePresetAs(presets.filePath("other.s2l")));
-
-		QQmlComponent fileDialog(m_app->engine.get(), QUrl("qrc:/qml/PresetsDialog.qml"));
-		QPointer<QObject> first(fileDialog.create());  // deletes itself when it is closed
-		QVERIFY2(first, qPrintable(fileDialog.errorString()));
-		first->setProperty("visible", true);
-		QTest::qWait(100);
-		QObject* prompt = unsavedPrompt(contentItem(first));
-		QVERIFY(prompt);
-		makeUnsavedChanges();
-		QMetaObject::invokeMethod(prompt, "accepted");
-		QTRY_COMPARE(seen, QStringList("Save Preset As"));
-		QTest::qWait(150);
-		QCOMPARE(seen, QStringList("Save Preset As"));  // no "Open Preset"
-
-		QQmlComponent listDialog(m_app->engine.get(), QUrl("qrc:/qml/PresetListDialog.qml"));
-		QPointer<QObject> second(listDialog.create());
-		QVERIFY2(second, qPrintable(listDialog.errorString()));
-		second->setProperty("visible", true);
-		QTRY_VERIFY(unsavedPrompt(contentItem(second)));
-		prompt = unsavedPrompt(contentItem(second));
-		prompt->setProperty("presetPath", presets.filePath("other.s2l"));
-		makeUnsavedChanges();
-		QMetaObject::invokeMethod(prompt, "accepted");
+		QVERIFY(QDir().mkpath(c().getPresetDirectory()));
+		c().setBPMOscCommands({"/mine=<BPM>"});
+		QVERIFY(!c().saveCurrentPreset());
+		QCOMPARE(seen, QStringList("Save Preset As"));
+		QVERIFY(c().getPresetChangedButNotSaved());
 		QCOMPARE(c().getBPMOscCommands(), QStringList("/mine=<BPM>"));
+
+		fileToSave = m_app->path("mine.s2l");
+		QVERIFY(c().saveCurrentPreset());
+		QVERIFY(QFile::exists(fileToSave));
+		QCOMPARE(c().getPresetName(), QString("mine"));
+		QVERIFY(!c().getPresetChangedButNotSaved());
+	}
+
+	void managePresets()
+	{
+		QDir dir(c().getPresetDirectory());
+		QVERIFY(dir.path().contains("Sound2LightTests"));
+		QVERIFY(dir.removeRecursively());
+		auto file = [&](const QString& name) { return dir.filePath(name + ".s2l"); };
+		auto* bass = c().m_bassController;
+
+		bass->setThreshold(0.6);
+		bass->setMidFreq(200);  // so that the next change of the threshold is a step of its own
+		QCOMPARE(c().saveNewPreset(" Friday "), QString());  // the folder is created
+		QCOMPARE(c().getPresetName(), QString("Friday"));
+		QVERIFY(c().isLoadedPreset(file("Friday")));
+		bass->setThreshold(0.7);
+
+		// other presets are never replaced, and the name has to work on all systems:
+		for (const char* name : {"", "  ", "Friday", "a.b", "a/b", "a\\b", "a:b", "a?", "autosave"}) {
+			QVERIFY2(!c().saveNewPreset(name).isEmpty(), name);
+		}
+		QCOMPARE(dir.entryList(QDir::Files), QStringList("Friday.s2l"));
 		QVERIFY(c().getPresetChangedButNotSaved());
 
-		makeUnsavedChanges();
-		fileToSave = m_app->path("mine.s2l");
-		QMetaObject::invokeMethod(prompt, "accepted");
-		QTRY_VERIFY(QFile::exists(fileToSave));
-		QTRY_COMPARE(c().getPresetName(), QString("other"));
-		presets.remove("other.s2l");
-		delete first;
-		delete second;
+		// a copy contains what was saved, and isn't loaded:
+		QCOMPARE(c().duplicatePreset(file("Friday")), QString());
+		QCOMPARE(c().duplicatePreset(file("Friday")), QString());
+		QCOMPARE(dir.entryList(QDir::Files, QDir::Name), QStringList({"Friday copy 2.s2l", "Friday copy.s2l", "Friday.s2l"}));
+		QCOMPARE(c().getPresetName(), QString("Friday"));
+		QVERIFY(!c().duplicatePreset(file("missing")).isEmpty());
+
+		// renaming the loaded preset keeps the unsaved changes and undo:
+		QVERIFY(!c().renamePreset(file("Friday"), "Friday copy").isEmpty());
+		QVERIFY(QFile::exists(file("Friday")));
+		QCOMPARE(c().renamePreset(file("Friday"), "Friday"), QString());
+		QCOMPARE(c().renamePreset(file("Friday"), "friday"), QString());  // only the case
+		QVERIFY(dir.entryList(QDir::Files).contains("friday.s2l"));
+		QCOMPARE(c().renamePreset(file("friday"), "Late Show"), QString());
+		QVERIFY(!QFile::exists(file("friday")));
+		QCOMPARE(c().getPresetName(), QString("Late Show"));
+		QCOMPARE(bass->getThreshold(), 0.7);
+		QVERIFY(c().getPresetChangedButNotSaved());
+		c().undo();
+		QCOMPARE(c().getPresetName(), QString("Late Show"));
+		QVERIFY(!c().getPresetChangedButNotSaved());  // like the file
+		c().redo();
+		QVERIFY(c().saveCurrentPreset());
+		QVERIFY(!QFile::exists(file("friday")));
+
+		// the copy was not changed. Loading replaces unsaved changes, and undo brings them back:
+		bass->setThreshold(0.8);
+		c().loadPreset(file("Friday copy"));
+		QCOMPARE(bass->getThreshold(), 0.6);
+		c().undo();
+		QCOMPARE(bass->getThreshold(), 0.8);
+		QCOMPARE(c().getPresetName(), QString("Late Show"));
+		QVERIFY(c().getPresetChangedButNotSaved());
+
+		// renaming another preset doesn't change which one is loaded:
+		QCOMPARE(c().renamePreset(file("Friday copy"), "Saturday"), QString());
+		QCOMPARE(c().getPresetName(), QString("Late Show"));
+
+		// if the Trash can't be used, the preset stays:
+		TestAccess::setTrash(c(), [](const QString&) { return false; });
+		QVERIFY(!c().deletePreset(file("Late Show")).isEmpty());
+		QVERIFY(QFile::exists(file("Late Show")));
+		QCOMPARE(c().getPresetName(), QString("Late Show"));
+		QStringList trash;
+		TestAccess::setTrash(c(), [&](const QString& name) { trash << name; return QFile::remove(name); });
+		QCOMPARE(c().deletePreset(file("Saturday")), QString());
+		QCOMPARE(trash, QStringList(file("Saturday")));
+		QCOMPARE(c().getPresetName(), QString("Late Show"));
+		QVERIFY(dir.removeRecursively());
 	}
 };
 

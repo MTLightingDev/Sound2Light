@@ -359,6 +359,128 @@ private slots:
 		}
 	}
 
+	// everything about presets is done in one window that stays open
+	void presetsWindow()
+	{
+		QDir dir(c().getPresetDirectory());
+		QVERIFY(dir.path().contains("Sound2LightTests"));
+		QVERIFY(dir.removeRecursively() && dir.mkpath("."));
+		auto* bass = c().m_bassController;
+		QQuickWindow* window = openMainWindow();
+		QVERIFY(window);
+		click(window, named(window, "presetButton"));
+		const QString url = "qrc:/qml/PresetsDialog.qml";
+		QTRY_VERIFY(TestAccess::dialogs(c()).contains(url));
+		QPointer<QQuickWindow> dialog = qobject_cast<QQuickWindow*>(TestAccess::dialogs(c()).value(url));
+		QVERIFY(dialog);
+		dialog->requestActivate();
+		QVERIFY(QTest::qWaitForWindowActive(dialog));
+		auto item = [&](const QString& name) { return findItem(dialog->contentItem(), [&](QQuickItem* i) { return i->objectName() == name; }); };
+		auto button = [&](QQuickItem* parent, const QString& text) {
+			return parent ? findItem(parent, [&](QQuickItem* i) {
+				return QString(i->metaObject()->className()).startsWith("DarkButton") && i->isVisible() && i->property("text").toString() == text; }) : nullptr;
+		};
+		auto press = [&](const QString& text, const QString& row = QString()) {
+			QQuickItem* found = button(row.isNull() ? dialog->contentItem() : item(row), text);
+			if (!found) qFatal("button %s not found", qPrintable(text));
+			click(dialog, found);
+		};
+		auto type = [&](const char* text) { for (const char* ch = text; *ch; ++ch) QTest::keyClick(dialog, *ch); };
+		auto task = [&] { return dialog->property("task").toString(); };
+		auto error = [&] { return dialog->property("error").toString(); };
+
+		// without a preset, Save asks for the name:
+		bass->setThreshold(0.6);
+		press("Save");
+		QCOMPARE(task(), QString("saveAs"));
+		QVERIFY(item("nameField")->hasActiveFocus());
+		press("Save");
+		QCOMPARE(error(), QString("Enter a name"));
+		type("One");
+		QCOMPARE(error(), QString());
+		QTest::keyClick(dialog, Qt::Key_Return);
+		QCOMPARE(task(), QString());
+		QCOMPARE(c().getPresetName(), QString("One"));
+		QTRY_VERIFY(button(item("preset One"), "One"));
+		QTRY_VERIFY(button(item("preset One"), "One")->property("highlighted").toBool());
+
+		bass->setThreshold(0.7);
+		press("Save as...");
+		type("Two");  // replaces the suggested name
+		press("Save");
+		QCOMPARE(c().getPresetName(), QString("Two"));
+		QTRY_VERIFY(button(item("preset Two"), "Two"));
+
+		// one click loads, even with unsaved changes, and the window stays open:
+		bass->setThreshold(0.8);
+		press("One", "preset One");
+		QCOMPARE(bass->getThreshold(), 0.6);
+		QCOMPARE(c().getPresetName(), QString("One"));
+		QVERIFY(button(item("preset One"), "One")->property("highlighted").toBool());
+		QVERIFY(!button(item("preset Two"), "Two")->property("highlighted").toBool());
+		QVERIFY(dialog && dialog->isVisible());
+		c().undo();
+		QCOMPARE(bass->getThreshold(), 0.8);
+		QVERIFY(button(item("preset Two"), "Two")->property("highlighted").toBool());
+
+		// a used name is refused, and the list can't be clicked meanwhile:
+		press("Rename", "preset Two");
+		QCOMPARE(item("nameField")->property("text").toString(), QString("Two"));
+		type("One");
+		click(dialog, item("confirmButton"));
+		QCOMPARE(error(), QString("This name is already used"));
+		click(dialog, button(item("preset One"), "One"));
+		QCOMPARE(c().getPresetName(), QString("Two"));
+		QTest::keyClick(dialog, Qt::Key_Escape);  // closes only the question
+		QCOMPARE(task(), QString());
+		QVERIFY(dialog && dialog->isVisible());
+		press("Rename", "preset Two");
+		type("Three");
+		QTest::keyClick(dialog, Qt::Key_Return);
+		QCOMPARE(c().getPresetName(), QString("Three"));
+		QTRY_VERIFY(button(item("preset Three"), "Three"));
+		QTRY_VERIFY(!item("preset Two"));
+
+		press("Duplicate", "preset One");
+		QTRY_VERIFY(button(item("preset One copy"), "One copy"));
+
+		// deleting asks:
+		press("", "preset Three");
+		QCOMPARE(task(), QString("delete"));
+		QVERIFY(item("taskText")->property("text").toString().contains("stay as they are"));
+		press("Cancel");
+		QVERIFY(dir.exists("Three.s2l"));
+		press("", "preset Three");
+		press("Delete");
+		QVERIFY(!dir.exists("Three.s2l"));
+		QCOMPARE(bass->getThreshold(), 0.8);
+		QTRY_VERIFY(!item("preset Three"));
+
+		// a file that is no preset is not loaded silently:
+		QFile broken(dir.filePath("broken.s2l"));
+		QVERIFY(broken.open(QIODevice::WriteOnly) && broken.write("nothing") > 0);
+		broken.close();
+		QTRY_VERIFY(button(item("preset broken"), "broken"));
+		press("broken", "preset broken");
+		QCOMPARE(error(), QString("This file could not be loaded"));
+		QCOMPARE(bass->getThreshold(), 0.8);
+
+		press("Reset...");
+		QCOMPARE(bass->getThreshold(), 0.8);
+		press("Reset");
+		QCOMPARE(bass->getThreshold(), 0.5);
+		c().undo();
+		QCOMPARE(bass->getThreshold(), 0.8);
+
+		// opening it again keeps the window:
+		click(window, named(window, "presetButton"));
+		QVERIFY(dialog && dialog->isVisible());
+		QCOMPARE(TestAccess::dialogs(c()).value(url), static_cast<QObject*>(dialog));
+		press("Close");
+		QTRY_VERIFY(!dialog);
+		QVERIFY(dir.removeRecursively());
+	}
+
 	// what a trigger sends can be seen, chosen and tested without showing the values
 	void triggerColumns()
 	{
@@ -687,14 +809,11 @@ private slots:
 		QMetaObject::invokeMethod(menuItem(window, "Save As..."), "trigger");
 		QTRY_COMPARE(titles, QStringList({"Open Preset", "Save Preset As"}));
 
-		// Open asks first if there are unsaved changes:
+		// Open doesn't ask about unsaved changes, because loading can be undone:
 		c().setFftCompression(1.8);
-		QObject* question = window->property("menuBar").value<QObject*>()->property("unsavedChangesDialog").value<QObject*>();
-		QVERIFY(question);
 		QMetaObject::invokeMethod(menuItem(window, "Open..."), "trigger");
-		QTRY_VERIFY(question->property("visible").toBool());
-		QCOMPARE(titles.size(), 2);
-		QMetaObject::invokeMethod(question, "close");
+		QTRY_COMPARE(titles.size(), 3);
+		QVERIFY(c().getPresetChangedButNotSaved());
 	}
 
 	// a muted trigger must not light up, and its button must show the state
@@ -935,7 +1054,7 @@ private slots:
 		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
 		c().setOscIpAddress("127.0.0.4");
 		for (const char* name : {"SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog",
-				"PresetsDialog", "PresetListDialog", "BPMOscMessageDialog", "OscMessageDialog"}) {
+				"PresetsDialog", "BPMOscMessageDialog", "OscMessageDialog"}) {
 			QPointer<QObject> dialog = QByteArray(name) == "OscMessageDialog"
 					? open(name, "trigger", triggerColumn(*m_app->engine, "Bass")) : open(name);
 			QQuickItem* content = contentItem(dialog);
@@ -1233,7 +1352,7 @@ private slots:
 	void openWithoutError_data()
 	{
 		QTest::addColumn<QString>("name");
-		for (const char* name : {"SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog", "PresetsDialog", "PresetListDialog",
+		for (const char* name : {"SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog", "PresetsDialog",
 				"BPMOscMessageDialog", "OscMessageDialog"}) QTest::newRow(name) << name;
 	}
 
