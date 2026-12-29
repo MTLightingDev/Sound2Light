@@ -445,10 +445,22 @@ private slots:
 		for (int height : {1000, 760, 1000}) {
 			window->resize(1200, height);
 			QTest::qWait(100);
-			if (height == 1000) QCOMPARE(qRound(area()->height()), 430);
-			else QVERIFY(area()->height() < 430);
+			if (height == 1000) QTRY_COMPARE(qRound(area()->height()), 430);
+			else QTRY_VERIFY(area()->height() < 430);
 		}
 
+		auto outside = [&] {
+			QStringList result;
+			const QRectF visible(QPointF(), QSizeF(window->contentItem()->width(), window->contentItem()->height()));
+			findItem(window->contentItem(), [&](QQuickItem* i) {
+				if (i->isVisible() && !i->property("text").toString().isEmpty() && i->width() > 0) {
+					QRectF rect = i->mapRectToScene(QRectF(0, 0, i->width(), i->height()));
+					if (!visible.adjusted(-1, -1, 1, 1).contains(rect)) result << i->property("text").toString();
+				}
+				return false;
+			});
+			return result;
+		};
 		for (QSize size : {QSize(1200, 800), QSize(1000, 732)}) {
 			for (bool values : {true, false}) {
 				window->resize(size);
@@ -456,22 +468,16 @@ private slots:
 				TestAccess::setModified(c(), true);  // with the Save button
 				emit c().presetChangedButNotSavedChanged();
 				QTest::qWait(100);
-				const QRectF visible(QPointF(), QSizeF(window->contentItem()->width(), window->contentItem()->height()));
-				findItem(window->contentItem(), [&](QQuickItem* i) {
-					if (i->isVisible() && !i->property("text").toString().isEmpty() && i->width() > 0) {
-						QRectF rect = i->mapRectToScene(QRectF(0, 0, i->width(), i->height()));
-						if (!visible.adjusted(-1, -1, 1, 1).contains(rect)) {
-							QTest::qFail(qPrintable("outside: " + i->property("text").toString()), __FILE__, __LINE__);
-						}
-					}
-					return false;
-				});
+				// the height is updated later (Qt.callLater), which can take longer than that on a slow computer:
+				QTRY_VERIFY2(outside().isEmpty(), qPrintable(QString("outside at %1 x %2: %3")
+						.arg(size.width()).arg(size.height()).arg(outside().join(", "))));
 			}
 		}
 
 		// the divider is dragged by the user:
 		window->resize(1200, 1000);
 		QTest::qWait(100);
+		QTRY_COMPARE(qRound(area()->height()), 430);
 		const int before = qRound(area()->height());
 		QPoint handle = area()->mapToScene(QPointF(300, -10)).toPoint();
 		QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, handle);
@@ -492,7 +498,7 @@ private slots:
 		QCOMPARE(c().getTriggerAreaHeight(), height);
 		window->resize(1200, 1000);
 		QTest::qWait(100);
-		QCOMPARE(qRound(area()->height()), height);
+		QTRY_COMPARE(qRound(area()->height()), height);
 		QSettings().clear();
 	}
 
@@ -1174,10 +1180,11 @@ private slots:
 		QQuickItem* list = findItem(contentItem(dialog), [](QQuickItem* i) { return i->objectName() == "consoleList"; });
 		QVERIFY(list);
 		QCOMPARE(list->property("count").toInt(), 2);
-		QQuickItem* button = findItem(list, [](QQuickItem* i) {
+		// the list creates its buttons when the window is drawn, which can take longer than that on a slow computer:
+		QQuickItem* button = nullptr;
+		QTRY_VERIFY((button = findItem(list, [](QQuickItem* i) {
 			return QString(i->metaObject()->className()).startsWith("DarkButton") && i->y() > 0;
-		});
-		QVERIFY(button);
+		})));
 		QVERIFY(!button->property("highlighted").toBool());
 		QMetaObject::invokeMethod(button, "clicked");
 		QCOMPARE(c().getOscIpAddress(), QString("127.0.0.2"));
