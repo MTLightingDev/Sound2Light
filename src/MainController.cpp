@@ -1014,6 +1014,11 @@ void MainController::openDialog(const QString &qmlDialogFile, QString propertyNa
 		// dialog is open
 		QObject* dialog = m_dialogs[qmlDialogFile];
 		if (dialog && dialog->property("visible").toBool()) {
+			if (dialog->metaObject()->indexOfMethod("request(QVariant)") >= 0) {
+				// it can switch to something else by itself, and asks if there are changes:
+				QMetaObject::invokeMethod(dialog, "request", Q_ARG(QVariant, propertyValue));
+				return;
+			}
 			if (propertyName.isEmpty() || dialog->property(propertyName.toLatin1()) == propertyValue) {
 				dialog->setProperty("visible", false);
 				dialog->setProperty("visible", true);
@@ -1037,6 +1042,8 @@ void MainController::openDialog(const QString &qmlDialogFile, QString propertyNa
 		dialog->setProperty(propertyName.toLatin1(), propertyValue);
 	}
 	component->completeCreate();
+	// keeps it in front of the main window:
+	if (auto* window = qobject_cast<QQuickWindow*>(dialog)) window->setTransientParent(getMainWindow());
 	QMetaObject::invokeMethod(dialog, "open");
 	m_dialogs[qmlDialogFile] = dialog;
 }
@@ -1095,6 +1102,30 @@ void MainController::dialogIsClosed(QObject *dialog)
 	// delete dialog object:
 	// FIXME: assertion error when deleting dialog
 	dialog->deleteLater();
+}
+
+QPoint MainController::getPositionBeside(QQuickItem* column, QQuickItem* row, int width, int height) const
+{
+	if (!column || !row || !column->window()) return QPoint();
+	const int gap = 8;
+	QQuickWindow* window = column->window();
+	const QRect screen = window->screen()->availableGeometry();
+	const QRect inside = QRect(window->mapToGlobal(QPoint(0, 0)), window->size()) & screen;
+	const int left = window->mapToGlobal(column->mapToScene(QPointF(0, 0)).toPoint()).x();
+	const int right = window->mapToGlobal(column->mapToScene(QPointF(column->width(), 0)).toPoint()).x();
+	const int atRight = right + gap, atLeft = left - gap - width;
+	// preferably over the main window, otherwise anywhere on the screen:
+	int x = atRight;
+	for (const QRect& area : {inside, screen}) {
+		if (atRight + width <= area.right() + 1) { x = atRight; break; }
+		if (atLeft >= area.left()) { x = atLeft; break; }
+	}
+	int y = window->mapToGlobal(row->mapToScene(QPointF(0, 0)).toPoint()).y() - gap - height;
+	// the title bar has to be on the screen as well:
+	const int titleBar = 30;
+	x = qMax(screen.left(), qMin(x, screen.right() + 1 - width));
+	y = qMax(screen.top() + titleBar, qMin(y, screen.bottom() + 1 - height));
+	return QPoint(x, y);
 }
 
 void MainController::setPropertyWithoutChangingBindings(const QVariant &item, QString name, QVariant value)

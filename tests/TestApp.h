@@ -160,6 +160,15 @@ inline QQuickItem* findByType(QObject* dialog, const QString& type, const QStrin
 	});
 }
 
+// returns the column of a trigger in the main window, i.e. "Bass"
+inline QVariant triggerColumn(QQmlApplicationEngine& engine, const QString& name)
+{
+	auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+	return QVariant::fromValue<QObject*>(window ? findItem(window->contentItem(), [&](QQuickItem* i) {
+		return QString(i->metaObject()->className()).startsWith("TriggerSettings_") && i->property("triggerName").toString() == name;
+	}) : nullptr);
+}
+
 // Settings and presets of the installed app are never touched, and the microphone is never opened.
 inline void prepareTests(QTemporaryDir& settingsDir)
 {

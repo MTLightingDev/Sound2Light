@@ -433,6 +433,10 @@ public slots:
 	// removes dialog from openend dialogs list
 	void dialogIsClosed(QObject* object);
 
+	// returns the position on the screen for a window of this size beside a column of the main window, and above a row
+	// in it, so that the column and the whole row stay visible
+	QPoint getPositionBeside(QQuickItem* column, QQuickItem* row, int width, int height) const;
+
 	// returns if the CTRL key is pressed
 	bool controlIsPressed() const { return QGuiApplication::keyboardModifiers() & Qt::ControlModifier; }
 

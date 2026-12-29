@@ -128,6 +128,8 @@ public slots:
 	// --- shortcut to set all OSC parameters:
 	void setOscMessages(QString on, QString off, QString level, qreal minLevel, qreal maxLevel, QString labelText)
 	{
+		// what is on now is released at once, and nothing is sent to a new target that was never switched on:
+		if (on != getOnMessage() || off != getOffMessage() || level != getLevelMessage()) m_trigger->releaseForNewTarget();
 		m_trigger->getOscParameters().setOnMessage(on);
 		m_trigger->getOscParameters().setOffMessage(off);
 		m_trigger->getOscParameters().setLevelMessage(level);
