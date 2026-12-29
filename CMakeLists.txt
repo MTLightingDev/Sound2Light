@@ -140,7 +140,8 @@ target_link_libraries(Sound2LightCore PUBLIC
 if(WIN32)
     # for third_party/EosSyncKit
     target_link_libraries(Sound2LightCore PUBLIC ws2_32 iphlpapi)
-    set_source_files_properties(third_party/EosSyncKit/src/discovery.cpp PROPERTIES COMPILE_DEFINITIONS NOMINMAX)
+    # WSAPoll and inet_pton/inet_ntop need Windows Vista or later, older MinGW defaults to Windows XP
+    set_source_files_properties(third_party/EosSyncKit/src/discovery.cpp PROPERTIES COMPILE_DEFINITIONS "NOMINMAX;_WIN32_WINNT=0x0601")
 endif()
 
 # Debug symbols for release builds. They are kept apart from the app, see "Debug symbols" in doc/building.md
