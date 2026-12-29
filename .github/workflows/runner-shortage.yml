@@ -56,6 +56,8 @@ jobs:
             status=$(jq -r .status <<< "$run")
             conclusion=$(jq -r .conclusion <<< "$run")
             jobs=$(get "$run_url/attempts/$attempt/jobs")
+            # This job runs on Linux and says nothing about a free macOS or Windows computer
+            jobs=$(jq '.jobs |= map(select(.name != "Is this a release?"))' <<< "$jobs")
           }
 
           finish() {

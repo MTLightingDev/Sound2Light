@@ -105,7 +105,7 @@ A pull request with the label **`release`** publishes a new version when it is m
    packaging/macos/release.sh build
    ```
 
-6. Open the pull request and add the label `release`. **Release check** tells if something is missing.
+6. Open the pull request and add the label `release`. **Release check** tells if something is missing, and all builds and tests run. Wait for them before merging.
 
 **After merging**
 
@@ -176,9 +176,19 @@ The tests need no audio device or console, and no screen except on Windows, wher
 
 To add a suite, create `tests/tst_<name>.cpp` and add the name in `tests/CMakeLists.txt`.
 
+### Check before pushing
+
+In CLion, choose **Check before pushing** and run it, or run `tools/check.sh`. It builds, tests and packages the Mac version.
+
+To do this automatically at every push, also from CLion, run this once. A push then stops if a check fails. It doesn't repeat checks that passed for the same files, or run them if only Markdown files changed.
+
+```bash
+git config core.hooksPath tools/hooks
+```
+
 ### Automatic builds
 
-GitHub builds the project and runs the tests on macOS, Windows and Linux, for each pull request and each change of `master`. The files are in `.github/workflows/`. The macOS run also keeps an unsigned test package for 14 days, the Windows run the package for the Microsoft Store and its debug symbols. Neither is a release. Windows users should install from the Store, because only that version is signed.
+GitHub builds the project and runs the tests on macOS, Windows and Linux, but only for releases: pull requests with the label `release`, and `master` after merging one. For any other change, a maintainer can start a workflow by hand on the branch, for example to try Windows. The files are in `.github/workflows/`. The macOS run also keeps an unsigned test package for 14 days, the Windows run the package for the Microsoft Store and its debug symbols. Neither is a release. Windows users should install from the Store, because only that version is signed.
 
 Sometimes GitHub has no free computer for the macOS or Windows run. `runner-shortage.yml` then cancels the run and starts it again, up to 8 times. Real build and test failures are left alone.
 
