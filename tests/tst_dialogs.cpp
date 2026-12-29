@@ -20,6 +20,8 @@
 
 // The main window and all dialogs
 #include "TestApp.h"
+
+#include <QScreen>
 #include "PlotItem.h"
 
 #include <eossynckit/discovery.h>
@@ -111,7 +113,7 @@ class TestDialogs : public QObject
 		return okA && okB && qAbs(x - y) < 1e-6;
 	}
 
-	// opens the dialog with the messages, clicks OK, and returns what is wrong (empty if nothing changed)
+	// opens the window with the messages, applies them, and returns what is wrong (empty if nothing changed)
 	QString roundTrip(QQmlComponent& component, const QString& console, const QString& target,
 					  const QString& on, const QString& off, const QString& level, double min = 0, double max = 1)
 	{
@@ -120,14 +122,14 @@ class TestDialogs : public QObject
 		bass->setOscMessages(on, off, level, min, max, "L");
 		std::unique_ptr<QObject> dialog(component.create());
 		if (!dialog) return component.errorString();
-		dialog->setProperty("triggerController", QVariant::fromValue<QObject*>(bass));
-		dialog->setProperty("visible", true);
+		dialog->setProperty("trigger", triggerColumn(*m_app->engine, "Bass"));
+		QMetaObject::invokeMethod(dialog.get(), "open");
 		QCoreApplication::processEvents();
 		QQuickItem* box = findByType(dialog.get(), "DarkComboBox");
-		QQuickItem* ok = findByType(dialog.get(), "DarkButton", "OK");
-		if (!box || !ok) return "controls not found";
+		if (!box) return "controls not found";
+		if (dialog->property("changed").toBool()) return "shown as changed";
 		QString shown = box->property("currentText").toString();
-		QMetaObject::invokeMethod(ok, "clicked");
+		QMetaObject::invokeMethod(dialog.get(), "store");  // Apply does nothing without a change
 		bool same = isSame(bass->getOnMessage(), on) && isSame(bass->getOffMessage(), off)
 				&& isSame(bass->getLevelMessage(), level)
 				&& (level.isEmpty() || (qAbs(bass->getMinLevelValue() - min) < 1e-6
@@ -901,11 +903,9 @@ private slots:
 	{
 		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
 		auto* bass = c().m_bassController;
-		QObject* dialog = open("OscMessageDialog", "triggerController", QVariant::fromValue<QObject*>(bass));
+		QObject* dialog = open("OscMessageDialog", "trigger", triggerColumn(*m_app->engine, "Bass"));
 		QQuickItem* content = contentItem(dialog);
 		QQuickWindow* window = content->window();
-		window->resize(400, 300);
-		content->setSize(QSizeF(400, 300));
 		findByType(dialog, "DarkComboBox")->setProperty("currentIndex", 2);
 		QTRY_COMPARE(findByType(dialog, "DarkComboBox")->property("currentText").toString(), QString("Macro"));
 		QTest::qWait(100);
@@ -917,7 +917,7 @@ private slots:
 		click(window, input);
 		for (char ch : QByteArray("12")) QTest::keyClick(window, ch);
 		QCOMPARE(m_app->sent("/eos/"), QStringList());
-		click(window, findByType(dialog, "DarkButton", "OK"));
+		click(window, findByType(dialog, "DarkButton", "Apply"));
 		QVERIFY2((bass->getOnMessage() + bass->getOffMessage()).contains("macro/fire=12"), qPrintable(bass->getOnMessage()));
 	}
 
@@ -931,7 +931,7 @@ private slots:
 		for (const char* name : {"SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog",
 				"PresetsDialog", "PresetListDialog", "BPMOscMessageDialog", "OscMessageDialog"}) {
 			QPointer<QObject> dialog = QByteArray(name) == "OscMessageDialog"
-					? open(name, "triggerController", QVariant::fromValue<QObject*>(c().m_bassController)) : open(name);
+					? open(name, "trigger", triggerColumn(*m_app->engine, "Bass")) : open(name);
 			QQuickItem* content = contentItem(dialog);
 			QVERIFY2(content, name);
 			if (QByteArray(name) == "ConsoleDialog") {
@@ -1236,7 +1236,7 @@ private slots:
 		noConsoles();
 		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
 		QObject* dialog = name == "OscMessageDialog"
-				? open(name, "triggerController", QVariant::fromValue<QObject*>(c().m_bassController)) : open(name);
+				? open(name, "trigger", triggerColumn(*m_app->engine, "Bass")) : open(name);
 		QVERIFY2(m_messages.isEmpty(), qPrintable(m_messages.join("|")));
 		QVERIFY(dialog);
 		QVERIFY(dialog->property("visible").toBool());
@@ -1247,14 +1247,148 @@ private slots:
 		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
 		c().setConsoleType("Eos");
 		auto* bass = c().m_bassController;
-		QObject* dialog = open("OscMessageDialog", "triggerController", QVariant::fromValue<QObject*>(bass));
+		QObject* dialog = open("OscMessageDialog", "trigger", triggerColumn(*m_app->engine, "Bass"));
 		QQuickItem* box = findByType(dialog, "DarkComboBox");
 		QVERIFY(box);
 		QCOMPARE(box->property("currentText").toString(), QString("--- Inactive"));
 		box->setProperty("currentIndex", 2);
 		QTRY_COMPARE(box->property("currentText").toString(), QString("Macro"));
-		QMetaObject::invokeMethod(findByType(dialog, "DarkButton", "OK"), "clicked");
+		QMetaObject::invokeMethod(findByType(dialog, "DarkButton", "Apply"), "clicked");
 		QTRY_VERIFY(bass->getOnMessage().contains("macro/fire="));
+	}
+
+	// the window opens beside its trigger, and doesn't cover what the triggers send
+	void messageWindowPosition()
+	{
+		QQuickWindow* window = openMainWindow();
+		QVERIFY(window);
+		window->setPosition(0, 0);
+		window->resize(780, 560);  // the offscreen screen is only 800 x 800
+		QTest::qWait(100);
+		auto column = [&](const QString& name) { return qobject_cast<QQuickItem*>(triggerColumn(*m_app->engine, name).value<QObject*>()); };
+		QQuickWindow* dialog = qobject_cast<QQuickWindow*>(open("OscMessageDialog", "trigger", triggerColumn(*m_app->engine, "Bass")));
+		QVERIFY(dialog);
+		QCOMPARE(dialog->transientParent(), window);
+		QCOMPARE(dialog->modality(), Qt::NonModal);  // the main window can be used
+		auto rect = [&](QQuickItem* i) { return QRect(window->mapToGlobal(i->mapToScene(QPointF(0, 0)).toPoint()), QSize(int(i->width()), int(i->height()))); };
+		for (const char* name : {"Bass", "LoMid", "HiMid", "High", "Level", "Silence"}) {
+			open("OscMessageDialog", "trigger", triggerColumn(*m_app->engine, name));
+			QCOMPARE(dialog->property("trigger").value<QObject*>(), column(name));
+			auto* sends = column(name)->property("sendsItem").value<QQuickItem*>();
+			// (there is no space beside the column in the middle of such a small screen)
+			const QRect own = rect(column(name)), screen = window->screen()->availableGeometry();
+			if (own.left() - screen.left() >= 408 || screen.right() - own.right() >= 408) QVERIFY2(!dialog->geometry().intersects(own), name);
+			QVERIFY2(dialog->geometry().bottom() < rect(sends).top(), name);
+			QVERIFY2(window->screen()->availableGeometry().contains(dialog->geometry()), name);
+		}
+		// it stays where the user moved it:
+		dialog->setPosition(20, 50);
+		open("OscMessageDialog", "trigger", triggerColumn(*m_app->engine, "Bass"));
+		QCOMPARE(dialog->position(), QPoint(20, 50));
+	}
+
+	// The window stays open, and changes are only lost if the user says so
+	void messageWindowStaysOpen()
+	{
+		QQuickWindow* window = openMainWindow();
+		QVERIFY(window);
+		auto* bass = c().m_bassController;
+		auto* loMid = c().m_loMidController;
+		bass->setOscMessages("/eos/user/<USER>/macro/fire=3", "", "", 0, 1, "Macro 3");
+		loMid->setOscMessages("/eos/user/<USER>/macro/fire=4", "", "", 0, 1, "Macro 4");
+		const QString url = "qrc:/qml/OscMessageDialog.qml";
+		auto sendsOf = [&](const QString& name) { return triggerColumn(*m_app->engine, name).value<QObject*>()->property("sendsItem").value<QQuickItem*>(); };
+		click(window, sendsOf("Bass"));
+		QTRY_VERIFY(TestAccess::dialogs(c()).contains(url));
+		QPointer<QQuickWindow> dialog = qobject_cast<QQuickWindow*>(TestAccess::dialogs(c()).value(url));
+		QVERIFY(dialog);
+		QTest::qWait(100);
+		auto shown = [&] { return dialog->property("trigger").value<QObject*>()->property("triggerName").toString(); };
+		auto question = [&] { return findItem(dialog->contentItem(), [](QQuickItem* i) { return i->objectName() == "question"; }); };
+		auto press = [&](const QString& text) {
+			QQuickItem* button = findItem(dialog->contentItem(), [&](QQuickItem* i) {
+				return QString(i->metaObject()->className()).startsWith("DarkButton") && i->isVisible() && i->property("text").toString() == text; });
+			if (!button) qFatal("button %s not found", qPrintable(text));
+			click(dialog, button);
+		};
+		auto macro = [&] { return findItem(dialog->contentItem(), [](QQuickItem* i) {
+			return QString(i->metaObject()->className()).startsWith("NumericInput") && i->isVisible() && i->isEnabled(); }); };
+		auto type = [&](const char* text) {
+			QTest::qWait(QApplication::doubleClickInterval() + 50);
+			click(dialog, macro());
+			for (const char* ch = text; *ch; ++ch) QTest::keyClick(dialog, *ch);
+		};
+		QCOMPARE(shown(), QString("Bass"));
+		QCOMPARE(dialog->title(), QString("Bass sends"));
+
+		// nothing is applied while typing, and the window stays open after applying:
+		type("12");
+		QVERIFY(bass->getOnMessage().endsWith("=3"));
+		press("Apply");
+		QVERIFY(bass->getOnMessage().endsWith("=12"));
+		QVERIFY(dialog && dialog->isVisible() && !dialog->property("changed").toBool());
+
+		// without changes it switches at once:
+		click(window, sendsOf("LoMid"));
+		QCOMPARE(shown(), QString("LoMid"));
+		QCOMPARE(macro()->property("value").toInt(), 4);
+		QVERIFY(!question()->isVisible());
+
+		// otherwise it asks, even if the number was not finished with Enter:
+		type("55");
+		click(window, sendsOf("Bass"));
+		QVERIFY(question()->isVisible());
+		QCOMPARE(shown(), QString("LoMid"));
+		press("Keep editing");
+		QVERIFY(!question()->isVisible() && dialog->property("changed").toBool());
+		QCOMPARE(macro()->property("value").toInt(), 55);
+		click(window, sendsOf("Bass"));
+		QTest::keyClick(dialog, Qt::Key_Escape);  // like Keep editing
+		QVERIFY(!question()->isVisible() && dialog && dialog->property("changed").toBool());
+		click(window, sendsOf("Bass"));
+		press("Discard");
+		QCOMPARE(shown(), QString("Bass"));
+		QCOMPARE(macro()->property("value").toInt(), 12);
+		QVERIFY(loMid->getOnMessage().endsWith("=4"));
+
+		type("13");
+		click(window, sendsOf("LoMid"));
+		press("Apply");
+		QCOMPARE(shown(), QString("LoMid"));
+		QVERIFY(bass->getOnMessage().endsWith("=13"));
+		QVERIFY(loMid->getOnMessage().endsWith("=4"));
+
+		// it follows changes from outside, i.e. undo or another preset, but not while something is entered:
+		loMid->setOscMessages("/eos/user/<USER>/macro/fire=7", "", "", 0, 1, "Macro 7");
+		QCOMPARE(macro()->property("value").toInt(), 7);
+		c().undo();
+		QCOMPARE(macro()->property("value").toInt(), 4);
+		type("9");
+		QTest::keyClick(dialog, Qt::Key_Return);
+		loMid->setOscMessages("/eos/user/<USER>/macro/fire=8", "", "", 0, 1, "Macro 8");
+		QCOMPARE(macro()->property("value").toInt(), 9);
+
+		// closing asks as well:
+		press("Close");
+		QVERIFY(question()->isVisible());
+		press("Keep editing");
+		dialog->close();  // like the button in the title bar
+		QVERIFY(dialog && dialog->isVisible() && question()->isVisible());
+		press("Discard");
+		QTRY_VERIFY(!dialog);
+		QVERIFY(loMid->getOnMessage().endsWith("=8"));
+		QVERIFY(!TestAccess::dialogs(c()).contains(url));
+
+		// and it can be opened again, for another console:
+		c().setConsoleType("Hog 4");
+		click(window, sendsOf("LoMid"));
+		QTRY_VERIFY(TestAccess::dialogs(c()).contains(url));
+		dialog = qobject_cast<QQuickWindow*>(TestAccess::dialogs(c()).value(url));
+		QTRY_COMPARE(findByType(dialog, "DarkComboBox")->property("currentText").toString(), QString("Custom"));
+		c().setConsoleType("Eos");
+		QTRY_COMPARE(findByType(dialog, "DarkComboBox")->property("currentText").toString(), QString("Macro"));
+		dialog->close();
+		QTRY_VERIFY(!dialog);
 	}
 
 	void addBpmTargets_data()
@@ -1291,9 +1425,10 @@ private slots:
 		QVERIFY2(messages[0].contains("120"), qPrintable(messages[0]));
 	}
 
-	// the OSC dialog must show existing messages correctly, and must not change them when clicking OK
+	// the OSC dialog must show existing messages correctly, and must not change them when applying
 	void messagesAreKept()
 	{
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
 		QQmlComponent component(m_app->engine.get(), QUrl("qrc:/qml/OscMessageDialog.qml"));
 		const QString user = "/eos/user/<USER>/", eos = "Eos", cobalt = "Cobalt 7.3+", hog = "Hog 4";
 		struct Case { QString console, target, on, off, level; double min = 0, max = 1; };

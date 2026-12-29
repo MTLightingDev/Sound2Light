@@ -32,6 +32,7 @@ Item {
 	property color color: "darkblue"
 	property bool detailsVisible: false
 	property bool isBandpass: true
+	readonly property Item sendsItem: sendsButton  // the message window opens above it
 
 	TriggerLight {
 		id: light
@@ -215,7 +216,7 @@ Item {
 			height: 44
 			tooltip: "Choose what " + triggerName + " sends"
 			Accessible.name: triggerName + " sends: " + target + ", " + mode
-			onClicked: controller.openDialog("qrc:/qml/OscMessageDialog.qml", "triggerController", root.triggerController)
+			onClicked: controller.openDialog("qrc:/qml/OscMessageDialog.qml", "trigger", root)
 
 			function update() {
 				var level = triggerController.getLevelMessage()

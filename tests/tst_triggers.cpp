@@ -97,6 +97,22 @@ private slots:
 		QCOMPARE(m_app->sent(), QStringList({"/t/old_on", "/t/old_off"}));
 	}
 
+	// the message window can be used while the music is playing
+	void changeTargetWhileOn()
+	{
+		auto* controller = c().m_bassController;
+		on();
+		controller->setOscMessages("/t/new_on", "/t/new_off", "", 0, 1, "new");
+		QCOMPARE(m_app->sent(), QStringList({"/t/on", "/t/off"}));
+		off();
+		QCOMPARE(m_app->sent(), QStringList());
+		on();
+		controller->setOscMessages("/t/new_on", "/t/new_off", "", 0, 1, "other name");  // the same target stays on
+		QCOMPARE(m_app->sent(), QStringList({"/t/new_on"}));
+		off();
+		QCOMPARE(m_app->sent(), QStringList({"/t/new_off"}));
+	}
+
 	// undo can mute or switch off again, which releases what is on
 	void undoWhileOn()
 	{

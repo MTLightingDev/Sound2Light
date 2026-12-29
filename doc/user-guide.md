@@ -165,7 +165,7 @@ Set these before you adjust thresholds, because they change the level that every
 | On Delay | 0–20 s | The level must stay above the threshold this long before *On* is sent |
 | Off Delay | 0–20 s | The level must stay below the threshold this long before *Off* is sent |
 | Max on time | Off, or up to 20 s | The longest time the trigger stays on. *Off* is then sent even if the sound continues, and the trigger fires again only after the level has dropped below the threshold and risen again. |
-| Sends | | What the trigger sends, and the mode: *Switch* or *Level*. Click to choose. Shows *Not assigned* if nothing is sent. |
+| Sends | | What the trigger sends, and the mode: *Switch* or *Level*. Click to [choose](#assigning-osc-messages). Shows *Not assigned* if nothing is sent. |
 | Test | | Sends *On* (or the maximum level) while you hold it, and *Off* (or the minimum level) when you release it |
 | Mute | | Stops this trigger's messages. If the trigger is on, its *Off* message is sent first. A level goes back to its minimum. Speaker with a green outline: messages are sent. Crossed-out speaker with an orange outline: muted. A muted trigger does not light up, but its level is still shown. |
 
@@ -219,13 +219,19 @@ Only one band is active at a time. Priority runs from left to right: Bass, LoMid
 
 ## Assigning OSC messages
 
-1. Click the button in the **Sends** row under the trigger.
+1. Click the button in the **Sends** row under the trigger. A window opens beside it.
 2. Choose a message type at the top left. The list depends on the Console Type.
 3. Fill in the target number and options.
-4. Hold **Test**. Pressing sends *On* (or the maximum level). Releasing sends *Off* (or the minimum level).
-5. Click **OK**.
+4. Hold **Test** to try what you entered. Pressing sends *On* (or the maximum level). Releasing sends *Off* (or the minimum level).
+5. Click **Apply**. Until then the trigger keeps sending its old message, and the window shows *Not applied yet*.
 
-If you open the window for another trigger while it is still open, it switches to that trigger. Changes you did not confirm with **OK** are lost.
+The window stays open, and you can use the main window at the same time. Click the **Sends** button of another trigger to switch to it. The window moves along, unless you have moved it yourself.
+
+If there are changes you did not apply, the window asks before it switches or closes: **Apply** them, **Discard** them, or **Keep editing**. **Escape** closes the window, or goes back to editing if it is asking.
+
+If the trigger is on when you apply another message, its old target is switched off first. The new one is used the next time the trigger switches on. A new level starts at once.
+
+If the message changes in another way, such as by Undo or loading a preset, the window shows the new one, but it never replaces what you are entering.
 
 Messages that do not fit any type of the current console type are shown as **Custom**.
 

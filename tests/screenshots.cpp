@@ -138,9 +138,9 @@ struct Studio
 		return grabItem(window->contentItem());
 	}
 
-	// a dialog is a window of its own, so it is drawn at the center of the main window as on the screen
+	// a dialog is a window of its own, so it is drawn at the center of the main window as on the screen, or beside a column
 	QImage grabWith(const QString& name, QSize size, const QString& property = QString(), const QVariant& value = QVariant(),
-					const std::function<void(QObject*)>& prepare = nullptr)
+					const std::function<void(QObject*)>& prepare = nullptr, QQuickItem* column = nullptr)
 	{
 		QString url = "qrc:/qml/" + name + ".qml";
 		c.openDialog(url, property, value);
@@ -158,6 +158,11 @@ struct Studio
 		image.setDevicePixelRatio(1);
 		front.setDevicePixelRatio(1);
 		QRect target(QPoint((image.width() - front.width()) / 2, (image.height() - front.height()) / 2), front.size());
+		if (column) {  // like MainController::getPositionBeside(), but not limited by the small offscreen screen
+			QQuickItem* row = column->property("sendsItem").value<QQuickItem*>();
+			const QPointF position(column->mapToScene(QPointF(column->width() + 8, 0)).x(), row->mapToScene(QPointF(0, -8)).y());
+			target.moveTopLeft((position * ratio).toPoint() - QPoint(0, front.height()));
+		}
 		QPainter painter(&image);
 		painter.setRenderHint(QPainter::Antialiasing);
 		painter.setPen(Qt::NoPen);
@@ -187,8 +192,8 @@ int main(int argc, char** argv)
 	Studio studio;
 	studio.play(14);  // until the tempo is found
 	save(studio.grab(), "1-main-window.png");
-	auto* bass = studio.c.m_bassController;
-	save(studio.grabWith("OscMessageDialog", {400, 300}, "triggerController", QVariant::fromValue<QObject*>(bass)), "2-osc-message.png");
+	const QVariant bass = triggerColumn(*studio.app.engine, "Bass");
+	save(studio.grabWith("OscMessageDialog", {400, 340}, "trigger", bass, nullptr, qobject_cast<QQuickItem*>(bass.value<QObject*>())), "2-osc-message.png");
 	save(studio.grabWith("BPMOscMessageDialog", {380, 600}), "3-bpm-targets.png");
 	save(studio.grabWith("OscLogDialog", {700, 500}), "4-osc-monitor.png");
 	QMetaObject::invokeMethod(findItem(studio.window->contentItem(), [](QQuickItem* i) {

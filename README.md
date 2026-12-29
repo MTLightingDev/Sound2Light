@@ -43,7 +43,7 @@ The badges show the latest automatic build and test of the source code. See [Tes
 3. In Sound2Light, click the console button in the bar at the top. Click your console in the list, or enter its IP address, protocol and console type. Then click the audio input beside it and choose the sound source. On macOS, allow microphone access when asked.
 4. Check the console button in the bar at the top. With TCP it says if the console is connected.
 5. Play some audio, or choose **Test: Music 128 BPM** as the input to try it without a sound source. Leave **Auto Gain** on so the level sets itself.
-6. Click **Not assigned** under **Bass**, choose a target such as a submaster, and click **OK**. Hold **Test** below it to check that the console responds.
+6. Click **Not assigned** under **Bass**, choose a target such as a submaster, and click **Apply**. Hold **Test** below it to check that the console responds.
 7. Drag the Bass slider until the band lights up on the beat.
 
 Continue with the [User guide](doc/user-guide.md).

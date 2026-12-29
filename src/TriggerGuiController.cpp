@@ -61,7 +61,6 @@ void TriggerGuiController::setState(const QVariantMap& state)
 	if (isNew("maxHold")) setMaxHold(state["maxHold"].toReal());
 	if (isNew("message")) {
 		const QVariantList m = state["message"].toList();
-		m_trigger->releaseForNewTarget();
 		setOscMessages(m[0].toString(), m[1].toString(), m[2].toString(), m[3].toReal(), m[4].toReal(), m[5].toString());
 	}
 	if (isNew("mute")) setMute(state["mute"].toBool());
