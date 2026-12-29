@@ -21,7 +21,7 @@
 import QtQuick 2.5
 
 // ----------- Tells if a trigger should be shown as lit ------------
-// Without live view this stays on for a moment, so that very short triggers can be seen as well.
+// Without the graphs this stays on for a moment, so that very short triggers can be seen as well.
 Item {
 	id: root
 	property QtObject triggerController
@@ -33,6 +33,6 @@ Item {
 	}
 	Connections {
 		target: triggerController
-		function onActiveChanged() { if (triggerController.active && !controller.liveView) holdTimer.restart() }
+		function onActiveChanged() { if (triggerController.active && !controller.graphsVisible) holdTimer.restart() }
 	}
 }

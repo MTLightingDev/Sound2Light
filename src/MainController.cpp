@@ -73,6 +73,7 @@ MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent
     , m_triggerValuesVisible(false)
     , m_triggerAreaHeight(400)
     , m_liveView(true)
+    , m_showView(false)
 {
 	PlotItem::registerType();
 	qApp->installEventFilter(this);
@@ -294,7 +295,7 @@ void MainController::initAudioInput()
 
     // set up the BPM timer and start it
     connect(&m_bpmUpdatetimer, SIGNAL(timeout()), this, SLOT(updateBPM()), Qt::UniqueConnection);
-    setBPMActive(m_autoBpm || (m_waveformVisible && m_liveView));
+    setBPMActive(m_autoBpm || (m_waveformVisible && getGraphsVisible()));
 }
 
 void MainController::triggerBeat()
@@ -376,7 +377,7 @@ void MainController::setAutoBpm(bool value) {
     m_autoBpm = value;
     qDebug() << "Auto BPM:" << m_autoBpm;
     m_bpm.setTransmitBpm(m_autoBpm);
-    setBPMActive(m_autoBpm || (m_waveformVisible && m_liveView));
+    setBPMActive(m_autoBpm || (m_waveformVisible && getGraphsVisible()));
     emit autoBpmChanged();
     emit presetChanged();
     m_osc.sendMessage("/s2l/out/bpm/enabled", (value ? "1" : "0"), true);
@@ -395,7 +396,7 @@ void MainController::setMinBPM(int value) {
 void MainController::setWaveformVisible(bool value) {
     bool changed = (value != m_waveformVisible);
     m_waveformVisible = value;
-    setBPMActive(m_autoBpm || (m_waveformVisible && m_liveView));
+    setBPMActive(m_autoBpm || (m_waveformVisible && getGraphsVisible()));
     emit waveformVisibleChanged();
     if (changed) emit presetChanged();
 }
@@ -403,10 +404,21 @@ void MainController::setWaveformVisible(bool value) {
 void MainController::setLiveView(bool value) {
     if (value == m_liveView) return;
     m_liveView = value;
-    // the waveform needs the bpm detection only while it is shown:
-    setBPMActive(m_autoBpm || (m_waveformVisible && m_liveView));
-    updateDisplayTimer();
+    updateGraphs();
     emit liveViewChanged();
+}
+
+void MainController::setShowView(bool value) {
+    if (value == m_showView) return;
+    m_showView = value;
+    updateGraphs();
+    emit liveViewChanged();
+}
+
+void MainController::updateGraphs() {
+    // the waveform needs the bpm detection only while it is shown:
+    setBPMActive(m_autoBpm || (m_waveformVisible && getGraphsVisible()));
+    updateDisplayTimer();
 }
 
 bool MainController::getUseOpenGl() const {
@@ -427,7 +439,7 @@ void MainController::updateDisplayTimer() {
         const QWindow::Visibility visibility = getMainWindow()->visibility();
         windowIsVisible = (visibility != QWindow::Minimized && visibility != QWindow::Hidden);
     }
-    if (!m_liveView || !windowIsVisible) {
+    if (!getGraphsVisible() || !windowIsVisible) {
         m_displayTimer.stop();
     } else if (!m_displayTimer.isActive()) {
         m_displayTimer.start(1000 / DISPLAY_UPDATE_RATE);
@@ -503,6 +515,7 @@ void MainController::savePresetIndependentSettings() const
 	independentSettings.setValue("oscLogIncomingIsEnabled", getOscLogIncomingIsEnabled());
 	independentSettings.setValue("oscLogOutgoingIsEnabled", getOscLogOutgoingIsEnabled());
 	independentSettings.setValue("liveView", m_liveView);
+	independentSettings.setValue("showView", m_showView);
 	independentSettings.setValue("triggerValuesVisible", m_triggerValuesVisible);
 	independentSettings.setValue("triggerAreaHeight", m_triggerAreaHeight);
 	independentSettings.setValue("oscInputEnabledValid", true);
@@ -524,6 +537,7 @@ void MainController::loadPresetIndependentSettings()
 	setUseTcp(independentSettings.value("oscUseTcp").toBool());
 	setUseOsc_1_1(independentSettings.value("oscUse_1_1").toBool());
 	setLiveView(independentSettings.value("liveView", true).toBool());
+	setShowView(independentSettings.value("showView", false).toBool());
 	setTriggerValuesVisible(independentSettings.value("triggerValuesVisible", false).toBool());
 	setTriggerAreaHeight(independentSettings.value("triggerAreaHeight", 400).toInt());
 	if (independentSettings.value("oscLogSettingsValid").toBool()) {
@@ -1139,6 +1153,7 @@ void MainController::saveDiagnosticReportAs(const QString& fileName)
 	state["Auto BPM"] = getAutoBpm();
 	state["Low Solo Mode"] = getLowSoloMode();
 	state["Live View"] = getLiveView();
+	state["Show View"] = getShowView();
 	#ifdef Q_OS_WIN
 	state["Graphics setting"] = getUseOpenGl() ? "OpenGL" : "Direct3D";
 	state["Direct3D requested at start"] = QCoreApplication::testAttribute(Qt::AA_UseOpenGLES);

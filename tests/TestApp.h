@@ -175,7 +175,8 @@ inline QVariant triggerColumn(QQmlApplicationEngine& engine, const QString& name
 inline void prepareTests(QTemporaryDir& settingsDir)
 {
 	QCoreApplication::setOrganizationName("Sound2LightTests");
-	QCoreApplication::setApplicationName("Sound2LightTests");
+	// each test program has its own preset folder, because they can run at the same time:
+	QCoreApplication::setApplicationName(QFileInfo(QCoreApplication::applicationFilePath()).baseName());
 	QStandardPaths::setTestModeEnabled(true);
 	QSettings::setDefaultFormat(QSettings::IniFormat);
 	QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir.path());

@@ -17,6 +17,8 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 
 - **Undo and Redo** for triggers, messages, gain, tempo, muting, the output and loading a preset, in the bar at the top and in the new **Edit** menu (Ctrl/Cmd + Z).
 
+- **Show view** for running a show: large tiles that light up and mute with a click, presets, a large **Tap** button and the output. Switch to it in the bar at the top. Thresholds and bands can't be moved there.
+
 - **One window for all presets:** load with one click, save, rename, duplicate and delete. Deleted presets go to the Trash. Loading no longer asks about unsaved changes, because **Undo** brings them back.
 
 - **The message window** opens beside its trigger and stays open. Click another trigger to switch to it, and use the main window at the same time, also on Windows. Changes are used when you click **Apply**, and the window asks before it closes or switches without them.
