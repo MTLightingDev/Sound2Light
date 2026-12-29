@@ -34,6 +34,39 @@ TriggerGuiController::TriggerGuiController(TriggerGenerator *trigger, QObject *p
 	connect(&(trigger->getTriggerFilter()), SIGNAL(offSignalSent()), this, SIGNAL(activeChanged()));
 }
 
+QVariantMap TriggerGuiController::getDefaults() const
+{
+	const TriggerGenerator::Defaults defaults = m_trigger->getDefaults();
+	return {{"midFreq", defaults.midFreq}, {"width", defaults.width}, {"threshold", defaults.threshold},
+			{"onDelay", defaults.onDelay}, {"offDelay", defaults.offDelay}, {"maxHold", defaults.maxHold}};
+}
+
+QVariantMap TriggerGuiController::getState() const
+{
+	return {{"midFreq", getMidFreq()}, {"width", getWidth()}, {"threshold", getThreshold()},
+			{"onDelay", getOnDelay()}, {"offDelay", getOffDelay()}, {"maxHold", getMaxHold()}, {"mute", getMute()},
+			{"message", QVariantList{getOnMessage(), getOffMessage(), getLevelMessage(),
+									 getMinLevelValue(), getMaxLevelValue(), getLabelText()}}};
+}
+
+void TriggerGuiController::setState(const QVariantMap& state)
+{
+	const QVariantMap current = getState();
+	auto isNew = [&](const char* key) { return state[key] != current[key]; };
+	if (isNew("midFreq")) setMidFreq(state["midFreq"].toInt());
+	if (isNew("width")) setWidth(state["width"].toReal());
+	if (isNew("threshold")) setThreshold(state["threshold"].toReal());
+	if (isNew("onDelay")) setOnDelay(state["onDelay"].toReal());
+	if (isNew("offDelay")) setOffDelay(state["offDelay"].toReal());
+	if (isNew("maxHold")) setMaxHold(state["maxHold"].toReal());
+	if (isNew("message")) {
+		const QVariantList m = state["message"].toList();
+		m_trigger->releaseForNewTarget();
+		setOscMessages(m[0].toString(), m[1].toString(), m[2].toString(), m[3].toReal(), m[4].toReal(), m[5].toString());
+	}
+	if (isNew("mute")) setMute(state["mute"].toBool());
+}
+
 void TriggerGuiController::resetParameters()
 {
 	m_trigger->resetParameters();

@@ -55,6 +55,7 @@ set(SOURCES
     src/DiagnosticLog.cpp
     src/ConsoleFinder.cpp
     src/ConnectionCheck.cpp
+    src/UndoHistory.cpp
     third_party/EosSyncKit/src/discovery.cpp
 )
 
@@ -108,6 +109,7 @@ set(HEADERS
     src/DiagnosticLog.h
     src/ConsoleFinder.h
     src/ConnectionCheck.h
+    src/UndoHistory.h
     third_party/EosSyncKit/include/eossynckit/discovery.h
 )
 

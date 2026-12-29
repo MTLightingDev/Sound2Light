@@ -45,6 +45,7 @@ Dialog {
 		implicitHeight: 300
 
 		DarkBlueStripedBackground {}
+		EscapeToClose { target: dialog }
 
 		Column {
 			anchors.fill: parent

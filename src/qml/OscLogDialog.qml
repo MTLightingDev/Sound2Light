@@ -42,6 +42,7 @@ Dialog {
 		}
 
 		DarkBlueStripedBackground {}
+		EscapeToClose { target: root }
 
 		Column {
 			anchors.margins: 10

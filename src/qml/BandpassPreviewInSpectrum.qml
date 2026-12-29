@@ -18,15 +18,26 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
-import QtQuick 2.5
+import QtQuick 2.15
+
+import "style"  // import all files in style dir
 
 // ------------------ Visual preview of a BandpassTrigger ------------------
 Item {
 	id: root
 	property QtObject bandpassController
+	property string triggerName: ""
 	property color color: "darkblue"
 	// a muted trigger sends nothing, so it doesn't light up
 	readonly property bool lit: bandpassController.active && !bandpassController.muted
+
+	// something of this band is being dragged
+	readonly property bool dragged: thresholdMouseArea.pressed || freqMouseArea.pressed || leftHandle.pressed || rightHandle.pressed
+	onDraggedChanged: {
+		controller.setDragging(dragged)  // a single step for undo
+		if (dragged) touched()
+	}
+	signal touched()
 
 	// ----------------------------  Visuals ----------------------
 
@@ -182,4 +193,64 @@ Item {
 		}
 	}
 
+	// ------- Handles at the sides that change the width ------
+	component WidthHandle: TouchArea {
+		id: handle
+		property bool isLeft
+		property real grabOffset: 0  // distance between the finger and the edge
+		width: 12
+		height: Math.max(area.height, 25)
+		x: isLeft ? area.x : area.x + area.width - width
+		y: root.height - height
+
+		function edgeAt(touch) { return root.mapFromItem(null, touch.sceneX, touch.sceneY).x }
+
+		onTouchDown: grabOffset = (isLeft ? area.x : area.x + area.width) - edgeAt(touch)
+		onTouchMove: {
+			// the frequency stays, so the other side moves as well:
+			var middle = bandpassController.getMidFreqNormalized() * root.width
+			var distance = (edgeAt(touch) + grabOffset - middle) * (isLeft ? -1 : 1)
+			bandpassController.setWidth(Math.max(0.05, Math.min(distance * 2 / root.width, 1.0)))
+		}
+
+		Rectangle {
+			width: 3
+			height: Math.min(24, parent.height - 6)
+			radius: 1.5
+			anchors.verticalCenter: parent.verticalCenter
+			x: handle.isLeft ? 3 : parent.width - width - 3
+			color: handle.pressed || hover.containsMouse ? "white" : "#b5b7ba"
+			opacity: handle.pressed || hover.containsMouse ? 1 : 0.6
+		}
+		MouseArea {
+			id: hover
+			anchors.fill: parent
+			acceptedButtons: Qt.NoButton
+			hoverEnabled: true
+			cursorShape: Qt.SizeHorCursor
+		}
+	}
+	WidthHandle { id: leftHandle; objectName: "leftHandle"; isLeft: true }
+	WidthHandle { id: rightHandle; objectName: "rightHandle"; isLeft: false }
+
+	// ------- Values, visible while dragging ------
+	Rectangle {
+		objectName: "bandValues"
+		visible: root.dragged
+		width: valuesText.width + 16
+		height: valuesText.height + 8
+		radius: 4
+		color: "#e0222222"
+		border.color: "#888"
+		x: Math.max(0, Math.min(area.x + (area.width - width) / 2, root.width - width))
+		// above the band if there is space:
+		y: area.y > height + 4 ? area.y - height - 4 : area.y + 30
+		GreyText {
+			id: valuesText
+			anchors.centerIn: parent
+			color: "white"
+			text: root.triggerName + ":  " + bandpassController.midFreq + " Hz,  width " + (bandpassController.width * 10).toFixed(1)
+					+ ",  threshold " + Math.round(bandpassController.threshold * 100) + " %"
+		}
+	}
 }

@@ -59,6 +59,28 @@ Rectangle {
 			onClicked: controller.saveCurrentPreset()
 		}
 
+		// ------------------------------ Undo ------------------------------
+		DarkButton {
+			objectName: "undoButton"
+			Layout.preferredWidth: 60
+			Layout.preferredHeight: 34
+			text: "Undo"
+			enabled: controller.canUndo
+			fontColor: enabled ? "#b5b7ba" : "#777"
+			tooltip: "Undo " + controller.undoName
+			onClicked: controller.undo()
+		}
+		DarkButton {
+			objectName: "redoButton"
+			Layout.preferredWidth: 60
+			Layout.preferredHeight: 34
+			text: "Redo"
+			enabled: controller.canRedo
+			fontColor: enabled ? "#b5b7ba" : "#777"
+			tooltip: "Redo " + controller.redoName
+			onClicked: controller.redo()
+		}
+
 		Item { Layout.fillWidth: true }  // spacer
 
 		// ------------------------------ Audio Input ------------------------------

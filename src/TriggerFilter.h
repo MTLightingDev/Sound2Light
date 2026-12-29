@@ -51,6 +51,11 @@ public:
 	// - to be called before the output gets muted or disabled, to not leave a light switched on
 	void releaseOutput();
 
+	// like releaseOutput(), but also doesn't send the off message of the next target when this trigger is released,
+	// because its on message was never sent
+	// - to be called before the messages are replaced
+	void releaseForNewTarget();
+
 	// returns the on delay time in seconds
 	qreal getOnDelay() const { return m_onDelay; }
 
@@ -119,6 +124,7 @@ protected:
 	qreal		m_maxHold;  // max hold time (decay) in seconds
 	bool		m_outputIsActive;  // true if trigger is activated and not yet released
 	QString		m_pendingOffMessage;  // off message that belongs to the last sent on message, empty if already sent
+	bool		m_skipOffMessage;  // true if the target was replaced while the output was active
 
 	QTimer		m_onDelayTimer;  // Timer object for On delay
 	QTimer		m_maxHoldTimer;  // Timer object for max hold (decay)

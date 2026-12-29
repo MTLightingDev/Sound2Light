@@ -37,6 +37,7 @@ Dialog {
 		implicitHeight: graphicsRow.visible ? 340 : 270
 
 		DarkBlueStripedBackground {}
+		EscapeToClose { target: root }
 		ConsoleState { id: consoleState }
 		Connections {
 			target: controller

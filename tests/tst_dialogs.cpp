@@ -273,7 +273,7 @@ private slots:
 		// the top bar shows the ports:
 		c().setOscUdpRxPort(48012);
 		QVERIFY(named(window, "consoleButton")->property("details").toString().endsWith("Rx 48012"));
-		// the Escape key and the checkbox control the same setting:
+		// the shortcut and the checkbox control the same setting:
 		QObject* escape = nullptr;
 		for (QObject* object : window->findChildren<QObject*>()) {
 			if (object->property("text").toString().endsWith("able BPM") && object->property("shortcut").isValid()) escape = object;
@@ -734,7 +734,7 @@ private slots:
 		QCOMPARE(mutedButtons(), before + 1);
 	}
 
-	// the keys used in an open menu must not change the tempo
+	// the keys used in an open menu must not change the tempo, and Escape only closes or cancels
 	void menuKeepsKeys()
 	{
 		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
@@ -745,11 +745,260 @@ private slots:
 		QObject* bar = window->property("menuBar").value<QObject*>();
 		bool before = c().getAutoBpm();
 		bar->setProperty("menuIsOpen", true);
-		QTest::keyClick(window, Qt::Key_Escape);
+		QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
 		QCOMPARE(c().getAutoBpm(), before);
 		bar->setProperty("menuIsOpen", false);
 		QTest::keyClick(window, Qt::Key_Escape);
+		QCOMPARE(c().getAutoBpm(), before);
+		QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
 		QCOMPARE(c().getAutoBpm(), !before);
+	}
+
+	static QQuickItem* number(QObject* root, const QString& label)
+	{
+		return findItem(qobject_cast<QQuickItem*>(root), [&](QQuickItem* i) {
+			return QString(i->metaObject()->className()).startsWith("NumericInput") && i->property("label").toString() == label; });
+	}
+
+	static void wheel(QQuickWindow* window, QQuickItem* item, int angle)
+	{
+		const QPoint pos = centre(item);
+		QWheelEvent event(pos, window->mapToGlobal(pos), QPoint(), QPoint(0, angle), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+		QCoreApplication::sendEvent(window, &event);
+	}
+
+	// numbers can be typed, stepped and reset
+	void editNumbers()
+	{
+		c().setTriggerValuesVisible(true);
+		QQuickWindow* window = openMainWindow();
+		QVERIFY(window);
+		window->requestActivate();
+		QVERIFY(QTest::qWaitForWindowActive(window));
+		TriggerGuiController& bass = *c().m_bassController;
+		QQuickItem* frequency = number(window->contentItem(), "Bass Frequency");
+		QQuickItem* delay = number(window->contentItem(), "Bass On Delay");
+		QVERIFY(frequency && delay);
+		auto type = [&](const QString& text) { for (QChar ch : text) QTest::keyClick(window, ch.toLatin1()); };
+		auto editing = [](QQuickItem* i) { return i->property("editing").toBool(); };
+
+		// the wheel does nothing before the number was clicked:
+		wheel(window, frequency, 120);
+		QCOMPARE(bass.getMidFreq(), 80);
+
+		// typing applies the value with Enter, which is the key to tap the tempo otherwise:
+		c().setAutoBpm(true);
+		click(window, frequency);
+		QVERIFY(editing(frequency));
+		type("250");
+		QCOMPARE(bass.getMidFreq(), 80);
+		QTest::keyClick(window, Qt::Key_Return);
+		QCOMPARE(bass.getMidFreq(), 250);
+		QVERIFY(!editing(frequency));
+		QVERIFY(c().getAutoBpm());  // not tapped
+		QTest::keyClick(window, Qt::Key_Return);
+		QVERIFY(!c().getAutoBpm());
+
+		// Escape restores the value, and limits are respected:
+		QTest::qWait(QApplication::doubleClickInterval() + 50);
+		click(window, frequency);
+		type("99");
+		QTest::keyClick(window, Qt::Key_Escape);
+		QCOMPARE(bass.getMidFreq(), 250);
+		QTest::qWait(QApplication::doubleClickInterval() + 50);
+		click(window, frequency);
+		type("99999");
+		// a click somewhere else applies it:
+		click(window, delay);
+		QCOMPARE(bass.getMidFreq(), 22050);
+		QVERIFY(editing(delay) && !editing(frequency));
+
+		type("0,3");
+		QTest::keyClick(window, Qt::Key_Up);
+		QCOMPARE(bass.getOnDelay(), 0.4);
+		QTest::keyClick(window, Qt::Key_Down);
+		QTest::keyClick(window, Qt::Key_Down);
+		QCOMPARE(bass.getOnDelay(), 0.2);
+		wheel(window, delay, 60);  // a touchpad
+		QCOMPARE(bass.getOnDelay(), 0.2);
+		wheel(window, delay, 60);
+		QCOMPARE(bass.getOnDelay(), 0.3);
+		QTRY_VERIFY(findItem(delay, [](QQuickItem* i) { return i->objectName() == "stepDown"; }));
+		click(window, findItem(delay, [](QQuickItem* i) { return i->objectName() == "stepDown"; }));
+		QCOMPARE(bass.getOnDelay(), 0.2);
+		click(window, findItem(delay, [](QQuickItem* i) { return i->objectName() == "stepUp"; }));
+		QCOMPARE(bass.getOnDelay(), 0.3);
+		QVERIFY(editing(delay));
+
+		// a double click sets the default:
+		QTest::qWait(QApplication::doubleClickInterval() + 50);
+		QTest::mouseDClick(window, Qt::LeftButton, Qt::NoModifier, centre(frequency));
+		QCOMPARE(bass.getMidFreq(), 80);
+		QTest::keyClick(window, Qt::Key_Escape);
+
+		// the display still follows the setting after all this:
+		bass.setMidFreq(123);
+		QCOMPARE(frequency->property("value").toInt(), 123);
+		bass.setOnDelay(1.5);
+		QCOMPARE(delay->property("value").toDouble(), 1.5);
+	}
+
+	// a finger can't type, so it gets the keypad
+	void touchOpensKeypad()
+	{
+		c().setTriggerValuesVisible(true);
+		QQuickWindow* window = openMainWindow();
+		QVERIFY(window);
+		QQuickItem* frequency = number(window->contentItem(), "Bass Frequency");
+		auto keypads = [] {
+			int count = 0;
+			for (QWindow* w : QGuiApplication::allWindows()) count += w->isVisible() && w->width() == 152;
+			return count;
+		};
+		QCOMPARE(keypads(), 0);
+		QTouchDevice* screen = QTest::createTouchDevice();
+		QTest::touchEvent(window, screen).press(0, centre(frequency), window);
+		QTest::touchEvent(window, screen).release(0, centre(frequency), window);
+		QTRY_COMPARE(keypads(), 1);
+		QVERIFY(!frequency->property("editing").toBool());
+	}
+
+	// the buttons follow when their change is undone
+	void undoSwitches()
+	{
+		QQuickWindow* window = openMainWindow();
+		QVERIFY(window);
+		auto withText = [&](const QString& text) { return findItem(window->contentItem(), [&](QQuickItem* i) {
+			return i->isVisible() && i->property("text").toString() == text; }); };
+		QQuickItem* undo = named(window, "undoButton");
+		QVERIFY(withText("Output on"));
+		click(window, withText("Output on"));
+		QVERIFY(withText("Output off") && !c().getOscEnabled());
+		QCOMPARE(undo->property("tooltip").toString(), QString("Undo Output off"));
+		click(window, undo);
+		QVERIFY(withText("Output on") && c().getOscEnabled());
+
+		click(window, withText("Mute all"));
+		QVERIFY(withText("Unmute all") && c().m_highController->getMute());
+		click(window, undo);
+		QVERIFY(withText("Mute all") && !c().m_highController->getMute());
+
+		c().setAutoBpm(true);
+		QQuickItem* autoBpm = findItem(window->contentItem(), [](QQuickItem* i) {
+			return i->property("text").toString() == "Auto BPM" && i->property("checked").isValid(); });
+		QVERIFY(autoBpm && autoBpm->property("checked").toBool());
+		c().setBPM(133);
+		QVERIFY(!autoBpm->property("checked").toBool());
+		click(window, undo);
+		QVERIFY(c().getAutoBpm() && autoBpm->property("checked").toBool());
+		click(window, named(window, "redoButton"));
+		QVERIFY(!autoBpm->property("checked").toBool());
+		QTRY_VERIFY_WITH_TIMEOUT(withText("133.0"), 500);
+	}
+
+	// what was typed must be part of the message, although the buttons don't take the focus
+	void numbersInMessages()
+	{
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		auto* bass = c().m_bassController;
+		QObject* dialog = open("OscMessageDialog", "triggerController", QVariant::fromValue<QObject*>(bass));
+		QQuickItem* content = contentItem(dialog);
+		QQuickWindow* window = content->window();
+		window->resize(400, 300);
+		content->setSize(QSizeF(400, 300));
+		findByType(dialog, "DarkComboBox")->setProperty("currentIndex", 2);
+		QTRY_COMPARE(findByType(dialog, "DarkComboBox")->property("currentText").toString(), QString("Macro"));
+		QTest::qWait(100);
+		window->requestActivate();
+		QVERIFY(QTest::qWaitForWindowActive(window));
+		QQuickItem* input = findItem(content, [](QQuickItem* i) {
+			return QString(i->metaObject()->className()).startsWith("NumericInput") && i->isVisible() && i->isEnabled(); });
+		QVERIFY(input);
+		click(window, input);
+		for (char ch : QByteArray("12")) QTest::keyClick(window, ch);
+		QCOMPARE(m_app->sent("/eos/"), QStringList());
+		click(window, findByType(dialog, "DarkButton", "OK"));
+		QVERIFY2((bass->getOnMessage() + bass->getOffMessage()).contains("macro/fire=12"), qPrintable(bass->getOnMessage()));
+	}
+
+	// Escape closes a window without applying what is entered
+	void escapeClosesDialogs()
+	{
+		noConsoles();
+		c().initBeforeQmlIsLoaded();
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		c().setOscIpAddress("127.0.0.4");
+		for (const char* name : {"SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog",
+				"PresetsDialog", "PresetListDialog", "BPMOscMessageDialog", "OscMessageDialog"}) {
+			QPointer<QObject> dialog = QByteArray(name) == "OscMessageDialog"
+					? open(name, "triggerController", QVariant::fromValue<QObject*>(c().m_bassController)) : open(name);
+			QQuickItem* content = contentItem(dialog);
+			QVERIFY2(content, name);
+			if (QByteArray(name) == "ConsoleDialog") {
+				findItem(content, [](QQuickItem* i) { return i->objectName() == "ipAddress"; })->setProperty("text", "127.0.0.5");
+			}
+			content->window()->requestActivate();
+			QVERIFY(QTest::qWaitForWindowActive(content->window()));
+			QTest::keyPress(content->window(), Qt::Key_Escape);  // the window is gone before the release
+			QVERIFY2(!TestAccess::dialogs(c()).contains(QString("qrc:/qml/") + name + ".qml"), name);
+			QTest::qWait(20);
+		}
+		QCOMPARE(c().getOscIpAddress(), QString("127.0.0.4"));
+	}
+
+	// the handles change the width, and a drag is a single step for undo
+	void bandHandles()
+	{
+		QQuickWindow* window = openMainWindow();
+		QVERIFY(window);
+		TriggerGuiController& bass = *c().m_bassController;
+		bass.setWidth(0.2);
+		bass.setMidFreq(120);
+		c().m_loMidController->setMidFreq(3000);
+		QTest::qWait(800);  // the next change is another step
+		QQuickItem* band = findItem(window->contentItem(), [](QQuickItem* i) {
+			return QString(i->metaObject()->className()).startsWith("BandpassPreviewInSpectrum"); });
+		QVERIFY(band);
+		auto child = [&](const QString& name) { return findItem(band, [&](QQuickItem* i) { return i->objectName() == name; }); };
+		auto drag = [&](QPoint from, QPoint distance) {
+			QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, from);
+			for (int i = 1; i <= 4; ++i) QTest::mouseMove(window, from + distance * i / 4);
+			const bool shown = child("bandValues")->isVisible();
+			QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, from + distance);
+			return shown;
+		};
+		const double pixel = 1 / band->width();
+		const int frequency = bass.getMidFreq();
+		QVERIFY(!child("bandValues")->isVisible());
+		QVERIFY(drag(centre(child("rightHandle")), {20, 0}));
+		QVERIFY2(qAbs(bass.getWidth() - (0.2 + 40 * pixel)) < 3 * pixel, qPrintable(QString::number(bass.getWidth())));
+		QVERIFY(!child("bandValues")->isVisible());
+		const double wide = bass.getWidth();
+		QVERIFY(drag(centre(child("leftHandle")), {10, 0}));
+		QVERIFY2(qAbs(bass.getWidth() - (wide - 20 * pixel)) < 3 * pixel, qPrintable(QString::number(bass.getWidth())));
+		QCOMPARE(bass.getMidFreq(), frequency);
+		QVERIFY(drag(centre(child("leftHandle")), {500, 0}));
+		QCOMPARE(bass.getWidth(), 0.05);  // still wide enough to be used
+		QCOMPARE(c().getUndoName(), QString("Bass width"));
+		c().undo();
+		c().undo();
+		QCOMPARE(bass.getWidth(), wide);
+		c().undo();
+		QCOMPARE(bass.getWidth(), 0.2);
+
+		// the threshold sliders as well:
+		QQuickItem* slider = findItem(window->contentItem(), [](QQuickItem* i) {
+			return QString(i->metaObject()->className()).startsWith("SliderWithIndicator") && i->property("showIndicator").toBool(); });
+		const double before = bass.getThreshold();
+		drag(slider->mapToScene(QPointF(slider->width() / 2, slider->height() * 0.3)).toPoint(), {0, 30});
+		QVERIFY(bass.getThreshold() != before);
+		QCOMPARE(c().getUndoName(), QString("Bass threshold"));
+		click(window, named(window, "undoButton"));
+		QCOMPARE(bass.getThreshold(), before);
+		QCOMPARE(slider->property("value").toDouble(), before);
+		click(window, named(window, "redoButton"));
+		QVERIFY(bass.getThreshold() != before);
+		QVERIFY(!c().getCanRedo());
 	}
 
 	void links()
@@ -967,6 +1216,10 @@ private slots:
 		c().setOscUdpTxPort(48002);
 		QVERIFY(QSettings().value("oscTxPort").toInt() != 48002);
 		QTRY_COMPARE_WITH_TIMEOUT(QSettings().value("oscTxPort").toInt(), 48002, 6000);
+		// changes of a trigger as well:
+		QVERIFY(!TestAccess::autosaveIsScheduled(c()));
+		c().m_bassController->setThreshold(0.3);
+		QVERIFY(TestAccess::autosaveIsScheduled(c()));
 		QSettings().clear();
 	}
 

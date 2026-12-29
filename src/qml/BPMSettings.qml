@@ -85,6 +85,11 @@ Item {
                 interval: 1000; running: true; repeat: true;
                 onTriggered: bpmLabelItem.refreshBPMValue()
             }
+            Connections {
+                target: controller
+                // shows an undone tempo at once, but after it was applied:
+                function onUndoChanged() { Qt.callLater(bpmLabelItem.refreshBPMValue) }
+            }
 
             function refreshBPMValue() {
                 if (controller.getBPMManual()) {
@@ -116,7 +121,7 @@ Item {
                     }
                 }
                 text: "Auto BPM"
-                help: "Finds the tempo in the music and sends it"
+                help: "Finds the tempo in the music and sends it. " + (Qt.platform.os === "osx" ? "Cmd" : "Ctrl") + " + B"
 
                 Component.onCompleted: checked = controller.autoBpm
 
@@ -147,7 +152,7 @@ Item {
                     bpmNumberInput.initialized = false
                     bpmNumberInput.value = controller.getBPM()
                     bpmNumberInput.initialized = true
-                    bpmNumberInput.click()
+                    bpmNumberInput.openKeypad()
                 }
                 Image {
                     anchors.fill: parent

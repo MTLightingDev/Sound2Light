@@ -47,6 +47,8 @@ struct TestAccess
 	static void setModified(MainController& c, bool value) { c.m_presetChangedButNotSaved = value; }
 	static void setTappedBpm(MainController& c, float value) { c.m_bpmTap.restoreBpm(value); }
 	static float tappedBpm(MainController& c) { return c.m_bpmTap.getBpm(); }
+	static void gain(MainController& c, qreal value) { c.m_fft.getScaledSpectrum().setGain(value); }  // like Auto Gain
+	static bool autosaveIsScheduled(MainController& c) { return c.m_autosaveTimer.isActive(); }
 	static bool bpmTimerIsActive(MainController& c) { return c.m_bpmUpdatetimer.isActive(); }
 
 	static void setInputName(MainController& c, const QString& name)

@@ -18,13 +18,16 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
-import QtQuick 2.5
+import QtQuick 2.15
 import QtQuick.Window 2.2
 
 import "style"  // Used to import styled NumBlockButton
 
 // -------------- A QML Component For Numeric Input -------------
 // - Can be used as a drop-in replacement for SpinBox
+// - A click starts editing: type a number, or change it with the arrow keys, the mouse wheel or the buttons.
+//   The wheel does nothing before that, so scrolling can't change a value by accident.
+// - A touch or a long press opens a keypad, a double click sets the default value.
 
 Item {
 	id: root
@@ -34,7 +37,10 @@ Item {
 	property int decimals: 0
 	property real minimumValue: 0.0
 	property real maximumValue: 100.0
-	property real stepSize: 0.1  // not used, only for compatibility with SpinBox
+	property real stepSize: Math.pow(10, -decimals)
+	property real stepFactor: 0  // if set a step is at least this part of the value, i.e. 0.05 for 5 %
+	property bool steps: true  // false if the value should only change once, i.e. because it interrupts a connection
+	property var defaultValue  // set by a double click, if defined
 	property string suffix: ""
 	property string prefix: ""
 	property string label: ""  // name for screen readers
@@ -42,6 +48,8 @@ Item {
 	property string textReplacement: ""  // if set it replaces the displayed number and pre- and suffix
 
 	// ------------------------- Private Properties ------------------
+	readonly property bool editing: editor.activeFocus
+
 	QtObject {
 		id: priv
 		property bool justClosed: false
@@ -59,6 +67,7 @@ Item {
 		horizontalAlignment: Text.AlignRight
 		color: root.enabled ? "#b5b7ba" : "#555"
 
+		visible: !root.editing
 		text: textReplacement ? textReplacement : prefix + value.toFixed(decimals) + suffix
 	}
 
@@ -68,7 +77,7 @@ Item {
 		z: -1
 		color: "#333333"
 		border.width: 1
-		border.color: numBlockWindow.visible ? "lightblue" : "#444"
+		border.color: numBlockWindow.visible || root.editing ? "lightblue" : "#444"
 	}
 
 
@@ -83,9 +92,83 @@ Item {
 	}
 
 
+	// ------------------------- Editing --------------------------
+
+	// The text is applied with Enter, or when something else is clicked. Escape restores it.
+	TextInput {
+		id: editor
+		readonly property bool isNumberEditor: true  // see MainController::eventFilter()
+		property string shownText  // to know if it was changed
+		anchors.fill: parent
+		anchors.leftMargin: root.steps ? stepButtonWidth + 2 : 4
+		anchors.rightMargin: root.steps ? stepButtonWidth + 2 : 10
+		// not visible: false, because then it couldn't get the focus
+		opacity: activeFocus ? 1 : 0
+		enabled: root.enabled
+		activeFocusOnTab: true
+		clip: true
+		font.pointSize: 10
+		color: "white"
+		selectionColor: "#4a6a8a"
+		selectedTextColor: "white"
+		verticalAlignment: Text.AlignVCenter
+		horizontalAlignment: root.steps ? Text.AlignHCenter : Text.AlignRight
+		inputMethodHints: Qt.ImhFormattedNumbersOnly
+		validator: RegExpValidator { regExp: root.decimals > 0 ? /[0-9]*[.,]?[0-9]*/ : /[0-9]*/ }
+		Accessible.role: Accessible.EditableText
+		Accessible.name: root.label
+
+		function show() {
+			shownText = root.value.toFixed(root.decimals)
+			text = shownText
+			selectAll()
+		}
+		function apply() {
+			if (text !== shownText && text !== "") root.setValueFromString(text.replace(",", "."))
+			show()
+		}
+		onActiveFocusChanged: activeFocus ? show() : apply()
+
+		// these keys are shortcuts otherwise:
+		Keys.onShortcutOverride: event.accepted = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape].indexOf(event.key) >= 0
+		Keys.onReturnPressed: { apply(); root.stopEditing() }
+		Keys.onEnterPressed: { apply(); root.stopEditing() }
+		Keys.onEscapePressed: { show(); root.stopEditing() }
+		Keys.onUpPressed: root.step(1)
+		Keys.onDownPressed: root.step(-1)
+	}
+	onValueChanged: if (editing && editor.text === editor.shownText) editor.show()  // i.e. undone
+
+	readonly property int stepButtonWidth: 26
+
+	function edit() {
+		editor.forceActiveFocus()
+		editor.show()
+	}
+
+	function stopEditing() {
+		editor.focus = false
+	}
+
+	// changes the value by a number of steps, up or down
+	function step(count) {
+		if (!steps || !enabled) return
+		editor.apply()
+		var size = Math.max(stepSize, value * stepFactor)
+		setValueFromString(value + count * size)
+		if (editing) editor.show()
+	}
+
+	function resetValue() {
+		if (defaultValue === undefined || !enabled) return
+		setValueFromString(defaultValue)
+		editor.show()
+	}
+
+
 	// ------------------------ NumBlock Handling ----------------------
 
-    function click() {
+    function openKeypad() {
         if (!root.enabled) return
         if (priv.justClosed) return
 
@@ -124,16 +207,70 @@ Item {
 
 	Accessible.role: Accessible.Button
 	Accessible.name: label + ": " + displayedText.text
-	Accessible.onPressAction: click()
+	Accessible.onPressAction: edit()
 
 	MouseArea {
+		property bool isTouch: false
+		property real wheelAngle: 0  // touchpads send many small movements
 		anchors.fill: parent
+		cursorShape: root.enabled ? Qt.IBeamCursor : Qt.ArrowCursor
 
-        onClicked: {
-            click()
+		onPressed: isTouch = mouse.source !== Qt.MouseEventNotSynthesized
+		onClicked: {
+			if (isTouch) openKeypad()
+			else if (!root.editing) edit()
+			else editor.cursorPosition = editor.positionAt(mouse.x - editor.x)
+		}
+		onDoubleClicked: if (!isTouch) root.defaultValue !== undefined ? resetValue() : editor.selectAll()
+		onPressAndHold: openKeypad()
+		onWheel: {
+			// without focus the event goes on, i.e. to scroll a list:
+			wheel.accepted = root.editing && root.steps
+			if (!wheel.accepted) return
+			wheelAngle += wheel.angleDelta.y
+			var count = wheelAngle > 0 ? Math.floor(wheelAngle / 120) : Math.ceil(wheelAngle / 120)
+			if (count === 0) return
+			wheelAngle -= count * 120
+			step(count)
 		}
 	}
-	HelpTip { text: root.help }
+	Repeater {
+		model: root.editing && root.steps ? [-1, 1] : []
+		Rectangle {
+			objectName: modelData < 0 ? "stepDown" : "stepUp"
+			x: modelData < 0 ? 1 : root.width - width - 1
+			y: 1
+			width: stepButtonWidth
+			height: root.height - 2
+			color: stepArea.pressed ? "#555" : "#444"
+			Text {
+				anchors.centerIn: parent
+				text: modelData < 0 ? "\u2212" : "+"
+				font.pointSize: 12
+				color: "#e4e6e9"
+			}
+			MouseArea {
+				id: stepArea
+				anchors.fill: parent
+				onPressed: { root.step(modelData); repeatTimer.interval = 400; repeatTimer.restart() }
+				onDoubleClicked: root.step(modelData)  // the second of two quick clicks
+				Timer {
+					id: repeatTimer
+					repeat: true
+					running: false
+					onTriggered: {
+						if (!stepArea.pressed) { stop(); return }
+						interval = 80
+						root.step(modelData)
+					}
+				}
+			}
+			Accessible.role: Accessible.Button
+			Accessible.name: (modelData < 0 ? "Decrease " : "Increase ") + root.label
+			Accessible.onPressAction: root.step(modelData)
+		}
+	}
+	HelpTip { text: root.editing ? "" : root.help }
 
 	// ------------------------ NumBlock Window ------------------------
 

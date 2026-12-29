@@ -65,6 +65,12 @@ void TriggerGenerator::releaseOutput()
 	releaseLevel();
 }
 
+void TriggerGenerator::releaseForNewTarget()
+{
+	m_filter.releaseForNewTarget();
+	releaseLevel();
+}
+
 void TriggerGenerator::releaseLevel()
 {
 	if (m_pendingLevelMessage.isEmpty()) return;
@@ -141,30 +147,23 @@ void TriggerGenerator::restore(QSettings& settings)
     m_oscParameters.restore(m_name, settings);
 }
 
+TriggerGenerator::Defaults TriggerGenerator::getDefaults() const
+{
+	if (m_isBandpass) return {m_defaultMidFreq, 0.1, 0.5, 0.0, 0.0, 0.0};
+	if (!m_invert) return {m_defaultMidFreq, 0.1, 0.1, 0.5, 2.0, 0.0};  // Level
+	return {m_defaultMidFreq, 0.1, 0.9, 2.5, 1.0, 0.0};  // Silence
+}
+
 void TriggerGenerator::resetParameters()
 {
-    setMidFreq(m_defaultMidFreq);
-	setWidth(0.1);
-    m_mute = false;
-    m_filter.setMute(m_mute);
-	if (m_isBandpass) {
-		setThreshold(0.5);
-		// default Bandpass settings:
-		m_filter.setOnDelay(0.0);
-		m_filter.setOffDelay(0.0);
-		m_filter.setMaxHold(0.0);
-	} else if (!m_invert) {
-		// default Level settings:
-		setThreshold(0.1);
-		m_filter.setOnDelay(0.5);
-		m_filter.setOffDelay(2.0);
-		m_filter.setMaxHold(0.0);
-	} else {
-		// default Silence settings:
-		setThreshold(0.9);
-		m_filter.setOnDelay(2.5);
-		m_filter.setOffDelay(1.0);
-		m_filter.setMaxHold(0.0);
-	}
+	const Defaults defaults = getDefaults();
+	setMidFreq(defaults.midFreq);
+	setWidth(defaults.width);
+	setThreshold(defaults.threshold);
+	m_filter.setOnDelay(defaults.onDelay);
+	m_filter.setOffDelay(defaults.offDelay);
+	m_filter.setMaxHold(defaults.maxHold);
+	m_mute = false;
+	m_filter.setMute(m_mute);
 	m_oscParameters.resetParameters();
 }

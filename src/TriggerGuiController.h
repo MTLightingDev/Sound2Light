@@ -24,6 +24,7 @@
 #include "TriggerGenerator.h"
 
 #include <QObject>
+#include <QVariantMap>
 
 
 // This controller manages the connection of a BandpassSettings GUI component
@@ -41,6 +42,8 @@ class TriggerGuiController : public QObject
 	Q_PROPERTY(qreal onDelay READ getOnDelay NOTIFY parameterChanged)
 	Q_PROPERTY(qreal offDelay READ getOffDelay NOTIFY parameterChanged)
 	Q_PROPERTY(qreal maxHold READ getMaxHold NOTIFY parameterChanged)
+	// default values of the parameters above, with the same names
+	Q_PROPERTY(QVariantMap defaults READ getDefaults CONSTANT)
 	Q_PROPERTY(QString oscLabelText READ getLabelText NOTIFY oscLabelTextChanged)
 
 public:
@@ -134,6 +137,14 @@ public slots:
 		emit oscLabelTextChanged();
 		emit presetChanged();
 	}
+
+	QVariantMap getDefaults() const;
+
+	// the settings of this trigger that belong to a preset, used to undo changes
+	QVariantMap getState() const;
+	// applies such settings, but only the ones that are different
+	// - replacing the messages releases the current target, and sends nothing to the new one
+	void setState(const QVariantMap& state);
 
 	// resets all parameters to default values
 	void resetParameters();
