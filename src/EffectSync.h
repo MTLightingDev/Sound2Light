@@ -55,6 +55,11 @@ class EffectSync : public QObject
 	// everything is sent this much earlier, because the console and the lights need some time (in ms)
 	Q_PROPERTY(int leadTime READ getLeadTime WRITE setLeadTime NOTIFY settingsChanged)
 
+	// a macro of this number is a tap button at the console, 0 if there is none
+	Q_PROPERTY(int tapMacro READ getTapMacro WRITE setTapMacro NOTIFY settingsChanged)
+	// time from the finger on the button at the console until the message arrives here (in ms)
+	Q_PROPERTY(int tapDelay READ getTapDelay WRITE setTapDelay NOTIFY settingsChanged)
+
 	Q_PROPERTY(bool active READ isActive NOTIFY stateChanged)
 	Q_PROPERTY(QString status READ getStatus NOTIFY stateChanged)
 
@@ -80,6 +85,10 @@ public:
 	void setOnMessage(const QString& value);
 	int getLeadTime() const { return m_leadTime; }
 	void setLeadTime(int value);
+	int getTapMacro() const { return m_tapMacro; }
+	void setTapMacro(int value);
+	int getTapDelay() const { return m_tapDelay; }
+	void setTapDelay(int value);
 
 	// all settings, for undo
 	QVariantMap getState() const;
@@ -94,8 +103,10 @@ public:
 	// while it is muted nothing is sent, but the position is still known
 	void setMuted(bool value);
 
-	// this moment is the first beat of a cycle
-	void markFirstBeat();
+	// this moment, or the one that many ms ago, is the first beat of a cycle
+	void markFirstBeat(int delay = 0);
+	// the same for each following tap. Counts from the first beat, so it also works if the tempo has just changed.
+	void markNextTap(int delay);
 	// this moment is a beat, but it is not known which one
 	void markBeat();
 	// moves the effect to the beat: small differences are corrected smoothly, for others it is restarted
@@ -156,12 +167,15 @@ private:
 	QString m_offMessage;
 	QString m_onMessage;
 	int m_leadTime;
+	int m_tapMacro;
+	int m_tapDelay;
 
 	State m_state;
 	bool m_muted;
 	double m_time;  // of the last update
 	double m_tempo;  // 0 if it was never known
 	double m_beats, m_beatTime;  // number of beats at this time
+	double m_tapBeat, m_tapTime;  // the same for the last tap that was counted
 	double m_startBeat;  // the effect starts at this beat
 	double m_position;  // of the effect, in cycles
 	int m_sentBpm;  // 0 if unknown

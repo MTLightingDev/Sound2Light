@@ -841,9 +841,9 @@ private slots:
 		auto shows = [&](QQuickItem* item, const QString& text) {
 			return findItem(item, [&](QQuickItem* i) { return i->isVisible() && i->property("text").toString() == text; }) != nullptr; };
 		QVERIFY(isType("TriggerSettingsArea") && isType("SpectrumWithControls"));
-		QTRY_VERIFY(!c().getTriggerAreaHeight() || isType("TriggerSettingsArea")->height() > 0);
-		const qreal areaHeight = isType("TriggerSettingsArea")->height();
 		const int chosenHeight = c().getTriggerAreaHeight();
+		QTRY_COMPARE(isType("TriggerSettingsArea")->height(), qreal(chosenHeight));  // set shortly after the window has opened
+		const qreal areaHeight = isType("TriggerSettingsArea")->height();
 
 		TestAccess::setModified(c(), false);
 		click(window, named(window, "viewButton"));
@@ -960,6 +960,15 @@ private slots:
 		QCOMPARE(sync.getSpeed(), QString("1/8"));
 		QCOMPARE(item("syncSpeed")->property("currentText").toString(), QString("1/8 (1 cycle in 8 beats)"));
 		QCOMPARE(item("syncBpm")->property("text").toString(), QString("120.0 BPM, effect at 15.0 BPM\nOne beat for each of 8 lights"));
+
+		// the tap button at the console:
+		c().setPropertyWithoutChangingBindings(QVariant::fromValue(item("syncTapMacro")), "value", 101);
+		c().setPropertyWithoutChangingBindings(QVariant::fromValue(item("syncTapDelay")), "value", 95);
+		QCOMPARE(sync.getTapMacro(), 101);
+		QCOMPARE(sync.getTapDelay(), 95);
+		QVERIFY(item("syncTapText")->property("text").toString().contains("Fire macro 101"));
+		emit c().consoleTapped();
+		QVERIFY(item("syncTapText")->property("text").toString().startsWith("Last press received at "));
 
 		// only the fields of the chosen way are shown:
 		QVERIFY(item("syncSubmaster")->isVisible() && !item("syncChannels")->isVisible());

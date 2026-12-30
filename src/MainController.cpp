@@ -340,6 +340,27 @@ void MainController::resync()
     }
 }
 
+void MainController::tapFromConsole()
+{
+    const qint64 pause = m_consoleTaps.isValid() ? m_consoleTaps.elapsed() : -1;
+    if (pause >= 0 && pause < 100) return;  // the same press, nobody is that fast
+    m_consoleTaps.start();
+    const int delay = m_effectSync.getTapDelay();
+    if (pause < 0 || pause >= 60000 / BpmConstants::MIN_BPM) {
+        // a single press doesn't change the tempo, so Auto BPM stays on:
+        m_bpmTap.triggerBeat();
+        m_effectSync.markFirstBeat(delay);
+    } else {
+        changeAsStep(tr("tap tempo"), 60000 / BpmConstants::MIN_BPM, [this] {
+            setAutoBpm(false);
+            m_bpmTap.triggerBeat();
+        });
+        m_effectSync.markNextTap(delay);
+    }
+    if (getOscEnabled() && !getBPMMute()) m_effectSync.start();
+    emit consoleTapped();
+}
+
 void MainController::setBPM(float value)
 {
     changeAsStep(tr("tempo"), 0, [&] {

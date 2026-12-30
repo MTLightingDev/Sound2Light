@@ -182,6 +182,9 @@ signals:
 
 	// forwarded from OSCNetworkManager:
 	void messageReceived(OSCMessage msg);
+
+	// emitted when the tap button at the console was pressed
+	void consoleTapped();
 	void packetSent();
 	void useTcpChanged();
 	void isConnectedChanged();
@@ -321,6 +324,12 @@ public slots:
     // this moment is the first beat of the synchronized effect, it is moved there
     // - without a tempo, it has to be called in time with the music and taps the tempo as well
     void resync();
+
+    // Called when the tap button at the console was pressed. The first press is the first beat of the synchronized
+    // effect, further ones in time with the music also tap the tempo.
+    void tapFromConsole();
+    // Returns the number of the macro that is this button, or 0 if there is none
+    int getTapMacro() const { return m_effectSync.getTapMacro(); }
 
     // Sets a manual BPM
     void setBPM(float value);
@@ -563,6 +572,7 @@ protected:
     BPMTapDetector              m_bpmTap; // BPMTapDetector instance
     bool                        m_bpmActive; // true if the bpm detection is active
     EffectSync                  m_effectSync; // keeps an effect on the beat
+    QElapsedTimer               m_consoleTaps; // time since the last call of tapFromConsole()
     QElapsedTimer               m_resyncTaps; // time since the last call of resync() that tapped the tempo
     QTimer                      m_bpmUpdatetimer; // Timer to trigger bpm update
     bool                        m_waveformVisible; // true if the waveform is visible

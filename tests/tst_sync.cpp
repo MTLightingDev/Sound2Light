@@ -306,6 +306,7 @@ private slots:
 		EffectSync& sync = TestAccess::sync(app.c);
 		const QVariantMap defaults = sync.getState();
 		sync.setEffect(916); sync.setSpeed("1/8"); sync.setRestart("channels"); sync.setChannels("1 Thru 4"); sync.setLeadTime(40);
+		sync.setTapMacro(101); sync.setTapDelay(95);
 		const QVariantMap state = sync.getState();
 		QVERIFY(app.c.savePresetAs(app.path("a.s2l")));
 		app.c.resetPreset();
@@ -360,6 +361,117 @@ private slots:
 		QVERIFY(!sync.isActive());
 		app.c.resync();
 		QVERIFY(!sync.isActive());
+	}
+
+	// the button at the console is pressed on the beat, but the message arrives later
+	void consoleTaps_data()
+	{
+		QTest::addColumn<double>("before");  // the previous tempo
+		QTest::addColumn<double>("tapped");
+		QTest::addColumn<double>("tempo");  // after the BPM range was applied
+		QTest::addColumn<QString>("speed");
+		QTest::newRow("same tempo") << 120.0 << 120.0 << 120.0 << "1/4";
+		QTest::newRow("slower") << 120.0 << 90.0 << 90.0 << "1/4";
+		QTest::newRow("faster") << 80.0 << 140.0 << 140.0 << "1/1";
+		QTest::newRow("8 lights") << 100.0 << 128.0 << 128.0 << "1/8";
+		QTest::newRow("tapped at half speed") << 120.0 << 65.0 << 130.0 << "1/4";
+		QTest::newRow("tapped at double speed") << 120.0 << 180.0 << 90.0 << "1/4";
+		QTest::newRow("no tempo before") << 0.0 << 110.0 << 110.0 << "1/2";
+	}
+	void consoleTaps()
+	{
+		QFETCH(double, before); QFETCH(double, tapped); QFETCH(double, tempo); QFETCH(QString, speed);
+		for (double delay : {0.08, 0.2}) {
+			for (int taps : {4, 9}) {
+				Setup s(speed);
+				s.sync.setTapDelay(qRound(delay * 1000));
+				s.tempo = before;
+				s.sync.update();
+				s.run(delay);
+				s.firstBeat = s.console.now - delay;
+				s.sync.markFirstBeat(s.sync.getTapDelay());
+				s.sync.start();
+				for (int i = 1; i < taps; ++i) {
+					s.run(s.firstBeat + i * 60 / tapped + delay - s.console.now, 0.001);
+					s.tempo = tempo;
+					s.sync.markNextTap(s.sync.getTapDelay());
+					s.sync.start();
+				}
+				s.run(20);
+				const double late = s.lateness(s.sync.getBeatsPerCycle());
+				QVERIFY(s.console.running);
+				QVERIFY2(qAbs(late) <= 45, qPrintable(QString("%1 ms late, %2 taps").arg(late).arg(taps)));
+			}
+		}
+	}
+
+	// a single press while the effect follows moves it to the press, and not to the arrival of the message
+	void consoleResync()
+	{
+		Setup s("1/1");
+		s.press();
+		s.run(3.2 + 0.08);
+		s.firstBeat = s.console.now - 0.08;
+		s.sync.markFirstBeat(s.sync.getTapDelay());
+		s.sync.start();
+		s.run(5);
+		QVERIFY2(qAbs(s.lateness(1)) <= 20, qPrintable(QString::number(s.lateness(1))));
+	}
+
+	void consoleMacro()
+	{
+		TestApp app;
+		EffectSync& sync = TestAccess::sync(app.c);
+		QCOMPARE(sync.getTapMacro(), 0);
+		QCOMPARE(sync.getTapDelay(), 80);
+		QSignalSpy tapped(&app.c, &MainController::consoleTapped);
+		auto receive = [&](const QString& path, int argument = -1) {
+			TestAccess::mapping(app.c).handleMessage(OSCMessage(oscPacket(path, argument))); };
+		receive("/eos/out/event/macro/0");
+		receive("/eos/out/event/macro/101");
+		QCOMPARE(tapped.count(), 0);  // none is chosen
+
+		sync.setEffect(916); sync.setSubmaster(9); sync.setSpeed("1/1");
+		sync.setTapMacro(101);
+		app.c.setAutoBpm(false);
+		app.c.setBPM(100);
+		receive("/eos/out/event/macro/10");
+		receive("/eos/out/event/macro/1011");
+		QCOMPARE(tapped.count(), 0);
+
+		// one press is a resync and keeps the tempo:
+		receive("/eos/out/event/macro/101");
+		receive("/eos/out/event/macro/101");  // the same one again
+		QCOMPARE(tapped.count(), 1);
+		QVERIFY(sync.isActive());
+		QCOMPARE(app.c.getBPM(), 100.f);
+		// more of them tap the tempo:
+		for (int i = 0; i < 3; ++i) { QTest::qWait(500); receive("/eos/out/event/macro/101"); }
+		QCOMPARE(tapped.count(), 4);
+		QVERIFY2(qAbs(app.c.getBPM() - 120) < 8, qPrintable(QString::number(app.c.getBPM())));
+
+		// it doesn't start anything while the output is off, and the address does the same as the macro:
+		app.c.setOscEnabled(false);
+		QTest::qWait(2100);
+		app.sent();
+		receive("/s2l/bpm/tap_resync", 0);
+		QCOMPARE(tapped.count(), 4);
+		receive("/s2l/bpm/tap_resync", 1);
+		QCOMPARE(tapped.count(), 5);
+		QVERIFY(!sync.isActive());
+	}
+
+	// a single press must not switch off Auto BPM, tapping does
+	void consoleTapKeepsAutoBpm()
+	{
+		TestApp app;
+		app.c.setAutoBpm(true);
+		app.c.tapFromConsole();
+		QVERIFY(app.c.getAutoBpm());
+		QTest::qWait(500);
+		app.c.tapFromConsole();
+		QVERIFY(!app.c.getAutoBpm());
+		QVERIFY(app.c.getBPM() > 0);
 	}
 
 	// without a tempo, Resync is tapped

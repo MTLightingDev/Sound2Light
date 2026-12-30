@@ -333,6 +333,8 @@ BPM Target sends only the speed, so an effect can run at the right speed and sti
 | Effect speed | Part of the tempo, normally slower. At 120 BPM, **1/4** runs the effect at 30 BPM, which is one cycle for each bar in 4/4 time. For a chase, choose the number of lights: with **1/8** the effect runs at 15 BPM, and each of 8 lights gets one beat. The most common ones come first. The window shows the resulting speed. |
 | Restart with | How the effect is switched off and on to begin its cycle. **Submaster** is the most precise: record the effect to a submaster and use it only there. **Channels** takes the channels over from their cue. **Own messages** can be two cues, for example. |
 | Send earlier by | Makes up for the delay of the console, the network and the lights. 27 ms was measured for ETCnomad on the same computer. |
+| Eos tap macro | Number of an empty macro that is a [tap button at the console](#tap-button-at-the-console) |
+| Button delay | Time from pressing that button until the tool receives it. The default of 80 ms is an estimate. |
 
 Then click **Resync**, or press **R**, on the first beat. The effect starts again on the next first beat. With more than four beats for a cycle it starts at once and catches up. If there is no tempo yet, keep clicking in time with the music: the clicks set the tempo as well.
 
@@ -346,6 +348,23 @@ Good to know:
 - Eos doesn't keep every speed exactly. In a test with ETCnomad, an effect at 31.5 BPM was about 60 ms late after 50 seconds, while 60 and 120 BPM stayed exact. Click **Resync** on a first beat now and then.
 - A BPM target for the same effect is not sent while Effect Sync follows the beat.
 - It stops following when you switch the output off, lose the connection or click **Stop Following**. The effect keeps running at the console.
+
+#### Tap button at the console
+
+A macro of an Eos console can tap the tempo and resync the effect:
+
+1. At the console, record an empty macro with a number that is not used yet, for example 101. It needs no content, because Eos reports each macro that is fired.
+2. In the console's **Setup > System > Show Control > OSC**, switch **OSC TX** on. The tool must be connected, and **OSC Input** must be ticked in the tool.
+3. In Effect Sync, enter the number as **Eos tap macro**.
+4. Put the macro on a button, for example a direct select, and press it. The Effect Sync window shows when the last press was received.
+
+How it works:
+
+- **One press** is a resync: this is the first beat, and the tempo stays the same. **Auto BPM** stays on.
+- **More presses** in time with the music also tap the tempo, and switch **Auto BPM** off. Begin on the first beat. After a pause of 2 seconds, the next press is a first beat again.
+- If no effect is chosen in Effect Sync, the button only taps the tempo.
+
+A press arrives late, because it goes through the button, the macro and the network. The tool subtracts the **Button delay** to find out when you really pressed, and sends the next start early enough to be on the beat. If the effect is late after a tap, increase the delay. If it is early, reduce it. Set **Send earlier by** first, with the **Resync** button of the tool, because it applies to every start.
 
 ### Live View
 

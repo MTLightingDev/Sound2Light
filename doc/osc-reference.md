@@ -31,6 +31,8 @@ Based on the source code. Commands and feedback marked † were also checked aga
 | `/s2l/bpm/range=<n>` † | Lower limit of the range: `0` (Auto), `50`, `75`, `100` or `150`. Other values are rounded to one of these. |
 | `/s2l/bpm/tap` † | Tap the tempo. Turns Auto BPM off. Ignored if the argument is 0. |
 | `/s2l/bpm/resync` | This moment is the first beat of the [synchronized effect](user-guide.md#effect-sync). Ignored if the argument is 0. |
+| `/s2l/bpm/tap_resync` | The same as the [tap button at the console](user-guide.md#tap-button-at-the-console): the first one is a resync, more of them also tap the tempo. The **Button delay** is subtracted. Ignored if the argument is 0. |
+| `/eos/out/event/macro/<n>` | Sent by Eos when a macro is fired. The same as `/s2l/bpm/tap_resync` if `<n>` is the **Eos tap macro** in Effect Sync. |
 | `/s2l/bpm/mute` † | **Toggle** the tempo output mute, see [Mutes](#mutes) |
 
 ### Mutes
