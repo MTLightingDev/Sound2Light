@@ -81,6 +81,8 @@ Effect Sync. Presets of older versions don't have this section, the defaults are
 | `restart` | Text | `submaster` (default), `channels`, `messages` or `none` |
 | `submaster`, `channels`, `offMessage`, `onMessage` | Integer, text | What is used to restart the effect |
 | `leadTime` | Integer | Time in ms by which everything is sent earlier (default 27) |
+| `tapMacro` | Integer | Eos macro that taps the tempo and resyncs the effect, 0 if none (default) |
+| `tapDelay` | Integer | Time in ms from pressing its button until the message arrives (default 80) |
 
 ### Example
 

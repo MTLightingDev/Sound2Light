@@ -44,6 +44,8 @@ EffectSync::EffectSync(const Send& send, const std::function<double()>& tempo, Q
 	, m_tempo(0)
 	, m_beats(0)
 	, m_beatTime(0)
+	, m_tapBeat(0)
+	, m_tapTime(0)
 	, m_startBeat(0)
 	, m_position(0)
 	, m_sentBpm(0)
@@ -110,11 +112,14 @@ void EffectSync::setChannels(const QString& value)
 void EffectSync::setOffMessage(const QString& value) { change(m_offMessage, value.trimmed()); }
 void EffectSync::setOnMessage(const QString& value) { change(m_onMessage, value.trimmed()); }
 void EffectSync::setLeadTime(int value) { change(m_leadTime, qBound(0, value, 500)); }
+void EffectSync::setTapMacro(int value) { change(m_tapMacro, qBound(0, value, 99999)); }
+void EffectSync::setTapDelay(int value) { change(m_tapDelay, qBound(0, value, 500)); }
 
 QVariantMap EffectSync::getState() const
 {
 	return {{"effect", m_effect}, {"speed", m_speed}, {"restart", m_restart}, {"submaster", m_submaster},
-			{"channels", m_channels}, {"offMessage", m_offMessage}, {"onMessage", m_onMessage}, {"leadTime", m_leadTime}};
+			{"channels", m_channels}, {"offMessage", m_offMessage}, {"onMessage", m_onMessage}, {"leadTime", m_leadTime},
+			{"tapMacro", m_tapMacro}, {"tapDelay", m_tapDelay}};
 }
 
 void EffectSync::setState(const QVariantMap& state)
@@ -129,6 +134,8 @@ void EffectSync::setState(const QVariantMap& state)
 	setOffMessage(state.value("offMessage").toString());
 	setOnMessage(state.value("onMessage").toString());
 	setLeadTime(state.value("leadTime", 27).toInt());  // measured from the message to the output of Eos
+	setTapMacro(state.value("tapMacro", 0).toInt());
+	setTapDelay(state.value("tapDelay", 80).toInt());  // estimated
 }
 
 void EffectSync::restore(const QSettings& settings)
@@ -176,11 +183,24 @@ void EffectSync::stop() { setRunning(Stopped); }
 
 // ------------------------------ Beat ------------------------------
 
-void EffectSync::markFirstBeat()
+void EffectSync::markFirstBeat(int delay)
 {
 	update();
-	m_beats = 0;
-	m_beatTime = m_clock();
+	m_beats = m_tapBeat = 0;
+	m_beatTime = m_tapTime = m_clock() - delay / 1000.0;
+}
+
+void EffectSync::markNextTap(int delay)
+{
+	advance();
+	if (m_tempo <= 0) return;
+	const double time = m_clock() - delay / 1000.0;
+	const double beats = (time - m_tapTime) * m_tempo / 60;
+	if (beats <= 0) return;
+	// usually one beat, but more if a tap was missing, or if the BPM range has doubled or halved the tempo:
+	m_tapBeat += beats > 0.75 ? std::round(beats) : std::pow(2, std::round(std::log2(beats)));
+	m_beats = m_tapBeat;
+	m_beatTime = m_tapTime = time;
 }
 
 void EffectSync::markBeat()

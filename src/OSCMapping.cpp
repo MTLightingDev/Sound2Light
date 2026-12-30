@@ -36,6 +36,13 @@ void OSCMapping::handleMessage(OSCMessage msg)
 	// do nothing if input is not enabled:
 	if (!m_inputIsEnabled) return;
 
+	// Eos sends this for each macro that is fired:
+	const int tapMacro = m_controller->getTapMacro();
+	if (tapMacro > 0 && msg.pathString() == "/eos/out/event/macro/" + QString::number(tapMacro)) {
+		m_controller->tapFromConsole();
+		return;
+	}
+
 	// check what to to with the incoming message based on the start of the path:
 	if (msg.pathStartsWith("/s2l/enabled/toggle")) {
 		// toggle OSC trigger output state:
@@ -77,6 +84,9 @@ void OSCMapping::handleMessage(OSCMessage msg)
             // Round to the values presented in the gui to avoid confusion
             m_controller->setMinBPM(minBPM);
         }
+    } else if (msg.pathStartsWith("/s2l/bpm/tap_resync")) {
+        // The same as the tap button at the console, for other ways to send it
+        if (msg.arguments().size() == 0 || msg.arguments().at(0).toBool()) m_controller->tapFromConsole();
     } else if (msg.pathStartsWith("/s2l/bpm/tap")) {
         // Taps the bpm if there is no argument, or an enable argument
         if (msg.arguments().size() == 0 || msg.arguments().at(0).toBool()) {

@@ -36,7 +36,7 @@ Dialog {
 
 	contentItem: Item {
 		implicitWidth: 400
-		implicitHeight: 464
+		implicitHeight: 578
 
 		DarkBlueStripedBackground {}
 		EscapeToClose { target: root }
@@ -236,6 +236,56 @@ Dialog {
 					defaultValue: 27
 					value: effectSync.leadTime
 					onValueChanged: effectSync.leadTime = value
+				}
+			}
+
+			// ----------------------- Tap button at the console ----------------------
+			Row {
+				width: parent.width
+				height: 30
+				GreyText { width: labelWidth; height: parent.height; verticalAlignment: Text.AlignVCenter; text: "Eos tap macro" }
+				NumericInput {
+					objectName: "syncTapMacro"
+					width: parent.width - labelWidth
+					height: parent.height
+					label: "Eos tap macro"
+					help: "An empty macro at the console that taps the tempo and resyncs the effect"
+					maximumValue: 99999
+					textReplacement: value ? "" + value : "None"
+					value: effectSync.tapMacro
+					onValueChanged: effectSync.tapMacro = value
+				}
+			}
+			Row {
+				width: parent.width
+				height: 30
+				GreyText { width: labelWidth; height: parent.height; verticalAlignment: Text.AlignVCenter; text: "Button delay" }
+				NumericInput {
+					objectName: "syncTapDelay"
+					width: parent.width - labelWidth
+					height: parent.height
+					label: "Button delay"
+					help: "Time from pressing the button at the console until it arrives here. Increase it if the effect is late after a tap."
+					maximumValue: 500
+					suffix: " ms"
+					defaultValue: 80
+					value: effectSync.tapDelay
+					onValueChanged: effectSync.tapDelay = value
+				}
+			}
+			GreyText {
+				id: tapText
+				objectName: "syncTapText"
+				property string lastPress: ""
+				width: parent.width
+				height: 14
+				font.pointSize: 9
+				text: lastPress ? "Last press received at " + lastPress
+					: effectSync.tapMacro ? "No press received yet. Fire macro " + effectSync.tapMacro + " at the console."
+					: "Choose an empty macro to tap and resync from the console."
+				Connections {
+					target: controller
+					function onConsoleTapped() { tapText.lastPress = Qt.formatTime(new Date(), "hh:mm:ss") }
 				}
 			}
 
