@@ -51,6 +51,8 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 
 - **A lost TCP connection** is shown at once. Before, the display could stay at "connected".
 
+- **The monitor on Windows** no longer lists an empty invalid packet for each UDP message that nobody receives.
+
 - **Assigning another message** to a trigger that is on switches the old target off at once. The new target never gets an *Off* message without an *On* message before.
 
 - **A tapped or typed tempo** is kept when you switch on the waveform or Live View.

@@ -374,7 +374,8 @@ void OSCNetworkManager::readIncomingUdpDatagrams()
 		quint16 senderPort;
 
 		// get data from socket:
-		m_udpSocket.readDatagram(datagram.data(), datagram.size(), &sender, &senderPort);
+		// (Windows reports here that nothing listens on the port of the last message sent, this is not a packet)
+		if (m_udpSocket.readDatagram(datagram.data(), datagram.size(), &sender, &senderPort) < 0) continue;
 
 		// process data:
 		processIncomingRawData(datagram);

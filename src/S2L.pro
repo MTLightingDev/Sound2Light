@@ -38,7 +38,8 @@ SOURCES += main.cpp \
 
 INCLUDEPATH += ../third_party/EosSyncKit/include
 win32: LIBS += -lws2_32 -liphlpapi
-win32: DEFINES += NOMINMAX
+# (WSAPoll and inet_pton/inet_ntop need Windows Vista or later, older MinGW defaults to Windows XP)
+win32: DEFINES += NOMINMAX _WIN32_WINNT=0x0601
 
 RESOURCES += qml.qrc \
     images.qrc

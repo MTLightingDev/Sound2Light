@@ -22,6 +22,8 @@
 
 #include "TestApp.h"
 
+#include <QTcpServer>
+
 #include <cmath>
 
 // An effect as it was measured in Eos 3.3.11
@@ -469,6 +471,30 @@ private slots:
 		else if (action == "tempo muted") app.c.toggleBPMMute();
 		else app.c.onExit();
 		QCOMPARE(app.sent("/eos/"), QStringList({"/eos/user/0/sub/9=1", "/eos/user/0/newcmd=Effect 916 BPM 0120 #"}));
+	}
+
+	// the socket is closed after EffectSync was destroyed, so this must not reach the controller anymore
+	void destroyWhileConnected()
+	{
+		QTcpServer server;
+		QVERIFY(server.listen(QHostAddress::LocalHost));
+		int changes = 0;
+		{
+			TestApp app;
+			app.c.initBeforeQmlIsLoaded();  // connects the signals
+			app.c.setOscIpAddress("127.0.0.1");
+			app.c.setOscEnabled(true);
+			app.c.setOscTcpPort(server.serverPort());
+			app.c.setUseTcp(true);
+			QTRY_VERIFY(app.c.isConnected());
+			EffectSync& sync = TestAccess::sync(app.c);
+			sync.setEffect(916); sync.setSubmaster(9);
+			app.c.setBPM(120);
+			sync.start();
+			QVERIFY(sync.isActive());
+			connect(&app.c, &MainController::isConnectedChanged, [&] { ++changes; });
+		}
+		QCOMPARE(changes, 0);
 	}
 
 	// the button at the console is pressed on the beat, but the message arrives later
