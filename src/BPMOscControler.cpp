@@ -69,6 +69,7 @@ void BPMOscControler::transmitBPM(float bpm)
 {
     // Don't transmit if mute is engaged
     if (m_bpmMute) return;
+    const MessageLog::Origin origin(m_osc.getLog(), "Tempo");
 
     // Send user specified commands
 

@@ -29,123 +29,201 @@ import "style"  // import all files in style dir
 Dialog {
 	id: root
 	title: "OSC Monitor"
-	modality: Qt.platform.os == "osx" ? Qt.NonModal : Qt.WindowModal
+	modality: Qt.NonModal  // to use the triggers and see what they send
+	onVisibleChanged: messageLog.active = visible
+	Component.onDestruction: messageLog.active = false
 
 	contentItem: Item {
 		implicitWidth: 700
 		implicitHeight: 500
 
 		Component.onCompleted: {
-			// initialize checkbox values:
+			// initialize the controls:
 			logIncomingCheckbox.checked = controller.getOscLogIncomingIsEnabled()
 			logOutgoingCheckbox.checked = controller.getOscLogOutgoingIsEnabled()
+			foldCheckbox.checked = messageLog.folded
+			sourceCombo.currentIndex = Math.max(0, sourceCombo.model.indexOf(messageLog.source))
+			searchField.text = messageLog.search
 		}
 
 		DarkBlueStripedBackground {}
 		EscapeToClose { target: root }
 
-		Column {
-			anchors.margins: 10
-			anchors.fill: parent
-			spacing: 0
+		// ---------------------- What is recorded and shown -----------
 
-			// ---------------------- Incoming / Outgoing Checkboxes -----------
-
-			Row {
-				width: parent.width
+		Row {
+			id: recordRow
+			anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+			height: 30
+			DarkCheckBox {
+				id: logIncomingCheckbox
+				width: parent.width / 3
 				height: 30
-				DarkCheckBox {
-					id: logIncomingCheckbox
-					width: parent.width / 2
-					height: 30
-					onClicked: controller.enableOscLogging(logIncomingCheckbox.checked, logOutgoingCheckbox.checked)
-					text: "Incoming Messages"
-					textColor: "#88d"
-				}
-				DarkCheckBox {
-					id: logOutgoingCheckbox
-					width: parent.width / 2
-					height: 30
-					onClicked: controller.enableOscLogging(logIncomingCheckbox.checked, logOutgoingCheckbox.checked)
-					text: "Outgoing Messages"
-				}
+				onClicked: controller.enableOscLogging(logIncomingCheckbox.checked, logOutgoingCheckbox.checked)
+				text: "Incoming Messages"
+				textColor: "#88d"
+				help: "Records messages from the console and from remote controls."
 			}
-
-			// --------------- ListView with Log -------------
-
-			Item {
-				// this item either displays the listview or a label "No Messages"
-				width: parent.width
-				height: parent.height - 30 - 40
-
-				ScrollView {
-					id: scrollView
-					anchors.fill: parent
-					visible: logList.count !== 0
-					ListView {
-						id: logList
-						model: controller.getOscLog()
-						clip: true
-						verticalLayoutDirection: ListView.BottomToTop
-						delegate: Text {
-							height: contentHeight + 3
-							width: parent.width
-							wrapMode: Text.Wrap
-							text: modelData
-							color: (modelData.indexOf("[In]") !== -1) ? "#88d" : "#aaa"
-							font.pointSize: 10
-						}  // end delegate
-
-						onCountChanged: {
-							// emit contentYChanged signal, otherwise scrollbar position will be wrong
-							contentYChanged()
-						}
-
-						Connections {
-							target: controller
-							function onOscLogChanged() {
-								logList.model = controller.getOscLog()
-							}
-						}
-					}  // end ListView
-				}  // end ScrollView
-
-				CenterLabel {
-					text: "No Messages"
-					visible: logList.count === 0
-				}
-			}
-
-			// -------------------------- Clear and Close Button -------------------------
-
-			Item {  // spacer between Log and Buttons
-				width: 1
-				height: 10
-			}
-
-			Row {
-				width: parent.width
+			DarkCheckBox {
+				id: logOutgoingCheckbox
+				width: parent.width / 3
 				height: 30
-				DarkButton {
-					height: 30
-					width: 100
-					text: "Clear"
-					onClicked: controller.clearOscLog()
-				}
+				onClicked: controller.enableOscLogging(logIncomingCheckbox.checked, logOutgoingCheckbox.checked)
+				text: "Outgoing Messages"
+				help: "Records messages that are sent."
+			}
+			DarkCheckBox {
+				id: foldCheckbox
+				objectName: "monitorFold"
+				width: parent.width / 3
+				height: 30
+				onClicked: messageLog.folded = checked
+				text: "Fold Level Messages"
+				help: "Shows the fast level messages of a trigger as one line with the latest value."
+			}
+		}
 
-				Item {  // spacer between both buttons
-					height: 1
-					width: 20
-				}
+		Row {
+			id: filterRow
+			anchors { left: parent.left; right: parent.right; top: recordRow.bottom; margins: 10; topMargin: 5 }
+			height: 30
+			spacing: 10
+			DarkComboBox {
+				id: sourceCombo
+				objectName: "monitorSource"
+				width: 160
+				height: 30
+				model: ["All messages"].concat(messageLog.getSources())
+				onActivated: messageLog.source = index > 0 ? textAt(index) : ""
+				help: "Shows only the messages of one trigger, or of another source."
+			}
+			DarkTextField {
+				id: searchField
+				objectName: "monitorSearch"
+				width: parent.width - 170
+				height: 30
+				placeholderText: "Search messages"
+				onTextChanged: messageLog.search = text
+			}
+		}
 
-				DarkButton {
-					width: parent.width - 120
-					height: 30
-					text: "Close"
-					onClicked: {
-						root.close()
-						controller.dialogIsClosed(root)
+		// --------------- ListView with Log -------------
+
+		ScrollView {
+			id: scrollView
+			anchors { left: parent.left; right: parent.right; top: filterRow.bottom; bottom: buttonRow.top; margins: 10 }
+			horizontalScrollBarPolicy: Qt.ScrollBarAlwaysOff
+			visible: messageLog.count > 0
+			ListView {
+				id: logList
+				objectName: "monitorList"
+				model: messageLog
+				clip: true
+				verticalLayoutDirection: ListView.BottomToTop
+
+				delegate: Item {
+					width: logList.width
+					height: messageText.contentHeight + 3
+					Text {
+						width: 62
+						text: time
+						color: "#777"
+						font.pointSize: 10
 					}
+					Text {
+						x: 66
+						width: 68
+						text: source
+						color: incoming ? "#88d" : "lightgreen"
+						elide: Text.ElideRight
+						font.pointSize: 10
+					}
+					Text {
+						id: messageText
+						x: 138
+						width: parent.width - x - repeatsText.width - 10
+						wrapMode: Text.Wrap
+						textFormat: Text.PlainText
+						text: message
+						color: incoming ? "#88d" : "#aaa"
+						font.pointSize: 10
+					}
+					Text {
+						id: repeatsText
+						anchors.right: parent.right
+						anchors.rightMargin: 6
+						text: repeats > 1 ? repeats + "x" : ""
+						color: "#777"
+						font.pointSize: 10
+					}
+				}  // end delegate
+
+				// follow new messages, but stay where the user is reading older ones:
+				property bool follow: true
+				Connections {
+					target: messageLog
+					function onRowsAboutToBeInserted() { logList.follow = logList.atYEnd || logList.count === 0 }
+					function onRowsInserted() { if (logList.follow) Qt.callLater(logList.positionViewAtBeginning) }
+				}
+				onCountChanged: {
+					// emit contentYChanged signal, otherwise scrollbar position will be wrong
+					contentYChanged()
+				}
+			}  // end ListView
+		}  // end ScrollView
+
+		CenterLabel {
+			objectName: "monitorEmpty"
+			text: messageLog.source || messageLog.search ? "No messages match the filter" : "No Messages"
+			visible: messageLog.count === 0
+		}
+
+		// -------------------------- Buttons -------------------------
+
+		Row {
+			id: buttonRow
+			anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 10 }
+			height: 30
+			spacing: 10
+			DarkButton {
+				objectName: "monitorPause"
+				width: 160
+				height: 30
+				text: !messageLog.paused ? "Pause"
+					: messageLog.waiting > 0 ? "Resume (" + (messageLog.waiting < 1000 ? messageLog.waiting : "1000+") + " new)" : "Resume"
+				highlighted: messageLog.paused
+				onClicked: messageLog.paused = !messageLog.paused
+			}
+			DarkButton {
+				width: 90
+				height: 30
+				text: "Clear"
+				onClicked: messageLog.clear()
+			}
+			DarkButton {
+				objectName: "monitorCopy"
+				width: 90
+				height: 30
+				text: "Copy"
+				enabled: messageLog.count > 0
+				fontColor: enabled ? "#b5b7ba" : "#777"
+				onClicked: messageLog.copy()
+			}
+			DarkButton {
+				width: 90
+				height: 30
+				text: "Save..."
+				enabled: messageLog.count > 0
+				fontColor: enabled ? "#b5b7ba" : "#777"
+				onClicked: controller.saveOscLog()
+			}
+			DarkButton {
+				width: parent.width - 470
+				height: 30
+				text: "Close"
+				onClicked: {
+					root.close()
+					controller.dialogIsClosed(root)
 				}
 			}
 		}

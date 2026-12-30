@@ -420,7 +420,19 @@ Keep presets in the default folder if you want them to appear in the list or be 
 
 ## OSC Monitor
 
-Lists the last 1000 messages with their times. Tick **Incoming Messages** or **Outgoing Messages** to choose what is recorded. Incoming messages are blue. This is the quickest way to see what the tool is sending, or what a console's remote command looks like when it arrives.
+Lists the last 1000 messages with their time and where they come from. This is the quickest way to see what the tool is sending, or what a console's remote command looks like when it arrives. The window can stay open while you work in the main window.
+
+| Control | Effect |
+|---|---|
+| Incoming Messages, Outgoing Messages | What is recorded. Incoming messages are blue. |
+| Fold Level Messages | Shows the fast level messages of a trigger as one line with the latest value and the number of messages, such as `140x`. The time is that of the first one. A new line begins after 10 seconds, or after a break of 2 seconds. Untick it to see each message. |
+| All messages | Shows only one trigger, or **Tempo**, **Test** (the Test buttons), **Feedback** (sent to remote controls) or **Received**. |
+| Search messages | Shows only messages that contain all of the words. The value of folded and other level messages is not searched. |
+| Pause | Stops the list so that you can read it. Messages are still recorded, and the button shows how many are new. Closing the window ends the pause. |
+| Clear | Deletes all recorded messages, also the ones that are hidden by a filter. |
+| Copy, Save | Copies what is shown, or saves it as a text file. |
+
+The list follows new messages. Scroll up to read older ones, and it stays there.
 
 ## Shortcuts and gestures
 

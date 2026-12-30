@@ -22,6 +22,7 @@
 #define OSCWRAPPER_H
 
 #include "OSCParser.h"
+#include "MessageLog.h"
 #include "OSCMessage.h"
 #include "utils.h"
 
@@ -42,9 +43,6 @@ static const quint16 DEFAULT_UDP_TX_PORT = 8001;
 
 // default UDP Rx port
 static const quint16 DEFAULT_UDP_RX_PORT = 8000;
-
-// maximum entries in OSC log
-static const int MAX_LOG_LENGTH = 1000;
 
 
 // A class that manages OSC data exchange.
@@ -105,8 +103,8 @@ public:
 
 	// ------------------- Logging --------------------
 
-	// returns the log as a QStringList to be displayed in UI
-	const QStringList& getLog() const { return m_log; }
+	// returns the log of incoming and outgoing messages
+	MessageLog& getLog() const { return m_log; }
 
 	// enables logging separatly for incoming and outgoing messages
 	void enableLogging(bool incoming, bool outgoing) { m_logIncomingMsg = incoming; m_logOutgoingMsg = outgoing;}
@@ -116,9 +114,6 @@ public:
 
 	// returns if logging of outgoing messages is enabled
 	bool getLogOutgoingIsEnabled() const { return m_logOutgoingMsg; }
-
-	// clears the log
-	void clearLog() const { m_log.clear(); emit logChanged(); }
 
 	// waits until all TCP messages are handed over to the system, but not longer than the timeout
 	// - to be called before the tool is closed, UDP messages don't have to wait
@@ -156,9 +151,6 @@ signals:
 	// emitted when the IP address or a port has changed
 	void addressChanged();
 
-	// emitted when the log has changed
-	void logChanged() const;
-
 
 
 	// ------------------- Private / Internal --------------------
@@ -178,9 +170,6 @@ protected:
 	QByteArray popPacketFromStreamData(QByteArray& data) const;
 	QByteArray popPacketLengthFramedPacketFromStreamData(QByteArray& data) const;
 	QByteArray popSlipFramedPacketFromStreamData(QByteArray& data) const;
-
-	// adds a text to the log
-	void addToLog(QString text) const;
 
 private slots:
 
@@ -217,7 +206,7 @@ private:
 	bool					m_useTcp;  // true if TCP should be used instead of UDP
 	QTimer					m_tryConnectAgainTimer;  // Timer to connect again after error
 	OSCStream::EnumFrameMode m_tcpFrameMode;  // TCP frame mode (OSC 1.0 or 1.1 SLIP)
-	mutable QStringList		m_log;  // log of incoming and / or outgoing messages
+	mutable MessageLog		m_log;  // log of incoming and / or outgoing messages
 	bool					m_logIncomingMsg;  // true if incoming messages should be logged
 	bool					m_logOutgoingMsg;  // true if outgoing messages should be logged
 	QString					m_eosUser;  // number of the Eos User (default = 0 -> Background User)

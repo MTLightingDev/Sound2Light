@@ -189,7 +189,6 @@ signals:
 	void useTcpChanged();
 	void isConnectedChanged();
 	void addressChanged();
-	void oscLogChanged();
 
 
 public slots:
@@ -443,13 +442,13 @@ public slots:
 	bool getUseOsc_1_1() const { return m_osc.getUseOsc_1_1(); }
 	void setUseOsc_1_1(bool value) { m_osc.setUseOsc_1_1(value); }
 	bool isConnected() const { return m_osc.isConnected(); }
-	QStringList getOscLog() const { return m_osc.getLog(); }
+	QStringList getOscLog() const { return m_osc.getLog().getLines(); }
 	bool getOscLogIncomingIsEnabled() const { return m_osc.getLogIncomingIsEnabled(); }
 	bool getOscLogOutgoingIsEnabled() const { return m_osc.getLogOutgoingIsEnabled(); }
 	void enableOscLogging(bool incoming, bool outgoing) { m_osc.enableLogging(incoming, outgoing); }
 	void sendOscMessage(QString message, bool forced) { m_osc.sendMessage(message, forced); }
 	void sendOscMessage(QString path, QString argument, bool forced) { m_osc.sendMessage(path, argument, forced); }
-	void clearOscLog() const { m_osc.clearLog(); }
+	void clearOscLog() const { m_osc.getLog().clear(); }
 
 	// forward calls to OSCMapping
 	// see OSCMapping.h for documentation
@@ -464,6 +463,10 @@ public slots:
 
 	// shows an error message if a part of the GUI could not be loaded
 	void showLoadingError(const QString& details);
+
+	// opens a QFileDialog to choose the fileName and saves what the OSC monitor shows
+	void saveOscLog();
+	void saveOscLogAs(const QString& fileName, const QString& text);
 
 	// opens a QFileDialog to choose the fileName and calls saveDiagnosticReportAs()
 	void saveDiagnosticReport();

@@ -241,6 +241,87 @@ private slots:
 		c().triggerBeat();  // tapping turns the detection off
 		QVERIFY(bpmState(false, waveform));
 	}
+
+	// ------------------------------ Message log ------------------------------
+
+	MessageLog& log() { return *qobject_cast<MessageLog*>(m_app->engine->rootContext()->contextProperty("messageLog").value<QObject*>()); }
+
+	QStringList shown(int role = MessageLog::TextRole)
+	{
+		QStringList result;
+		for (int i = 0; i < log().getCount(); ++i) result << log().data(log().index(i), role).toString();
+		return result;
+	}
+
+	void messageSources()
+	{
+		log().clear();
+		log().setActive(true);
+		on(); off();
+		c().sendOscTestMessage("/t/test");
+		osc("/s2l/bass/mute", 1);
+		osc("/s2l/bass/mute", 1);
+		log().refresh();
+		QCOMPARE(shown(MessageLog::SourceRole).mid(shown().indexOf("/t/test")), QStringList({"Test", "Bass", "Bass"}));
+		log().setSource("Bass");
+		QCOMPARE(shown(), QStringList({"/t/off", "/t/on"}));
+		log().setSource("Feedback");
+		QCOMPARE(shown(), QStringList({"/s2l/out/bass/mute=0", "/s2l/out/bass/mute=1"}));
+		// a source is only valid for the messages of one trigger:
+		log().addOutgoing("/t/other");
+		log().setSource("");
+		QCOMPARE(shown(MessageLog::SourceRole).first(), QString());
+	}
+
+	void foldedMessages()
+	{
+		auto level = [&](const QString& source, const QString& message) {
+			const MessageLog::Origin origin(log(), source, true);
+			log().addOutgoing(message);
+		};
+		log().clear();
+		log().setActive(true);
+		log().addIncoming("/s2l/first");
+		// two triggers at the same time, more messages than the log can hold:
+		for (int i = 0; i < 2 * MessageLog::MAX_ENTRIES; ++i) {
+			level("Bass", QString("/t/a=%1").arg(i));
+			level("High", QString("/t/b=%1").arg(i));
+		}
+		log().refresh();
+		QCOMPARE(shown(), QStringList({"/t/b=1999", "/t/a=1999", "/s2l/first"}));
+		QCOMPARE(shown(MessageLog::RepeatsRole), QStringList({"2000", "2000", "1"}));
+		QVERIFY(log().getText().endsWith("/t/b=1999 (High) (2000 messages)"));
+		level("Bass", "/t/a=0");
+		log().refresh();
+		QCOMPARE(shown().at(1), QString("/t/a=0"));
+		QCOMPARE(shown(MessageLog::RepeatsRole).at(1), QString("2001"));
+
+		// after a pause, there is a new entry:
+		QTest::qWait(2100);
+		level("Bass", "/t/a=1");
+		log().refresh();
+		QCOMPARE(shown(), QStringList({"/t/a=1", "/t/b=1999", "/t/a=0", "/s2l/first"}));
+
+		log().setFolded(false);
+		QCOMPARE(log().getCount(), int(MessageLog::MAX_ENTRIES));
+		QCOMPARE(shown().first(), QString("/t/a=1"));
+		log().setSearch("bass  T/A");
+		QVERIFY(log().getCount() > 400);
+		QCOMPARE(QSet<QString>::fromList(shown(MessageLog::SourceRole)), QSet<QString>({"Bass"}));
+
+		// a pause also keeps messages that are not in the log anymore:
+		log().setSearch("");
+		log().setPaused(true);
+		const QStringList before = shown();
+		for (int i = 0; i < 2 * MessageLog::MAX_ENTRIES; ++i) level("Bass", "/t/c=1");
+		log().refresh();
+		QCOMPARE(shown(), before);
+		QCOMPARE(log().getWaiting(), int(MessageLog::MAX_ENTRIES));
+		log().setFolded(true);
+		QCOMPARE(shown().first(), QString("/t/a=1"));
+		log().setPaused(false);
+		QCOMPARE(shown().first(), QString("/t/c=1"));
+	}
 };
 
 SOUND2LIGHT_TEST_MAIN(TestTriggers)

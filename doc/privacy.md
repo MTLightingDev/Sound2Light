@@ -34,7 +34,7 @@ The project website and the pages on GitHub only open, in your browser, if you c
 
 ## Files
 
-Settings, presets and a log are stored only on your computer. Settings and presets contain the console address and ports, the name of the audio input, the window size and your triggers. The list in the OSC Monitor is kept in memory and is gone when you close the app. You can delete the files at any time, see [Files and preset format](file-formats.md).
+Settings, presets and a log are stored only on your computer. Settings and presets contain the console address and ports, the name of the audio input, the window size and your triggers. The list in the OSC Monitor is kept in memory and is gone when you close the app, unless you save it to a file yourself. You can delete the files at any time, see [Files and preset format](file-formats.md).
 
 ### Log and diagnostic report
 

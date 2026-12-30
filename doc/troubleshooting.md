@@ -54,7 +54,7 @@ This page is for the version in this repository. ETC and ETCLabs do not support 
 ### Remote commands are ignored
 
 - Tick **OSC Input**.
-- Look for an `[In]` line in the Monitor. If there is none, check the ports and the console's transmit settings.
+- Look for a blue **Received** line in the Monitor. If there is none, check the ports and the console's transmit settings.
 - `[Invalid]` or "Check Protocol Settings" means the TCP framing does not match.
 - `/s2l/enabled` with a *string* `"1"` turns the output **off**. Send a number.
 
