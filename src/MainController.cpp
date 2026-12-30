@@ -162,6 +162,9 @@ void MainController::initBeforeQmlIsLoaded()
 		if (!connections.isEmpty() && m_connectionCheck.getAddress() == getOscIpAddress()) useConnection(connections.first().toMap());
 	});
 
+	QSettings settings;
+	m_isFirstStart = !settingsFormatIsValid(settings);
+
 	// load settings that may be used while QML file is loaded:
 	loadPresetIndependentSettings();
 	restorePreset();
@@ -190,6 +193,8 @@ void MainController::initAfterQmlIsLoaded()
 		connect(trigger.second, &TriggerGuiController::presetChanged, this, &MainController::scheduleAutosave);
 	}
 	connect(getMainWindow(), SIGNAL(visibilityChanged(QWindow::Visibility)), this, SLOT(onVisibilityChanged()));
+
+	if (m_isFirstStart) openDialog("qrc:/qml/GetStartedDialog.qml");
 }
 
 void MainController::initializeGenerators()
@@ -289,12 +294,13 @@ void MainController::initAudioInput()
 	}
 	if (inputDeviceName.isEmpty()) {
 		// if there is no default input, open NoInputDeviceDialog:
-		openDialog("qrc:/qml/NoInputDeviceDialog.qml");
+		// (at the first start, the Get Started window tells what to do)
+		if (!m_isFirstStart) openDialog("qrc:/qml/NoInputDeviceDialog.qml");
 	} else {
 		// otherwise set the new input by its name:
 		m_audioInput->setInputByName(inputDeviceName);
 		emit inputChanged();
-		if (!m_audioInput->isOpen()) {
+		if (!m_audioInput->isOpen() && !m_isFirstStart) {
 			// the saved input may be unplugged, everything else still works without it:
 			openDialog("qrc:/qml/InputNotOpenedDialog.qml");
 		}
@@ -308,6 +314,16 @@ void MainController::initAudioInput()
     // set up the BPM timer and start it
     connect(&m_bpmUpdatetimer, SIGNAL(timeout()), this, SLOT(updateBPM()), Qt::UniqueConnection);
     setBPMActive(m_autoBpm || (m_waveformVisible && getGraphsVisible()));
+}
+
+qreal MainController::getInputLevel()
+{
+	const int64_t count = m_buffer.getNumPutSamples();
+	const int newSamples = int(qMin<int64_t>(count - m_levelSamples, m_buffer.getCapacity()));
+	m_levelSamples = count;
+	qreal peak = 0;
+	for (int i = m_buffer.getCapacity() - newSamples; i < m_buffer.getCapacity(); ++i) peak = qMax(peak, qAbs(m_buffer.at(i)));
+	return peak;
 }
 
 void MainController::triggerBeat()

@@ -3,6 +3,7 @@
 Applies to version 1.0.5 from [this repository](../README.md). Older ETCLabs versions behave differently in places, see the [changelog](s2l_changelog.md).
 
 - [How it works](#how-it-works)
+- [Get started](#get-started)
 - [Main window](#main-window)
 - [Settings](#settings)
 - [Setting the audio level](#setting-the-audio-level)
@@ -27,11 +28,25 @@ When a trigger's level reaches its **threshold**, the trigger switches on and se
 
 A separate BPM detector finds the tempo and sends it to console effects.
 
+## Get started
+
+This window opens at the first start. You can open it again with **Help > Get Started**. The dot at each step turns green when the step works, and you can close the window at any time.
+
+| Step | What to do |
+|---|---|
+| 1. Hear the music | Choose the audio input and play music. The bar shows the sound as it arrives, before Gain and Auto Gain. Without a sound source, choose the test music. It is not used again at the next start. |
+| 2. Reach the console | Click **Find Eos** and choose your console, or type its address and click **Connect**. The tool then looks for the port that works. For other brands, click **Other Brands, Protocol and Ports**, which opens [Console](#console). |
+| 3. Move a light | Choose a channel or submaster that may be switched on now. It goes to full while you hold **Hold to Test**, also if the output is off, and to 0 when you let go. **Let Bass Control It** then makes it follow the bass. This replaces what Bass has sent before, and **Undo** brings it back. |
+
+With UDP, step 2 can't turn green unless the console has answered the check, because UDP doesn't tell if anything is listening. If the light reacts, it works.
+
+For other brands than Eos, step 3 is done in the main window: click **Not assigned** under Bass, choose what it sends, and hold **Test**.
+
 ## Main window
 
 | Area | Contents |
 |---|---|
-| Menu bar | **File**: open and save presets, Settings, Exit. **Edit**: Undo, Redo. **View**: Live View, Show View. **Help**: this guide, troubleshooting, reporting a problem, website, GitHub repository, About. On a Mac it is at the top of the screen. |
+| Menu bar | **File**: open and save presets, Settings, Exit. **Edit**: Undo, Redo. **View**: Live View, Show View. **Help**: [Get Started](#get-started), this guide, troubleshooting, reporting a problem, website, GitHub repository, About. On a Mac it is at the top of the screen. |
 | Bar at the top | Preset, Undo and Redo, audio input, console, Monitor, view and output |
 | Top left | BPM display and controls |
 | Top centre | Waveform (optional), spectrum with the four bands. Without Live View: one field for each trigger. |

@@ -7,6 +7,8 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 
 **New features**
 
+- **Get Started** opens at the first start, and later from the Help menu. It has three steps: hear the music, reach the console and move a light. Each one shows if it works.
+
 - **Bar at the top** of the window: it shows the preset, audio input and console, and has a large button to switch the output on and off. It replaces the status line and the buttons at the bottom left.
 
 - **What each trigger sends** is always visible under its slider, with its own **Test** and **Mute** buttons. **Mute all** mutes the six triggers together.
@@ -58,6 +60,8 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 - **Text** that was dark grey is easier to read.
 
 - **Show all values** (before: Show Details) and the position of the divider are remembered.
+
+- **Without an audio input,** the app offers the test music and stays open. Before, closing the message quit the app.
 
 - **Clearer names:** Decay is now **Max on time**, and Low Solo Mode is **Lowest band wins**. Presets and remote commands did not change.
 

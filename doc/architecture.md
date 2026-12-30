@@ -133,6 +133,8 @@ A change of a setting in `LIVE_KEYS` is written to all states, so undo leaves it
 
 `SettingsDialog.qml` only shows the audio input and the console in use. They are chosen in `AudioInputDialog.qml` and `ConsoleDialog.qml`, which the bar also opens. `ConsoleState.qml` describes the connection in words for both.
 
+`GetStartedDialog.qml` has the three first steps, each one in a `SetupStep.qml`. `initAfterQmlIsLoaded()` opens it if there were no settings yet. The messages about a missing audio input are left out then, because the window shows this itself. Its messages for Eos must match the ones of `OscMessagesEosArea.qml`, so that they can be edited there.
+
 `PresetsDialog.qml` lists the files in the preset folder and does everything with presets. `renamePreset()` and `deletePreset()` also update the undo history, so that undo never goes back to a file that is gone. The tests replace `m_moveToTrash`, so they don't fill the Trash.
 
 `NumericInput.qml` is used for all numbers. Buttons don't take the focus, so `MainController::eventFilter()` ends editing when something else is clicked.

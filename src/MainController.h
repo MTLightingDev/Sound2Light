@@ -398,6 +398,10 @@ public slots:
 	QStringList getAvailableInputs() const { return m_audioInput->getAvailableInputs(); }
 	QString getActiveInputName() const { return m_audioInput->getActiveInputName(); }
 	void setInputByName(const QString& name) { m_audioInput->setInputByName(name); emit inputChanged(); emit presetChanged(); }
+	bool isInputOpen() const { return m_audioInput->isOpen(); }
+	// returns the peak of the sound that arrived last (0 to 1), or 0 if there was nothing new since the last call
+	// - without Gain and Auto Gain, which make silence look loud
+	qreal getInputLevel();
 	qreal getVolume() const { return m_audioInput->getVolume(); }
 	void setVolume(const qreal& value) { m_audioInput->setVolume(value); emit presetChanged(); }
 
@@ -561,6 +565,8 @@ protected:
 	bool						m_replacingPreset;  // true while many settings are replaced at once, these are not single changes
 	std::function<bool(const QString&)> m_moveToTrash;  // the tests replace it, to keep the Trash of the user clean
 	QHash<QString, QVariantMap>	m_savedPresets;  // settings that were saved in or loaded from a file (file name -> settings)
+	bool						m_isFirstStart = false;  // true if there were no settings when the app was started
+	int64_t						m_levelSamples = 0;  // number of samples at the last call of getInputLevel()
 	QMap<QString, QObject*>		m_dialogs;  // list of all open dialogs (QML-filename -> GUI element instance)
 	ConsoleFinder				m_consoleFinder;  // finds consoles on the network
 	ConnectionCheck				m_connectionCheck;  // finds the ports a console answers on
