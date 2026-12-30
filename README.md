@@ -40,10 +40,10 @@ The badges show the last automatic run for `master`. Only releases are built and
 
 1. [Install](#install) Sound2Light.
 2. Set up OSC on your console: [Console setup](doc/console-setup.md).
-3. In Sound2Light, click the console button in the bar at the top. Click your console in the list, or enter its IP address, protocol and console type. Then click the audio input beside it and choose the sound source. On macOS, allow microphone access when asked.
-4. Check the console button in the bar at the top. With TCP it says if the console is connected.
-5. Play some audio, or choose **Test: Music 128 BPM** as the input to try it without a sound source. Leave **Auto Gain** on so the level sets itself.
-6. Click **Not assigned** under **Bass**, choose a target such as a submaster, and click **Apply**. Hold **Test** below it to check that the console responds.
+3. Start Sound2Light. The **Get Started** window opens at the first start, and later from the **Help** menu. On macOS, allow microphone access when asked.
+4. **Hear the music:** choose the sound source and play some audio, or choose **Test: Music 128 BPM** to try it without one.
+5. **Reach the console:** click **Find Eos** and choose your console, or type its address. For other brands, click **Other Brands, Protocol and Ports**.
+6. **Move a light:** choose a channel or submaster, hold **Hold to Test** to check that it responds, and click **Let Bass Control It**. For other brands, click **Not assigned** under **Bass** in the main window instead.
 7. Drag the Bass slider until the band lights up on the beat.
 
 Continue with the [User guide](doc/user-guide.md).

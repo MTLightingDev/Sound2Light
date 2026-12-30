@@ -24,18 +24,22 @@ import QtQuick.Dialogs 1.2
 // --------------- Dialog that is displayed when no input device is available ------
 MessageDialog {
 	title: "No Input Device"
-	text: "Could not find any input devices."
+	text: "Could not find any input devices. Do you want to use the test music for now?"
+	informativeText: "To use a device, connect it and click Retry. You can also choose the input later, in the bar at the top."
 
-	icon: StandardIcon.Critical
-	standardButtons: StandardButton.Retry | StandardButton.Close
+	icon: StandardIcon.Warning
+	standardButtons: StandardButton.Yes | StandardButton.No | StandardButton.Retry
 	modality: Qt.ApplicationModal
 
 	onAccepted: {
 		visible = false
 		controller.initAudioInput()
 	}
-	onRejected: {
+	onYes: {
 		visible = false
-		Qt.quit()
+		var music = controller.getAvailableInputs().filter(function(name) { return name.indexOf("Test: Music") === 0 })
+		if (music.length) controller.setInputByName(music[0])
 	}
+	// the app doesn't quit, it can still be used without audio
+	onNo: visible = false
 }

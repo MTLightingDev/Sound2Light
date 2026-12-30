@@ -126,6 +126,10 @@ DarkMenuBar {
 		onAboutToHide: root.menuIsOpen = false
 
 		MenuItem {
+			text: "Get &Started..."
+			onTriggered: controller.openDialog("qrc:/qml/GetStartedDialog.qml")
+		}
+		MenuItem {
 			text: "&User Guide"
 			shortcut: StandardKey.HelpContents
 			onTriggered: Qt.openUrlExternally(Links.USER_GUIDE)

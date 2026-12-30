@@ -25,6 +25,7 @@ This page is for the version in this repository. ETC and ETCLabs do not support 
 - If the graphs are missing and each trigger is only a field with its name, switch on **Live View**.
 - To find out if the audio device is the cause, click the audio input in the bar at the top and choose **Test: Music 128 BPM**. If the spectrum moves now, check the device.
 - "The audio input could not be opened" when the tool starts: connect the device and click **Retry**. **Close** continues without audio.
+- "Could not find any input devices": connect a device and click **Retry**. **Yes** uses the test music until the next start, and **No** continues without audio.
 - Click the audio input in the bar at the top and choose the right one.
 - Check the input level and mute in the operating system.
 - Allow microphone access for the app in the Windows or macOS privacy settings. On macOS, restart the tool afterwards.

@@ -26,6 +26,7 @@
 
 #include <eossynckit/discovery.h>
 
+#include <QAbstractButton>
 #include <QDesktopServices>
 #include <QFileDialog>
 #include <QMessageBox>
@@ -56,6 +57,7 @@ class TestDialogs : public QObject
 	std::unique_ptr<TestApp> m_app;
 	QTimer m_messageTimer;
 	QStringList m_messages;  // text of all message boxes, they are closed immediately
+	QMessageBox::StandardButton m_answer = QMessageBox::NoButton;  // clicked in message boxes, if they have it
 	QStringList m_urls;  // addresses that would have been opened in the web browser
 	MainController& c() { return m_app->c; }
 
@@ -160,7 +162,8 @@ private slots:
 				auto* box = qobject_cast<QMessageBox*>(widget);
 				if (!box || !box->isVisible()) continue;
 				m_messages << box->text();
-				box->done(0);
+				if (box->button(m_answer)) box->button(m_answer)->click();
+				else box->done(0);
 			}
 		});
 		m_messageTimer.start(20);
@@ -169,15 +172,14 @@ private slots:
 	void init()
 	{
 		m_messages.clear();
+		m_answer = QMessageBox::NoButton;
 		m_app.reset(new TestApp);
-		// closing the message about missing audio inputs quits the app, all later dialogs would close immediately:
+		// if something quits the app, all later dialogs would close immediately:
 		m_app->engine->disconnect(qApp);
 		connect(&c(), SIGNAL(presetChanged()), &c(), SLOT(onPresetChanged()));
 	}
 	void cleanup() { m_app.reset(); }
 
-	// This has to be the first test: the message about a missing audio input quits the app, and after that
-	// file dialogs return immediately.
 	void saveDiagnosticReport()
 	{
 		c().initBeforeQmlIsLoaded();
@@ -230,6 +232,191 @@ private slots:
 	}
 
 	// Once a name was saved, the app started without audio and without telling the user
+	// the first start opens the steps, and nothing else on top of them
+	void firstStart()
+	{
+		const QString url = "qrc:/qml/GetStartedDialog.qml";
+		QSettings().clear();
+		noConsoles();
+		QVERIFY(openMainWindow());
+		c().initAudioInput();  // there is no device in the tests
+		auto* input = new FakeInput(TestAccess::buffer(c()));  // can't be opened
+		TestAccess::setAudioInput(c(), input);
+		c().initAfterQmlIsLoaded();
+		QTest::qWait(100);
+		QObject* dialog = TestAccess::dialogs(c()).value(url);
+		QVERIFY(dialog && dialog->property("visible").toBool());
+		QCOMPARE(TestAccess::dialogs(c()).size(), 1);
+		QVERIFY2(m_messages.isEmpty(), qPrintable(m_messages.join("|")));
+		QVERIFY(!TestAccess::consoleFinder(c()).isSearching());  // the network is only searched on request
+
+		// the next start has settings and doesn't open it:
+		c().savePresetIndependentSettings();
+		m_app.reset(new TestApp);
+		noConsoles();
+		QVERIFY(openMainWindow());
+		input = new FakeInput(TestAccess::buffer(c()));
+		input->works = true;
+		TestAccess::setAudioInput(c(), input);
+		c().initAfterQmlIsLoaded();
+		QTest::qWait(100);
+		QVERIFY(TestAccess::dialogs(c()).isEmpty());
+		QSettings().clear();
+	}
+
+	void getStarted()
+	{
+		QQuickWindow* window = openMainWindow();
+		QVERIFY(window);
+		noConsoles();
+		auto* input = new FakeInput(TestAccess::buffer(c()));
+		input->works = true;
+		TestAccess::setAudioInput(c(), input);
+		QMetaObject::invokeMethod(menuItem(window, "Get Started..."), "trigger");
+		QPointer<QObject> dialog = TestAccess::dialogs(c()).value("qrc:/qml/GetStartedDialog.qml");
+		QVERIFY(dialog && dialog->property("visible").toBool());
+		auto item = [&](const QString& name) {
+			return findItem(contentItem(dialog), [&](QQuickItem* i) { return i->objectName() == name; }); };
+		auto done = [&](const char* step) { return item(step)->property("done").toBool(); };
+		auto status = [&](const char* step) { return item(step)->property("status").toString(); };
+		QCOMPARE(item("setupClose")->property("text").toString(), QString("Finish Later"));
+		QQuickItem* content = contentItem(dialog);
+		content->window()->resize(int(content->implicitWidth()), int(content->implicitHeight()));  // it has no size without a screen
+		content->setSize(QSizeF(content->implicitWidth(), content->implicitHeight()));
+
+		// 1. silence and the noise of an open input are not enough:
+		QVERIFY(status("soundStep").startsWith("Choose an audio input"));
+		QMetaObject::invokeMethod(item("setupInput"), "activated", Q_ARG(int, 0));
+		QCOMPARE(input->opened, QStringList{"Fake"});
+		QVERIFY(status("soundStep").startsWith("No sound yet"));
+		auto play = [&](double level) {
+			QVector<qreal> samples(4000);
+			for (int i = 0; i < samples.size(); ++i) samples[i] = level * std::sin(i * 0.05);
+			TestAccess::buffer(c())->putSamples(samples, 1);
+			QTest::qWait(150);
+		};
+		play(0.002);
+		QVERIFY(!done("soundStep"));
+		play(0.2);
+		QVERIFY(done("soundStep"));
+		QCOMPARE(c().getInputLevel(), 0.0);  // nothing new
+		// another input has to prove itself again:
+		c().setInputByName("Other");
+		QVERIFY(!done("soundStep"));
+		play(0.2);
+		QVERIFY(done("soundStep"));
+		input->works = false;
+		c().setInputByName("Broken");
+		QVERIFY(status("soundStep").contains("could not be opened"));
+		input->works = true;
+		c().setInputByName("Fake");
+		play(0.2);
+
+		// 2. UDP can't tell if there is a console:
+		QVERIFY(!done("consoleStep"));
+		QVERIFY(status("consoleStep").contains("not confirmed"));
+		item("setupAddress")->setProperty("text", "10.1");
+		QVERIFY(!item("setupConnect")->isEnabled());
+		item("setupAddress")->setProperty("text", "127.0.0.2");
+		QVERIFY(item("setupConnect")->isEnabled());
+		QCOMPARE(c().getOscIpAddress(), QString("127.0.0.1"));  // not before the click
+		QMetaObject::invokeMethod(item("setupConnect"), "clicked");
+		QCOMPARE(c().getOscIpAddress(), QString("127.0.0.2"));
+		QTRY_VERIFY(status("consoleStep").startsWith("No answer"));
+		QVERIFY(!done("consoleStep"));
+		// TCP can, and it notices when the console goes away:
+		c().setOscIpAddress("127.0.0.1");
+		{
+			QTcpServer server;
+			QVERIFY(server.listen(QHostAddress::LocalHost));
+			c().setOscTcpPort(server.serverPort());
+			c().setUseTcp(true);
+			QTRY_VERIFY(done("consoleStep"));
+			QCOMPARE(status("consoleStep"), QString("Connected to Eos at 127.0.0.1."));
+			QVERIFY(item("setupTest")->isEnabled());
+
+			// 3. the test only sends while the button is held, and doesn't change the trigger:
+			c().setPropertyWithoutChangingBindings(QVariant::fromValue(item("setupNumber")), "value", 7);
+			m_app->sent();
+			auto press = [&](bool down) {
+				QQuickItem* button = item("setupTest");
+				const QPoint pos = button->mapToScene(QPointF(button->width() / 2, button->height() / 2)).toPoint();
+				down ? QTest::mousePress(button->window(), Qt::LeftButton, {}, pos) : QTest::mouseRelease(button->window(), Qt::LeftButton, {}, pos);
+			};
+			press(true);
+			QCOMPARE(m_app->sent("/eos/"), QStringList{"/eos/user/0/chan/7=100"});
+			press(false);
+			QCOMPARE(m_app->sent("/eos/"), QStringList{"/eos/user/0/chan/7=0"});
+			QCOMPARE(c().m_bassController->getOnMessage(), QString());
+			QVERIFY(!done("lightStep"));
+
+			QMetaObject::invokeMethod(item("setupAssign"), "clicked");
+			QCOMPARE(c().m_bassController->getOnMessage(), QString("/eos/user/<USER>/chan/7=100"));
+			QCOMPARE(c().m_bassController->getOffMessage(), QString("/eos/user/<USER>/chan/7=0"));
+			QCOMPARE(c().m_bassController->getLabelText(), QString("Channel 7"));
+			QVERIFY(done("lightStep"));
+			QCOMPARE(status("lightStep"), QString("Bass switches Channel 7 in time with the music."));
+			QCOMPARE(item("setupClose")->property("text").toString(), QString("Done"));
+			c().setOscEnabled(false);
+			QVERIFY(status("lightStep").startsWith("The output is off"));
+			c().setOscEnabled(true);
+			// the message window recognizes the target, and it can be undone:
+			QObject* messages = open("OscMessageDialog", "trigger", triggerColumn(*m_app->engine, "Bass"));
+			QVERIFY(messages);
+			QCOMPARE(findByType(messages, "DarkComboBox")->property("currentText").toString(), QString("Channel"));
+			QMetaObject::invokeMethod(messages, "finish");
+			for (int i = 0; i < 3; ++i) c().undo();  // output on, output off, the target
+			QCOMPARE(c().m_bassController->getOnMessage(), QString());
+			QVERIFY(!done("lightStep"));
+
+			// a submaster uses other values:
+			item("setupTarget")->setProperty("currentIndex", 1);
+			QMetaObject::invokeMethod(item("setupAssign"), "clicked");
+			QCOMPARE(c().m_bassController->getOnMessage(), QString("/eos/user/<USER>/sub/7=1"));
+
+			// a test that is still held is released when the window closes:
+			m_app->sent();
+			press(true);
+			QMetaObject::invokeMethod(item("setupClose"), "clicked");
+			QCOMPARE(m_app->sent("/eos/"), QStringList({"/eos/user/0/sub/7=1", "/eos/user/0/sub/7=0"}));
+			QTRY_VERIFY(!dialog);
+		}
+
+		// other brands use their own forms:
+		c().setConsoleType("Hog 4");
+		dialog = open("GetStartedDialog");
+		QVERIFY(dialog && !item("setupTest")->isVisible());
+		c().m_bassController->setOscMessages("", "", "", 0, 1, "");
+		QVERIFY(status("lightStep").contains("Not assigned"));
+		QTRY_VERIFY(!done("consoleStep"));  // the server is gone
+	}
+
+	// somebody without an audio device can still use the app, i.e. with the test music
+	void noInputDevice()
+	{
+		QSettings().setValue("formatVersion", SETTINGS_FORMAT_VERSION);  // not the first start
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		QSignalSpy quit(m_app->engine.get(), SIGNAL(quit()));
+		m_answer = QMessageBox::No;
+		c().initAudioInput();
+		QTRY_COMPARE(m_messages.size(), 1);
+		QTest::qWait(100);
+		QCOMPARE(c().getActiveInputName(), QString());
+
+		// trying again without success asks again:
+		m_answer = QMessageBox::Retry;
+		c().initAudioInput();
+		QTRY_VERIFY(m_messages.size() >= 3);
+
+		m_answer = QMessageBox::Yes;
+		QTRY_COMPARE(c().getActiveInputName(), QString("Test: Music 128 BPM"));
+		QVERIFY(c().isInputOpen());
+		QTest::qWait(100);
+		QVERIFY(c().getInputLevel() > 0);
+		QCOMPARE(quit.count(), 0);
+		QSettings().clear();
+	}
+
 	void savedInputCannotBeOpened()
 	{
 		{
@@ -267,6 +454,7 @@ private slots:
 
 	void mainWindow()
 	{
+		QSettings().setValue("formatVersion", SETTINGS_FORMAT_VERSION);  // not the first start
 		c().initBeforeQmlIsLoaded();
 		c().setUseTcp(false);
 		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
@@ -296,6 +484,7 @@ private slots:
 		// there is no audio input in the tests, so the user has to be told:
 		QTRY_VERIFY(m_messages.join(" ").contains("input devices"));
 		QTest::qWait(100);
+		QSettings().clear();
 	}
 
 	void topBar()
@@ -1249,7 +1438,7 @@ private slots:
 		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
 		c().setOscIpAddress("127.0.0.4");
 		for (const char* name : {"SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog",
-				"PresetsDialog", "BPMOscMessageDialog", "OscMessageDialog"}) {
+				"PresetsDialog", "BPMOscMessageDialog", "OscMessageDialog", "GetStartedDialog"}) {
 			QPointer<QObject> dialog = QByteArray(name) == "OscMessageDialog"
 					? open(name, "trigger", triggerColumn(*m_app->engine, "Bass")) : open(name);
 			QQuickItem* content = contentItem(dialog);
@@ -1548,7 +1737,7 @@ private slots:
 	{
 		QTest::addColumn<QString>("name");
 		for (const char* name : {"SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog", "PresetsDialog",
-				"BPMOscMessageDialog", "OscMessageDialog"}) QTest::newRow(name) << name;
+				"BPMOscMessageDialog", "OscMessageDialog", "GetStartedDialog"}) QTest::newRow(name) << name;
 	}
 
 	void openWithoutError()
