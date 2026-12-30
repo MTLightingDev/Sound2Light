@@ -22,6 +22,7 @@
 
 #include <QElapsedTimer>
 #include <QRegularExpression>
+#include <QThread>
 #include <QtMath>
 
 static const int UPDATE_INTERVAL = 10;  // ms
@@ -49,12 +50,15 @@ EffectSync::EffectSync(const Send& send, const std::function<double()>& tempo, Q
 	, m_startBeat(0)
 	, m_position(0)
 	, m_sentBpm(0)
+	, m_isOff(false)
+	, m_offTime(0)
 	, m_direction(0)
 	, m_isFast(false)
 {
 	QElapsedTimer timer;
 	timer.start();
 	m_clock = [timer] { return timer.nsecsElapsed() / 1e9; };
+	m_wait = [](double seconds) { QThread::usleep(ulong(seconds * 1e6)); };
 	m_timer.setTimerType(Qt::PreciseTimer);
 	m_timer.setInterval(UPDATE_INTERVAL);
 	connect(&m_timer, &QTimer::timeout, this, &EffectSync::update);
@@ -78,6 +82,7 @@ QStringList EffectSync::getSpeeds()
 template<typename T> bool EffectSync::change(T& member, const T& value)
 {
 	if (member == value) return false;
+	finishRestart();  // with the settings it was begun with
 	member = value;
 	emit settingsChanged();
 	return true;
@@ -85,7 +90,12 @@ template<typename T> bool EffectSync::change(T& member, const T& value)
 
 void EffectSync::setEffect(double value)
 {
-	if (change(m_effect, qBound(0.0, value, 9999.0))) stop();  // nothing is known about the other effect
+	value = qBound(0.0, value, 9999.0);
+	if (value == m_effect) return;
+	settle();  // this is still the old one
+	m_sentBpm = 0;
+	change(m_effect, value);
+	stop();  // nothing is known about the other effect
 }
 
 void EffectSync::setSpeed(const QString& value)
@@ -175,11 +185,43 @@ QString EffectSync::getStatus() const
 void EffectSync::setMuted(bool value)
 {
 	if (value == m_muted) return;
+	if (value) settle();
 	m_muted = value;
 	emit stateChanged();
 }
 
-void EffectSync::stop() { setRunning(Stopped); }
+void EffectSync::stop()
+{
+	settle();
+	m_sentBpm = 0;  // others may change it from now on
+	setRunning(Stopped);
+}
+
+void EffectSync::finishRestart()
+{
+	if (!m_isOff) return;
+	const double pause = PAUSE - (m_clock() - m_offTime);
+	if (pause > 0) m_wait(pause);
+	advance();
+	switchEffect(true);
+	m_position = 0;
+	m_direction = 0;
+	m_isFast = false;
+	sendBpm(qMax(1, qRound(m_tempo * m_rate)));  // it starts with the speed stored in the console
+	if (m_state == SwitchedOff) setRunning(Following);
+}
+
+void EffectSync::settle()
+{
+	if (m_state == Stopped || m_muted) return;
+	finishRestart();
+	advance();
+	m_direction = 0;
+	m_isFast = false;
+	const double bpm = m_tempo * m_rate;
+	// (less than 1 is only the missing decimals)
+	if (m_sentBpm > 0 && qAbs(m_sentBpm - bpm) >= 1) sendBpm(qMax(1, qRound(bpm)));
+}
 
 // ------------------------------ Beat ------------------------------
 
@@ -286,7 +328,6 @@ void EffectSync::update()
 	} else if (m_state == SwitchedOff && getBeats(startTime) >= m_startBeat) {
 		switchEffect(true);
 		m_position = 0;
-		m_sentBpm = 0;
 		m_direction = 0;
 		m_isFast = false;
 		setRunning(Following);
@@ -312,16 +353,23 @@ void EffectSync::follow()
 	if (m_isFast && m_direction > 0) next = qMax(next, qRound(bpm * (1 + NUDGE_SPEED)));
 	if (m_isFast && m_direction < 0) next = qMin(next, qRound(bpm * (1 - NUDGE_SPEED)));
 	next = qMax(1, next);
-	if (next != m_sentBpm) {
-		m_sentBpm = next;
-		// Eos reads a single digit wrong without the zero, see BPMOscControler::transmitBPM()
-		sendCommand("Effect " + QString::number(m_effect) + " BPM 0" + QString::number(next));
-	}
+	sendBpm(next);
 	if (m_isFast != wasFast) emit stateChanged();
+}
+
+void EffectSync::sendBpm(int bpm)
+{
+	if (bpm == m_sentBpm) return;
+	m_sentBpm = bpm;
+	// Eos reads a single digit wrong without the zero, see BPMOscControler::transmitBPM()
+	sendCommand("Effect " + QString::number(m_effect) + " BPM 0" + QString::number(bpm));
 }
 
 void EffectSync::switchEffect(bool on)
 {
+	m_isOff = !on;
+	if (m_isOff) m_offTime = m_time;
+	else m_sentBpm = 0;  // it begins with the speed stored in the console
 	if (m_restart == "submaster") {
 		if (m_submaster > 0) m_send("/eos/user/0/sub/" + QString::number(m_submaster), on ? "1" : "0");
 	} else if (m_restart == "channels") {

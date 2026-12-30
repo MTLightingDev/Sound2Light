@@ -110,6 +110,9 @@ MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent
 
 MainController::~MainController()
 {
+	// closing the socket reports a lost connection, but m_effectSync is already destroyed then:
+	disconnect(&m_osc, nullptr, this, nullptr);
+
 	// delete all objects created on Heap:
     delete m_audioInput; m_audioInput = nullptr;
 
@@ -528,6 +531,8 @@ void MainController::onExit()
     // don't leave anything switched on at the console:
     m_fftUpdateTimer.stop();
     for (TriggerGeneratorInterface* trigger : m_triggerContainer) trigger->releaseOutput();
+    // (but an effect that is just being restarted has to go on)
+    m_effectSync.stop();
     m_osc.flush(500);
 }
 

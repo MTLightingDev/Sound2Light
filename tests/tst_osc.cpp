@@ -136,6 +136,15 @@ class TestOsc : public QObject
 	}
 
 private slots:
+
+	// Windows reports for each message that the port is closed, this must not look like a received packet
+	void closedUdpPort()
+	{
+		TestApp app;
+		for (int i = 0; i < 3; ++i) { app.c.sendOscTestMessage("/t/x"); QTest::qWait(50); }
+		QVERIFY2(app.c.getOscLog().filter("[In]").isEmpty(), qPrintable(app.c.getOscLog().join("\n")));
+		QCOMPARE(app.sent(), QStringList({"/t/x", "/t/x", "/t/x"}));
+	}
 	void init()
 	{
 		m_received.clear();
