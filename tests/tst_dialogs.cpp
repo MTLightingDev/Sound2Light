@@ -1742,7 +1742,9 @@ private slots:
 			note = "Test note";
 			eossynckit::FoundConsole a, b;
 			a.name = "Booth"; a.ip = "127.0.0.3";
+			a.check = eossynckit::AddressCheck::NoAnswer;
 			b.name = "Nomad"; b.ip = "127.0.0.2"; b.model = "ETCnomad"; b.version = "3.3.11";
+			b.check = eossynckit::AddressCheck::Answers;
 			return std::vector<eossynckit::FoundConsole>{a, b};
 		});
 		c().initBeforeQmlIsLoaded();
@@ -1761,6 +1763,9 @@ private slots:
 		QTRY_VERIFY(!finder.isSearching());
 		QCOMPARE(finder.getConsoles().size(), 2);
 		QCOMPARE(finder.getNote(), QString("Test note"));
+		// only an address that may not work has a warning:
+		QCOMPARE(finder.getConsoles()[0].toMap()["warning"].toString(), QString("may not answer"));
+		QCOMPARE(finder.getConsoles()[1].toMap()["warning"].toString(), QString());
 		QTest::qWait(50);
 
 		QQuickItem* list = findItem(contentItem(dialog), [](QQuickItem* i) { return i->objectName() == "consoleList"; });
@@ -1771,6 +1776,11 @@ private slots:
 		QTRY_VERIFY((button = findItem(list, [](QQuickItem* i) {
 			return QString(i->metaObject()->className()).startsWith("DarkButton") && i->y() > 0;
 		})));
+		auto showsText = [&](const QString& text) {
+			return findItem(list, [&](QQuickItem* i) { return i->property("text").toString() == text; }) != nullptr;
+		};
+		QVERIFY(showsText("127.0.0.3  -  may not answer"));
+		QVERIFY(showsText("127.0.0.2  -  ETCnomad  -  3.3.11"));
 		QVERIFY(!button->property("highlighted").toBool());
 		QMetaObject::invokeMethod(button, "clicked");
 		QCOMPARE(c().getOscIpAddress(), QString("127.0.0.2"));

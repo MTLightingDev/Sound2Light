@@ -82,7 +82,7 @@ When the tool closes, `MainController::onExit()` releases all triggers and then 
 
 ### Finding a console and its ports
 
-`ConsoleFinder` searches the network in its own thread. `ConnectionCheck` then pings the chosen console with asynchronous sockets, first over TCP and then over UDP. Eos sends its state as soon as a TCP client connects, which shows the framing it uses. It returns the argument of a ping, so each UDP ping contains the port it was sent to, and a reply shows both directions. The UDP port the tool itself uses can't be opened twice, so replies there arrive through `OSCNetworkManager::messageReceived()`.
+`ConsoleFinder` searches the network in its own thread, with EosSyncKit. Eos also advertises old addresses, so the result has a warning for each address that did not accept a connection or belongs to several consoles. `ConnectionCheck` then pings the chosen console with asynchronous sockets, first over TCP and then over UDP. Eos sends its state as soon as a TCP client connects, which shows the framing it uses. It returns the argument of a ping, so each UDP ping contains the port it was sent to, and a reply shows both directions. The UDP port the tool itself uses can't be opened twice, so replies there arrive through `OSCNetworkManager::messageReceived()`.
 
 ### Lowest band wins
 

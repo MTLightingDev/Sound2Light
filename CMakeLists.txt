@@ -115,6 +115,8 @@ set(HEADERS
     src/EffectSync.h
     src/MessageLog.h
     third_party/EosSyncKit/include/eossynckit/discovery.h
+    third_party/EosSyncKit/src/address_choice.h
+    third_party/EosSyncKit/src/slp_questions.h
 )
 
 # Resource files

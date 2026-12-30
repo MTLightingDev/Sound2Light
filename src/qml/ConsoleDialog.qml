@@ -92,8 +92,9 @@ Dialog {
 						height: 48
 						highlighted: modelData.address === current
 						highlightColor: "lightgreen"
-						tooltip: modelData.show ? "Show: " + modelData.show : ""
-						Accessible.name: "Use " + modelData.name + ", " + modelData.address
+						tooltip: [modelData.show ? "Show: " + modelData.show : "", modelData.warning
+							? "This address may be out of date or belong to another console. If it does not work, compare it with the address shown at the console." : ""].filter(function(s) { return s }).join("\n")
+						Accessible.name: "Use " + modelData.name + ", " + modelData.address + (modelData.warning ? ", " + modelData.warning : "")
 						onClicked: {
 							controller.useConsole(modelData.address)
 							ipAddress.text = controller.getOscIpAddress()  // replaces an address that wasn't completed
@@ -120,7 +121,8 @@ Dialog {
 								width: parent.width
 								elide: Text.ElideRight
 								textFormat: Text.PlainText
-								text: [modelData.address, modelData.model, modelData.version].filter(function(s) { return s }).join("  -  ")
+								text: [modelData.address, modelData.warning, modelData.model, modelData.version].filter(function(s) { return s }).join("  -  ")
+								color: modelData.warning ? "#FF9A73" : "#b5b7ba"
 							}
 						}
 					}
