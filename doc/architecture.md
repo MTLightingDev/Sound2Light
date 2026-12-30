@@ -56,7 +56,8 @@ Everything is driven by timers and signals in the Qt event loop, with no worker 
 | `BPMOscControler` | Fills in the tempo placeholders and sends the messages |
 | `EffectSync` | Keeps an Eos effect on the beat. It adds up the speeds it has sent to know the position of the effect, see the comment in `EffectSync.h` |
 | `PlotItem` | Draws the spectrum and the waveform with the graphics card |
-| `OSCNetworkManager` | UDP and TCP sockets, framing, reconnecting, message log |
+| `OSCNetworkManager` | UDP and TCP sockets, framing, reconnecting |
+| `MessageLog` | Recorded messages, and the filtered list for the OSC Monitor |
 | `OSCParser` | ETC's low-level OSC packet reader and writer |
 | `OSCMessage` | A received message as Qt types |
 | `OSCMapping` | Maps `/s2l/...` commands to actions and sends feedback |
@@ -138,6 +139,8 @@ A change of a setting in `LIVE_KEYS` is written to all states, so undo leaves it
 `PresetsDialog.qml` lists the files in the preset folder and does everything with presets. `renamePreset()` and `deletePreset()` also update the undo history, so that undo never goes back to a file that is gone. The tests replace `m_moveToTrash`, so they don't fill the Trash.
 
 `NumericInput.qml` is used for all numbers. Buttons don't take the focus, so `MainController::eventFilter()` ends editing when something else is clicked.
+
+`MessageLog` keeps every message and, in a second list, one entry for all level messages to the same address. With only one list, a level trigger would push everything else out within seconds. The code that sends a message says where it comes from with a `MessageLog::Origin`, which is valid until the end of its scope. The model is updated ten times per second and only while the monitor is open.
 
 `OscMessageDialog.qml` is a tool window that belongs to the main window, so it stays in front without blocking it. `openDialog()` calls its `request()` function if it is already open. The form of each console type doesn't know if it was edited, so the window compares `getMessages()` with the result it had after loading. Everything that `getMessages()` returns must therefore depend on the controls of the form only.
 

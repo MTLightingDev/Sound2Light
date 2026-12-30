@@ -39,7 +39,6 @@ OSCNetworkManager::OSCNetworkManager()
 	, m_isEnabled(true)
 	, m_useTcp(true)
 	, m_tcpFrameMode(OSCStream::FRAME_MODE_1_0)
-	, m_log()
 	, m_logIncomingMsg(true)
 	, m_logOutgoingMsg(true)
 	, m_eosUser("0")
@@ -99,7 +98,7 @@ void OSCNetworkManager::sendMessage(QString messageString, bool forced)
 
 	// Log if logging of outgoing messages is enabled:
 	if (m_logOutgoingMsg) {
-		addToLog("[Out] " + messageString);
+		m_log.addOutgoing(messageString);
 	}
 }
 
@@ -118,7 +117,7 @@ void OSCNetworkManager::sendMessage(QString path, QString argument, bool forced)
 
 	// Log if logging of outgoing messages is enabled:
 	if (m_logOutgoingMsg) {
-		addToLog("[Out] " + path + "=" + argument);
+		m_log.addOutgoing(path + "=" + argument);
 	}
 }
 
@@ -230,7 +229,7 @@ QByteArray OSCNetworkManager::popPacketLengthFramedPacketFromStreamData(QByteArr
 	if (messageLength <= 0 || messageLength > 512) {
 		// this is not a valid OSC message
 		// received data will be discarded:
-		addToLog("[In] Invalid data received (message length in TCP packet is out of range). Check Protocol Settings.");
+		m_log.addIncoming("Invalid data received (message length in TCP packet is out of range). Check Protocol Settings.");
 		tcpData.resize(0);
 		return QByteArray();
 	}
@@ -268,7 +267,7 @@ QByteArray OSCNetworkManager::popSlipFramedPacketFromStreamData(QByteArray& tcpD
 			// if first slip end postion is still 0,
 			// this means there is no SLIP END character in the data
 			// -> discard the data and return nothing:
-			addToLog("[In] Invalid data received (missing SLIP END character). Check Protocol Settings.");
+			m_log.addIncoming("Invalid data received (missing SLIP END character). Check Protocol Settings.");
 			tcpData.resize(0);
 			return QByteArray();
 		}
@@ -321,14 +320,6 @@ QByteArray OSCNetworkManager::popSlipFramedPacketFromStreamData(QByteArray& tcpD
 	}
 
 	return decodedData;
-}
-
-void OSCNetworkManager::addToLog(QString text) const
-{
-	QString time = "[" + QTime::currentTime().toString() + "] ";
-	m_log.prepend(time + text);
-	if (m_log.size() > MAX_LOG_LENGTH) m_log.removeLast();
-	emit logChanged();
 }
 
 void OSCNetworkManager::tryToConnectTCP()
@@ -420,7 +411,7 @@ void OSCNetworkManager::processIncomingRawData(QByteArray msgData)
 {
 	// guard against empty packets to avoid out-of-range access
 	if (msgData.isEmpty()) {
-		addToLog("[In] [Invalid] Empty packet");
+		m_log.addIncoming("[Invalid] Empty packet");
 		return;
 	}
 	// check if the data is a single message or a bundle of messages:
@@ -438,7 +429,7 @@ void OSCNetworkManager::processIncomingRawData(QByteArray msgData)
 			QByteArray message = popPacketLengthFramedPacketFromStreamData(msgData);
 			// an incomplete message is never removed from the data, stop here to prevent an endless loop:
 			if (message.isEmpty()) {
-				addToLog("[In] [Invalid] Incomplete OSC bundle");
+				m_log.addIncoming("[Invalid] Incomplete OSC bundle");
 				break;
 			}
 			// process the message:
@@ -446,7 +437,7 @@ void OSCNetworkManager::processIncomingRawData(QByteArray msgData)
 		}
 	} else {
 		// invalid data
-		addToLog("[In] [Invalid] Raw: " + QString::fromLatin1(msgData.data(), msgData.size()));
+		m_log.addIncoming("[Invalid] Raw: " + QString::fromLatin1(msgData.data(), msgData.size()));
 	}
 }
 
@@ -458,9 +449,9 @@ void OSCNetworkManager::processIncomingRawMessage(QByteArray msgData)
 	// Log if logging of incoming messages is enabled:
 	if (m_logIncomingMsg) {
 		if (msg.isValid()) {
-			addToLog("[In] " + msg.pathString() + msg.getArgumentsAsDebugString());
+			m_log.addIncoming(msg.pathString() + msg.getArgumentsAsDebugString());
 		} else {
-			addToLog("[In] [Invalid] Raw: " + QString::fromLatin1(msgData.data(), msgData.size()));
+			m_log.addIncoming("[Invalid] Raw: " + QString::fromLatin1(msgData.data(), msgData.size()));
 		}
 	}
 

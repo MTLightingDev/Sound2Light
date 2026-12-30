@@ -41,7 +41,7 @@ class TriggerFilter : public QObject
 	Q_OBJECT
 
 public:
-    explicit TriggerFilter(OSCNetworkManager* osc, TriggerOscParameters& oscParameters, bool mute);
+    explicit TriggerFilter(OSCNetworkManager* osc, TriggerOscParameters& oscParameters, bool mute, const QString& logName);
 
 	// sets if the output is muted
 	// - sends the off message first if there is an on message without a matching off message
@@ -130,6 +130,7 @@ protected:
 	QTimer		m_maxHoldTimer;  // Timer object for max hold (decay)
 	QTimer		m_offDelayTimer;  // Timer object for Off delay
 
+	const QString m_logName;  // of the trigger, in the message log
 	OSCNetworkManager* m_osc;  // pointer to OSCNetworkManager instance (i.e. of MainController)
 	TriggerOscParameters& m_oscParameters;  // Reference to OSC parameters (message strings) to use
 

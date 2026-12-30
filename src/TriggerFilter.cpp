@@ -25,7 +25,7 @@
 #include <QDebug>
 #include <QTimer>
 
-TriggerFilter::TriggerFilter(OSCNetworkManager* osc, TriggerOscParameters& oscParameters, bool mute)
+TriggerFilter::TriggerFilter(OSCNetworkManager* osc, TriggerOscParameters& oscParameters, bool mute, const QString& logName)
 	: QObject(0)
     , m_mute(mute)
 	, m_onDelay(0.0)
@@ -34,6 +34,7 @@ TriggerFilter::TriggerFilter(OSCNetworkManager* osc, TriggerOscParameters& oscPa
 	, m_outputIsActive(false)
 	, m_pendingOffMessage()
 	, m_skipOffMessage(false)
+	, m_logName(logName)
 	, m_osc(osc)
 	, m_oscParameters(oscParameters)
 {
@@ -54,6 +55,7 @@ void TriggerFilter::setMute(bool mute)
 void TriggerFilter::releaseOutput()
 {
 	if (m_pendingOffMessage.isEmpty()) return;
+	const MessageLog::Origin origin(m_osc->getLog(), m_logName);
 	m_osc->sendMessage(m_pendingOffMessage);
 	m_pendingOffMessage.clear();
 }
@@ -99,6 +101,7 @@ void TriggerFilter::sendOnSignal()
 	m_skipOffMessage = false;
 	QString message = m_oscParameters.getOnMessage();
 	if (!message.isEmpty() && !m_mute) {
+		const MessageLog::Origin origin(m_osc->getLog(), m_logName);
 		m_osc->sendMessage(message);
 		// remember the matching off message, the parameters may change until the trigger is released:
 		if (m_osc->getEnabled()) m_pendingOffMessage = m_oscParameters.getOffMessage();
@@ -112,6 +115,7 @@ void TriggerFilter::sendOffSignal()
 		releaseOutput();
 	} else if (!m_skipOffMessage) {
 		QString message = m_oscParameters.getOffMessage();
+		const MessageLog::Origin origin(m_osc->getLog(), m_logName);
 		if (!message.isEmpty() && !m_mute) m_osc->sendMessage(message);
 	}
 	emit offSignalSent();

@@ -21,6 +21,7 @@
 // The main window and all dialogs
 #include "TestApp.h"
 
+#include <QQmlExpression>
 #include <QScreen>
 #include "PlotItem.h"
 
@@ -485,6 +486,79 @@ private slots:
 		QTRY_VERIFY(m_messages.join(" ").contains("input devices"));
 		QTest::qWait(100);
 		QSettings().clear();
+	}
+
+	void monitor()
+	{
+		auto* log = qobject_cast<MessageLog*>(m_app->engine->rootContext()->contextProperty("messageLog").value<QObject*>());
+		QVERIFY(log);
+		QObject* dialog = open("OscLogDialog");
+		QVERIFY(dialog);
+		QQuickWindow* window = contentItem(dialog)->window();
+		window->resize(700, 500);  // the window has no size without a screen
+		contentItem(dialog)->setSize(QSizeF(700, 500));
+		QVERIFY(log->isActive());
+		log->clear();
+		QVERIFY(named(window, "monitorEmpty")->isVisible());
+		QQuickItem* pause = named(window, "monitorPause");
+		QQuickItem* list = named(window, "monitorList");
+
+		// it follows new messages:
+		for (int i = 0; i < 100; ++i) log->addIncoming(QString("/s2l/test=%1").arg(i));
+		QTRY_COMPARE(log->getCount(), 100);
+		QTest::qWait(50);
+		QVERIFY(list->property("atYEnd").toBool());
+		log->addIncoming("/s2l/test=100");
+		QTRY_COMPARE(log->getCount(), 101);
+		QTest::qWait(50);
+		QVERIFY(list->property("atYEnd").toBool());
+
+		// but not while older ones are read:
+		const qreal shown = list->property("contentY").toReal() - 300;
+		list->setProperty("contentY", shown);
+		QTest::qWait(50);
+		auto oldest = [&] {
+			QQmlExpression expression(qmlContext(list), list, "indexAt(10, contentY + 50)");
+			const int index = expression.evaluate().toInt();
+			return log->data(log->index(index), MessageLog::TextRole).toString();
+		};
+		const QString before = oldest();
+		QVERIFY(before.startsWith("/s2l/test="));
+		log->addIncoming("/s2l/new");
+		QTRY_COMPARE(log->getCount(), 102);
+		QTest::qWait(50);
+		QCOMPARE(oldest(), before);
+
+		click(window, pause);
+		QVERIFY(log->isPaused());
+		log->addIncoming("/s2l/later");
+		QTRY_COMPARE(pause->property("text").toString(), QString("Resume (1 new)"));
+		QCOMPARE(log->getCount(), 102);
+
+		named(window, "monitorSearch")->setProperty("text", "TEST=10");
+		QCOMPARE(log->getCount(), 2);  // 10 and 100
+		QCOMPARE(log->getWaiting(), 0);
+		named(window, "monitorSearch")->setProperty("text", "nothing");
+		QVERIFY(named(window, "monitorEmpty")->property("text").toString().contains("filter"));
+		QVERIFY(named(window, "monitorEmpty")->isVisible());
+		named(window, "monitorSearch")->setProperty("text", "");
+		QCOMPARE(log->getWaiting(), 1);
+		click(window, pause);
+		QCOMPARE(log->getCount(), 103);
+
+		QCOMPARE(named(window, "monitorSource")->property("count").toInt(), MessageLog::getSources().size() + 1);
+		c().saveOscLogAs(m_app->path("messages.txt"), log->getText());
+		QFile file(m_app->path("messages.txt"));
+		QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+		QCOMPARE(QString::fromUtf8(file.readAll()), log->getText() + "\n");
+		c().saveOscLogAs(m_app->path("missing/messages.txt"), "");
+		QVERIFY(m_messages.join(" ").contains("could not be saved"));
+
+		// closing it ends the pause, so that nobody is surprised by an old list:
+		log->setPaused(true);
+		QMetaObject::invokeMethod(dialog, "close");
+		QTRY_VERIFY(!log->isActive());
+		QVERIFY(!log->isPaused());
 	}
 
 	void topBar()

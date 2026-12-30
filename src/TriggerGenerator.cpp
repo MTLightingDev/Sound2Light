@@ -25,6 +25,13 @@
 #include <QSettings>
 #include <QtMath>
 
+// returns the name of a trigger as it is shown in the main window
+static QString getLogName(const QString& name)
+{
+	if (name == "envelope") return "Level";
+	return name.left(1).toUpper() + name.mid(1);
+}
+
 TriggerGenerator::TriggerGenerator(QString name, OSCNetworkManager* osc, bool isBandpass, bool invert, int midFreq)
     : TriggerGeneratorInterface(isBandpass)
 	, m_name(name)
@@ -39,7 +46,7 @@ TriggerGenerator::TriggerGenerator(QString name, OSCNetworkManager* osc, bool is
 	, m_lastValue(0)
 	, m_resendLevel(false)
 	, m_oscParameters()
-    , m_filter(osc, m_oscParameters, m_mute)
+    , m_filter(osc, m_oscParameters, m_mute, getLogName(name))
 {
 	resetParameters();
 }
@@ -74,6 +81,7 @@ void TriggerGenerator::releaseForNewTarget()
 void TriggerGenerator::releaseLevel()
 {
 	if (m_pendingLevelMessage.isEmpty()) return;
+	const MessageLog::Origin origin(m_osc->getLog(), getLogName(m_name));
 	m_osc->sendMessage(m_levelReleaseMessage);
 	m_pendingLevelMessage.clear();
 	// a steady level would otherwise not be sent again when the output is switched on:
@@ -114,6 +122,7 @@ bool TriggerGenerator::checkForTrigger(ScaledSpectrum &spectrum, bool forceRelea
         qreal maxValue = m_oscParameters.getMaxLevelValue();
         qreal scaledValue = minValue + valueUnderThreshold * (maxValue - minValue);
         QString oscMessage = m_oscParameters.getLevelMessage() + QString::number(scaledValue, 'f', 3);
+        const MessageLog::Origin origin(m_osc->getLog(), getLogName(m_name), true);
         m_osc->sendMessage(oscMessage);
         m_resendLevel = false;
         // remember how to release this target, the parameters may change until then:

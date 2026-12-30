@@ -39,6 +39,7 @@
 #include <QDateTime>
 #include <QScreen>
 #include <QFileDialog>
+#include <QSaveFile>
 #include <QMessageBox>
 #include <QRegularExpression>
 
@@ -69,6 +70,7 @@ MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent
     , m_bpmTap(&m_bpmOSC)
     , m_bpmActive(false)
     , m_effectSync([this](const QString& path, const QString& argument) {
+        const MessageLog::Origin origin(m_osc.getLog(), "Tempo");
         argument.isEmpty() ? m_osc.sendMessage(path) : m_osc.sendMessage(path, argument);
     }, [this] { return double(getBPM()); })
     , m_waveformVisible(true)
@@ -96,6 +98,7 @@ MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent
 
 	connect(&m_displayTimer, &QTimer::timeout, this, &MainController::displayUpdate);
 
+	m_qmlEngine->rootContext()->setContextProperty("messageLog", &m_osc.getLog());
 	m_qmlEngine->rootContext()->setContextProperty("effectSync", &m_effectSync);
 	connect(&m_effectSync, &EffectSync::settingsChanged, this, &MainController::presetChanged);
 	connect(&m_effectSync, &EffectSync::stateChanged, this, [this] {
@@ -149,7 +152,6 @@ void MainController::initBeforeQmlIsLoaded()
 	connect(&m_osc, SIGNAL(isConnectedChanged()), this, SIGNAL(isConnectedChanged()));
 	connect(&m_osc, SIGNAL(isConnectedChanged()), this, SLOT(onConnectedChanged()));
 	connect(&m_osc, SIGNAL(addressChanged()), this, SIGNAL(addressChanged()));
-	connect(&m_osc, SIGNAL(logChanged()), this, SIGNAL(oscLogChanged()));
 	connect(&m_osc, SIGNAL(messageReceived(OSCMessage)), &m_oscMapping, SLOT(handleMessage(OSCMessage)));
 	connect(&m_oscUpdateTimer, SIGNAL(timeout()), &m_oscMapping, SLOT(sendLevelFeedback()));
 
@@ -585,6 +587,7 @@ void MainController::savePresetIndependentSettings() const
 	independentSettings.setValue("oscLogSettingsValid", true);
 	independentSettings.setValue("oscLogIncomingIsEnabled", getOscLogIncomingIsEnabled());
 	independentSettings.setValue("oscLogOutgoingIsEnabled", getOscLogOutgoingIsEnabled());
+	independentSettings.setValue("oscLogFolded", m_osc.getLog().isFolded());
 	independentSettings.setValue("liveView", m_liveView);
 	independentSettings.setValue("showView", m_showView);
 	independentSettings.setValue("triggerValuesVisible", m_triggerValuesVisible);
@@ -616,6 +619,7 @@ void MainController::loadPresetIndependentSettings()
 	} else {
 		enableOscLogging(true, true);
 	}
+	m_osc.getLog().setFolded(independentSettings.value("oscLogFolded", true).toBool());
 	if (independentSettings.value("oscInputEnabledValid").toBool()) {
 		setOscInputEnabled(independentSettings.value("oscInputEnabled").toBool());
 	} else {
@@ -1155,6 +1159,7 @@ void MainController::onPresetChanged()
 
 void MainController::sendOscTestMessage(QString message)
 {
+	const MessageLog::Origin origin(m_osc.getLog(), "Test");
 	m_osc.sendMessage(message, true);
 }
 
@@ -1204,6 +1209,22 @@ void MainController::showLoadingError(const QString& details)
 	qWarning() << "Could not load part of the user interface:" << details;
 	QMessageBox::critical(0, tr("Sound2Light"),
 						  tr("This window could not be loaded. The installation may be incomplete.") + "\n\n" + details);
+}
+
+void MainController::saveOscLog()
+{
+	// (the text is taken now, because new messages arrive while the file dialog is open)
+	const QString text = m_osc.getLog().getText();
+	const QString fileName = QFileDialog::getSaveFileName(0, tr("Save Messages"),
+		QDir::homePath() + "/Sound2Light-messages.txt", tr("Text Files (*.txt)"));
+	if (!fileName.isEmpty()) saveOscLogAs(fileName, text);
+}
+
+void MainController::saveOscLogAs(const QString& fileName, const QString& text)
+{
+	QSaveFile file(fileName);
+	const bool saved = file.open(QIODevice::WriteOnly | QIODevice::Text) && file.write(text.toUtf8() + '\n') >= 0 && file.commit();
+	if (!saved) QMessageBox::warning(0, tr("Sound2Light"), tr("The messages could not be saved: %1").arg(file.errorString()));
 }
 
 void MainController::saveDiagnosticReport()

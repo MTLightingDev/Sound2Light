@@ -100,7 +100,7 @@ Any device or program that accepts OSC can be used. Set its address, protocol an
 
 1. **TCP:** the console button in the bar at the top should say *connected*.
 2. Open **Monitor** and tick both boxes.
-3. Assign a message to any trigger and hold **Test**. An `[Out]` line should appear and the console should react.
-4. To check the other direction, send `/s2l/enabled=1` from the console. An `[In]` line should appear.
+3. Assign a message to any trigger and hold **Test**. A line marked **Test** should appear and the console should react.
+4. To check the other direction, send `/s2l/enabled=1` from the console. A blue line marked **Received** should appear.
 
 If something does not work, see [Troubleshooting](troubleshooting.md).

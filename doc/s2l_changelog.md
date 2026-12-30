@@ -63,6 +63,8 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 
 - **Without an audio input,** the app offers the test music and stays open. Before, closing the message quit the app.
 
+- **Better OSC Monitor:** each message shows which trigger sent it. You can pause and search the list, show only one trigger, and copy or save it. Fast level messages are folded into one line.
+
 - **Clearer names:** Decay is now **Max on time**, and Low Solo Mode is **Lowest band wins**. Presets and remote commands did not change.
 
 ### Version 1.0.5 - December 2026
