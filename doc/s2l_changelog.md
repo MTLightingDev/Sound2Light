@@ -15,7 +15,7 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 
 - **Own windows for the audio input and the console** open from the bar at the top. The Settings show what is in use, with a button to change it.
 
-- **Finding consoles:** the console window lists the Eos family consoles on your network, so you can click one instead of typing its address. It also finds the protocol and ports that work, TCP first, even if the UDP ports are swapped.
+- **Finding consoles:** the console window lists the Eos family consoles on your network, so you can click one instead of typing its address. A note marks addresses that may not work. It also finds the protocol and ports that work, TCP first, even if the UDP ports are swapped.
 
 - **Undo and Redo** for triggers, messages, gain, tempo, muting, the output and loading a preset, in the bar at the top and in the new **Edit** menu (Ctrl/Cmd + Z).
 

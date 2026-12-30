@@ -200,7 +200,9 @@ Dialog {
 						delegate: DarkButton {
 							width: ListView.view ? ListView.view.width : 0
 							height: 32
-							text: (modelData.name ? modelData.name + ", " : "") + modelData.address
+							text: (modelData.name ? modelData.name + ", " : "") + modelData.address + (modelData.warning ? " (" + modelData.warning + ")" : "")
+							tooltip: modelData.warning
+								? "This address may be out of date or belong to another console. If it does not work, compare it with the address shown at the console." : ""
 							highlighted: modelData.address === consoleStep.address
 							Accessible.name: "Use " + text
 							onClicked: controller.useConsole(modelData.address)

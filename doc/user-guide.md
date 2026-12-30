@@ -126,6 +126,8 @@ Click the audio device to listen to, or a [test signal](#test-signals). The chan
 
 The upper part lists the Eos family consoles on the network, including ETCnomad. Click one to use its address. The tool then [checks its ports](#finding-the-right-ports) and sets **Console Type** to `Eos`.
 
+A console with an orange note, such as *may not answer*, gave an address that may be out of date or belong to another console. You can still click it. If it does not work, compare the address with the one shown at the console.
+
 The search starts when the window opens if **Console Type** is `Eos`. For the other types, click **Search**. Other brands, and consoles on another subnet, can't be found: type the address instead.
 
 | Setting | Notes |

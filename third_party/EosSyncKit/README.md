@@ -1,5 +1,7 @@
 # EosSyncKit (console search only)
 
-Two unchanged files of [EosSyncKit](https://github.com/MTLightingDev/EosSyncKit), commit `cf59a224335aa13a28204480ef101485d7fdf4a2`, MIT License.
+Four files of [EosSyncKit](https://github.com/MTLightingDev/EosSyncKit) 1.0.0, commit `f4e7352`, MIT License.
 
-They find Eos family consoles on the network. The rest of EosSyncKit is not needed here, and requires EosSyncLib, which doesn't support Linux. To update, copy both files again and change the commit above.
+They are unchanged, except that two `const` are removed in `discovery.cpp`: in the loop of `ownNetworks()` and at `timeval wait` in `waitToConnect()`. The Windows headers of MinGW 8.1, which comes with Qt 5.15, do not accept them.
+
+They find Eos family consoles on the network. The rest of EosSyncKit is not needed here, and requires EosSyncLib. To update, copy the files again, change the version and commit above, and read the changelog of EosSyncKit.

@@ -38,13 +38,13 @@ class ConsoleFinder : public QObject
 	Q_OBJECT
 
 	Q_PROPERTY(bool searching READ isSearching NOTIFY searchingChanged)
-	// maps with name, model, address, version and show
+	// maps with name, model, address, version, show and warning (empty if the address works)
 	Q_PROPERTY(QVariantList consoles READ getConsoles NOTIFY consolesChanged)
 	// what the user should know if the search was limited, may be empty
 	Q_PROPERTY(QString note READ getNote NOTIFY consolesChanged)
 
 public:
-	// blocks for about the given time in ms, the string is set to the note
+	// blocks for at least the given time in ms, the string is set to the note
 	using Search = std::function<std::vector<eossynckit::FoundConsole>(int, std::string&)>;
 
 	explicit ConsoleFinder(QObject* parent = nullptr);

@@ -25,7 +25,7 @@
 #include <atomic>
 #include <thread>
 
-// how long to wait for answers in ms
+// how long to wait for answers in ms, trying the addresses then takes up to 3 s more
 static const int SEARCH_TIME = 3000;
 
 struct ConsoleFinder::Result
@@ -35,9 +35,20 @@ struct ConsoleFinder::Result
 	std::atomic<bool> finished{false};
 };
 
+// what to show next to an address that may not work or may belong to another console, otherwise empty
+static QString getWarning(const eossynckit::FoundConsole& console)
+{
+	if (!eossynckit::isUncertain(console)) return "";
+	switch (console.check) {
+	case eossynckit::AddressCheck::NoAnswer: return "may not answer";
+	case eossynckit::AddressCheck::Shared: return "used by several consoles";
+	default: return "address not confirmed";
+	}
+}
+
 ConsoleFinder::ConsoleFinder(QObject* parent)
 	: QObject(parent)
-	, m_search(eossynckit::findConsoles)
+	, m_search([](int ms, std::string& note) { return eossynckit::findConsoles(ms, note); })
 {
 	m_timer.setInterval(100);
 	connect(&m_timer, &QTimer::timeout, this, &ConsoleFinder::checkResult);
@@ -74,7 +85,8 @@ void ConsoleFinder::checkResult()
 			{"model", QString::fromStdString(console.model)},
 			{"address", QString::fromStdString(console.ip)},
 			{"version", QString::fromStdString(console.version)},
-			{"show", QString::fromStdString(console.show)}
+			{"show", QString::fromStdString(console.show)},
+			{"warning", getWarning(console)}
 		};
 	}
 	m_note = QString::fromStdString(result->note);
