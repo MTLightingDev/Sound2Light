@@ -528,6 +528,8 @@ void MainController::onExit()
     // don't leave anything switched on at the console:
     m_fftUpdateTimer.stop();
     for (TriggerGeneratorInterface* trigger : m_triggerContainer) trigger->releaseOutput();
+    // (but an effect that is just being restarted has to go on)
+    m_effectSync.stop();
     m_osc.flush(500);
 }
 

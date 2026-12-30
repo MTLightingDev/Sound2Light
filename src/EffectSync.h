@@ -112,8 +112,11 @@ public:
 	// moves the effect to the beat: small differences are corrected smoothly, for others it is restarted
 	void start();
 
-	// replaces the clock (in seconds), for the tests
-	void setClock(const std::function<double()>& clock) { m_clock = clock; m_timer.stop(); m_usesTimer = false; }
+	// replaces the clock and the function that waits (in seconds), for the tests
+	void setClock(const std::function<double()>& clock, const std::function<void(double)>& wait)
+	{
+		m_clock = clock; m_wait = wait; m_timer.stop(); m_usesTimer = false;
+	}
 
 public slots:
 	// all possible values, the most common ones first
@@ -127,7 +130,8 @@ public slots:
 	// console as well.
 	void shift(double beats);
 
-	// stops following, the effect keeps running at the console
+	// stops following, the effect keeps running at the console with its normal speed
+	// - to be called while messages can still be sent
 	void stop();
 
 	// sends what is due, called by a timer
@@ -149,11 +153,17 @@ private:
 	void advance();
 	void follow();
 	void sendCommand(const QString& command) { m_send("/eos/user/0/newcmd", command + " #"); }
+	void sendBpm(int bpm);
 	void switchEffect(bool on);
+	// if the effect is just switched off for a restart, this switches it on again (may block for the length of the pause)
+	void finishRestart();
+	// leaves the effect at the console as it should go on without corrections: switched on and with its normal speed
+	void settle();
 
 	const Send m_send;
 	const std::function<double()> m_getTempo;
 	std::function<double()> m_clock;
+	std::function<void(double)> m_wait;
 	QTimer m_timer;
 	bool m_usesTimer;
 
@@ -179,6 +189,8 @@ private:
 	double m_startBeat;  // the effect starts at this beat
 	double m_position;  // of the effect, in cycles
 	int m_sentBpm;  // 0 if unknown
+	bool m_isOff;  // true between the two messages of a restart
+	double m_offTime;  // time of the first one
 	int m_direction;  // 1 while the effect has to catch up, -1 while it has to fall back
 	bool m_isFast;  // true while a larger difference is corrected
 };

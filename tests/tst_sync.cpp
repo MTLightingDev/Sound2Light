@@ -71,7 +71,9 @@ struct Setup
 	explicit Setup(const QString& speed = "1/1", const QString& restart = "submaster")
 	{
 		console.now = 100;
-		sync.setClock([this] { return console.now; });
+		sync.setClock([this] { return console.now; }, [this](double seconds) {
+			for (int i = 0; i < 20; ++i) console.advance(seconds / 20);  // in steps, it applies messages at the end of each
+		});
 		sync.setEffect(916);
 		sync.setSpeed(speed);
 		sync.setRestart(restart);
@@ -84,6 +86,16 @@ struct Setup
 	void run(double seconds, double step = 0.01)
 	{
 		for (double end = console.now + seconds; console.now < end;) { console.advance(step); sync.update(); }
+	}
+	// runs until the first message of a restart was sent. Returns false if there is none.
+	bool runUntilOff()
+	{
+		const int count = console.log.size();
+		for (int i = 0; i < 1000; ++i) {
+			run(0.01);
+			if (console.log.size() > count && console.log.last() == "/eos/user/0/sub/9=0") return true;
+		}
+		return false;
 	}
 	// returns how late the output is, in ms
 	double lateness(double beatsPerCycle) const
@@ -291,6 +303,74 @@ private slots:
 		QVERIFY(!s.sync.isActive());
 	}
 
+	// whatever interrupts a restart, the effect must not stay switched off
+	void interruptedRestart_data()
+	{
+		QTest::addColumn<QString>("action");
+		QTest::addColumn<bool>("follows");
+		QTest::newRow("stop") << "stop" << false;
+		QTest::newRow("mute") << "mute" << true;
+		QTest::newRow("other effect") << "effect" << false;
+		QTest::newRow("other submaster") << "submaster" << true;
+		QTest::newRow("other way to restart") << "restart" << true;
+		QTest::newRow("resync and stop") << "resync" << false;
+	}
+	void interruptedRestart()
+	{
+		QFETCH(QString, action); QFETCH(bool, follows);
+		Setup s("1/4");
+		s.console.running = true;
+		s.press();
+		QVERIFY(s.runUntilOff());
+		if (action == "stop") s.sync.stop();
+		if (action == "mute") s.sync.setMuted(true);
+		if (action == "effect") s.sync.setEffect(917);
+		if (action == "submaster") s.sync.setSubmaster(10);
+		if (action == "restart") s.sync.setRestart("none");
+		if (action == "resync") { s.sync.start(); s.sync.stop(); }
+		// sent at once, because the output may be switched off next:
+		QCOMPARE(s.console.log.mid(s.console.log.size() - 2),
+				 QStringList({"/eos/user/0/sub/9=1", "/eos/user/0/newcmd=Effect 916 BPM 030 #"}));
+		QCOMPARE(s.sync.isActive(), follows);
+		s.run(1);
+		QVERIFY(s.console.running);  // the pause was long enough
+		QCOMPARE(s.console.log.filter("sub").size(), 2);
+	}
+
+	// a correction must not leave the effect too fast or too slow
+	void interruptedCorrection_data()
+	{
+		QTest::addColumn<QString>("action");
+		QTest::addColumn<double>("beats");
+		for (const char* action : {"stop", "mute", "effect"}) {
+			QTest::addRow("%s, too fast", action) << action << 0.5;
+			QTest::addRow("%s, too slow", action) << action << -0.5;
+		}
+	}
+	void interruptedCorrection()
+	{
+		QFETCH(QString, action); QFETCH(double, beats);
+		Setup s("1/4");
+		s.press();
+		s.run(6);
+		s.sync.shift(beats);
+		s.run(0.1);
+		QCOMPARE(s.console.bpm, beats > 0 ? 36.0 : 24.0);
+		if (action == "stop") s.sync.stop();
+		if (action == "mute") s.sync.setMuted(true);
+		if (action == "effect") s.sync.setEffect(917);
+		const int count = s.console.log.size();
+		s.run(5);
+		QCOMPARE(s.console.bpm, 30.0);
+		QCOMPARE(s.console.log.size(), count);  // nothing is sent afterwards
+		if (action != "mute") return;
+		// the position is still known, so the rest is corrected now:
+		s.sync.setMuted(false);
+		s.run(5);
+		s.firstBeat -= beats * 0.5;
+		QVERIFY2(qAbs(s.lateness(4)) <= 45, qPrintable(QString::number(s.lateness(4))));
+	}
+
 	void channelsAreFiltered()
 	{
 		Setup s;
@@ -361,6 +441,34 @@ private slots:
 		QVERIFY(!sync.isActive());
 		app.c.resync();
 		QVERIFY(!sync.isActive());
+	}
+
+	// the last messages have to be sent before the output is off or the tool is closed
+	void interruptedByOutput_data()
+	{
+		QTest::addColumn<QString>("action");
+		for (const char* action : {"output off", "tempo muted", "quit"}) QTest::newRow(action) << action;
+	}
+	void interruptedByOutput()
+	{
+		QFETCH(QString, action);
+		TestApp app;
+		EffectSync& sync = TestAccess::sync(app.c);
+		sync.setEffect(916); sync.setSubmaster(9); sync.setSpeed("1/1");
+		app.c.setBPM(120);
+		app.sent("/eos/");
+		app.c.resync();
+		const QString off = "/eos/user/0/sub/9=0";
+		// (QTRY_VERIFY would look too rarely)
+		bool isOff = false;
+		QElapsedTimer time;
+		time.start();
+		while (!isOff && time.elapsed() < 3000) { QTest::qWait(1); isOff = app.sent("/eos/").contains(off); }
+		QVERIFY(isOff);
+		if (action == "output off") app.c.setOscEnabled(false);
+		else if (action == "tempo muted") app.c.toggleBPMMute();
+		else app.c.onExit();
+		QCOMPARE(app.sent("/eos/"), QStringList({"/eos/user/0/sub/9=1", "/eos/user/0/newcmd=Effect 916 BPM 0120 #"}));
 	}
 
 	// the button at the console is pressed on the beat, but the message arrives later
