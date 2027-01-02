@@ -54,9 +54,7 @@ if(MINIMUM_MACOS STREQUAL "0")
 endif()
 run(plutil -replace LSMinimumSystemVersion -string "${MINIMUM_MACOS}" "${PACKAGED_APP}/Contents/Info.plist")
 
-# Sparkle only offers an update if this number is higher. UTC, so it never goes back:
-string(TIMESTAMP BUILD_NUMBER "%Y%m%d%H%M" UTC)
-run(plutil -replace CFBundleVersion -string "${BUILD_NUMBER}" "${PACKAGED_APP}/Contents/Info.plist")
+# CFBundleVersion is already the build number, see cmake/BuildStamp.cmake. Sparkle only offers an update if it is higher.
 
 # the licenses require their texts to be part of every copy:
 set(SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}/../..")

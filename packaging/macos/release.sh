@@ -27,7 +27,7 @@ SOURCE="$OUT/source.txt"      # identifies the files the app was built from
 step() { echo; echo "== $*"; }
 
 # Everything that ends up in the app. Other files, such as the documentation, can change after the build.
-INPUTS=(CMakeLists.txt LICENSE.txt src third_party packaging/CheckPackage.cmake packaging/licenses packaging/macos/licenses
+INPUTS=(CMakeLists.txt cmake LICENSE.txt src third_party packaging/CheckPackage.cmake packaging/licenses packaging/macos/licenses
 	packaging/macos/Info.plist.in packaging/macos/Package.cmake packaging/macos/Sound2Light.entitlements
 	packaging/macos/sparkle.pub packaging/macos/release.env)
 source_of() { git ls-tree -r "$1" -- "${INPUTS[@]}" | shasum -a 256 | cut -d' ' -f1; }
@@ -44,6 +44,11 @@ source_of_folder() {
 }
 
 build() {
+	# One number for this release, see "Build numbers" in doc/building.md. cmake/BuildStamp.cmake also refuses uncommitted code.
+	export APP_BUILD_CHANNEL=release APP_BUILD_NUMBER; APP_BUILD_NUMBER=$(date -u +%Y%m%d%H%M%S)
+	[ -z "$(git status --porcelain -- . ':(exclude).run')" ] || {
+		echo "Commit the changes first. A release is only built from committed code." >&2; exit 1; }
+
 	step "Checking keys"
 	[ "$("$SPARKLE/generate_keys" --account "$KEY_ACCOUNT" -p)" = "$(head -1 packaging/macos/sparkle.pub)" ] || {
 		echo "The update key in the login keychain (account $KEY_ACCOUNT) isn't the one in sparkle.pub." >&2; exit 1; }
@@ -64,6 +69,8 @@ build() {
 	cp "build-release/package/$(basename "$DMG")" "$DMG"
 	APP=build-release/package/dmg/Sound2Light.app
 	BUILD=$(plutil -extract CFBundleVersion raw "$APP/Contents/Info.plist")
+	[ "$BUILD" = "$APP_BUILD_NUMBER" ] && grep -qaF "$VERSION+$BUILD." "$APP/Contents/MacOS/Sound2Light" || {
+		echo "The app doesn't have the build number $APP_BUILD_NUMBER" >&2; exit 1; }
 
 	step "Keeping the debug symbols"
 	DSYM="$OUT/Sound2Light.dSYM"
@@ -94,7 +101,7 @@ check() {
 	TAG=$(git rev-parse 'FETCH_HEAD^{commit}')
 	[ "$(source_of "$TAG")" = "$(cat "$SOURCE")" ] || {
 		echo "The app was built from other files than the tag v$VERSION. Check out the tag, build and test again." >&2; exit 1; }
-	packaging/macos/check-dmg.sh "$DMG" "$VERSION"
+	packaging/macos/check-dmg.sh "$DMG" "$VERSION" "$BUILD"
 	if curl -fsS "$PUBLIC_URL/appcast.xml" | grep -F "<sparkle:shortVersionString>$VERSION<" >/dev/null; then
 		echo "Version $VERSION is already published. Nothing to do."; exit 0
 	fi

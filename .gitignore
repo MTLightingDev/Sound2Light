@@ -42,5 +42,8 @@ build-*
 # CMake build directory (see README)
 /build/
 
+# Written by the action that installs Qt on GitHub. A release needs a checkout without new files.
+/aqtinstall.log
+
 # Finished releases (see packaging/macos/release.sh)
 /release/

@@ -67,6 +67,12 @@ Versions up to 0.0.3.1.0.2 were released by ETCLabs. Later versions come from [t
 
 - **Better OSC Monitor:** each message shows which trigger sent it. You can pause and search the list, show only one trigger, and copy or save it. Fast level messages are folded into one line.
 
+- **About window** only shows the copyright of Sound2Light itself. The licenses of the included software are in a window of their own, which works without internet access. Test versions also show when and from what they were built.
+
+- **Licenses** in the Help menu shows all license texts.
+
+- **The log** starts with the full version and build number of the app.
+
 - **Clearer names:** Decay is now **Max on time**, and Low Solo Mode is **Lowest band wins**. Presets and remote commands did not change.
 
 ### Version 1.0.5 - December 2026

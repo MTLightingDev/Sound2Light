@@ -60,6 +60,7 @@ set(SOURCES
     src/SyncController.cpp
     src/BeatTracker.cpp
     src/MessageLog.cpp
+    src/AboutInfo.cpp
     third_party/EosSyncKit/src/discovery.cpp
 )
 
@@ -118,6 +119,7 @@ set(HEADERS
     src/SyncController.h
     src/BeatTracker.h
     src/MessageLog.h
+    src/AboutInfo.h
     third_party/EosSyncKit/include/eossynckit/discovery.h
     third_party/EosSyncKit/src/address_choice.h
     third_party/EosSyncKit/src/slp_questions.h
@@ -127,7 +129,11 @@ set(HEADERS
 set(RESOURCES
     src/qml.qrc
     src/images.qrc
+    src/licenses.qrc
 )
+if(APPLE)
+    list(APPEND RESOURCES src/licenses-macos.qrc)
+endif()
 
 # Everything except main() is compiled once and used by both the app and the tests
 add_library(Sound2LightCore OBJECT
@@ -209,7 +215,6 @@ if(APPLE)
         MACOSX_BUNDLE_GUI_IDENTIFIER net.proactivellc.sound2light
         MACOSX_BUNDLE_ICON_FILE sound2light.icns
         MACOSX_BUNDLE_SHORT_VERSION_STRING ${APP_SHORT_VERSION}
-        MACOSX_BUNDLE_BUNDLE_VERSION ${APP_VERSION}
     )
 
     # Automatic updates, see src/Updater.h and packaging/macos/release.sh:
@@ -262,6 +267,10 @@ elseif(WIN32)
     set(PACKAGED_TARGET $<TARGET_FILE:${PROJECT_NAME}>)
     set(PACKAGE_SCRIPT packaging/windows/Package.cmake)
 endif()
+
+# Gives every build of changed code its own number, for About, the log and Info.plist. See "Build numbers" in doc/building.md
+include(cmake/BuildStamp.cmake)
+app_build_stamp(${PROJECT_NAME} VERSION ${APP_VERSION} OPTIONS "updates=${ENABLE_UPDATES}")
 
 # "cmake --build <dir> --target package_app" creates a package that includes everything from Qt:
 if(PACKAGE_SCRIPT)

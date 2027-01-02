@@ -122,7 +122,7 @@ Copyright (c) 2016 Electronic Theatre Controls, Inc. Copyright (c) 2025 Proactiv
 ## Additional license terms
 
 ```text
-Sound2Light is open source software under the MIT license. The full text, and the licenses of the included libraries (Qt, LGPL version 3, and FFTReal), are included with the app.
+Sound2Light is open source software under the MIT license. The full text, and the licenses of the included libraries (Qt, LGPL version 3, FFTReal and EosSyncKit), are included with the app under Help > Licenses.
 ```
 
 ## Additional system requirements

@@ -1,6 +1,7 @@
-Sound2Light uses the following software.
+Sound2Light includes the software below. Each part belongs to its own authors and has its own license.
 
 Qt 5.15
+  Draws the windows, and gives access to audio inputs, the network and files.
   Copyright (C) The Qt Company Ltd. and other contributors.
   Used under the GNU Lesser General Public License, version 3. The texts are in LGPL-3.0.txt and GPL-3.0.txt.
   Qt is included as separate, unmodified libraries, which you may replace with your own build.
@@ -8,18 +9,16 @@ Qt 5.15
   Qt itself contains other open source software: https://doc.qt.io/qt-5/licenses-used-in-qt.html
 
 FFTReal
+  Calculates the spectrum.
   Copyright (C) Laurent de Soras. Used under the WTFPL, version 2 (http://www.wtfpl.net/).
   Source code: src/ffft in the Sound2Light repository.
 
-EosSyncKit (console search only)
-  Copyright (c) 2026 Proactive LLC. Used under the MIT license, the text is the same as in LICENSE.txt.
+EosSyncKit 1.0.0 (console search only)
+  Finds consoles on the network.
+  Copyright (c) 2026 Proactive LLC. Used under the MIT license, the text is in EosSyncKit.txt.
   Source code: https://github.com/MTLightingDev/EosSyncKit
 
-Sparkle (macOS version only)
+Sparkle 2.11.1 (macOS version only)
+  Installs updates.
   Copyright (C) Andy Matuschak and other contributors. The license texts are in Sparkle.txt.
   Source code: https://github.com/sparkle-project/Sparkle
-
-Sound2Light itself is available under the MIT license, see LICENSE.txt.
-  Copyright (c) 2016 Electronic Theatre Controls, Inc. (original software)
-  Copyright (c) 2025 Proactive LLC (changes)
-Source code: https://github.com/MTLightingDev/Sound2Light

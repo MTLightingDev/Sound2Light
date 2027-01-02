@@ -41,7 +41,7 @@ Button {
 			}
 		}
 		label: GreyText {
-			text: control.text
+			text: control.text.replace("&&", "&")  // a single "&" makes a shortcut
             color: fontColor
             font.pointSize: fontPointSize
 			horizontalAlignment: Text.AlignHCenter

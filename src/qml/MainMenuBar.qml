@@ -172,6 +172,10 @@ DarkMenuBar {
 		}
 		MenuSeparator {}
 		MenuItem {
+			text: "&Licenses..."
+			onTriggered: controller.openDialog("qrc:/qml/LicensesDialog.qml", "withOwnLicense", true)
+		}
+		MenuItem {
 			text: "&About Sound2Light"
 			onTriggered: controller.openDialog("qrc:/qml/AboutDialog.qml")
 		}

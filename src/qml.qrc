@@ -2,6 +2,7 @@
     <qresource prefix="/">
         <file>qml/AboutDialog.qml</file>
         <file>qml/BandpassPreviewInSpectrum.qml</file>
+        <file>qml/LicensesDialog.qml</file>
         <file>qml/links.js</file>
         <file>qml/main.qml</file>
         <file>qml/MainMenuBar.qml</file>

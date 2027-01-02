@@ -37,7 +37,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Shown in the About window.
+      description: Shown in the About window. If it also shows a build number, please add it.
       placeholder: 1.0.5
     validations:
       required: true

@@ -21,6 +21,9 @@
 #include "DiagnosticLog.h"
 #include "MainController.h"
 #include "versionInfo.h"
+#ifndef NO_BUILD_NUMBER
+#include "BuildStamp.h"  // only included here, because it changes with every build
+#endif
 #ifdef ENABLE_UPDATES
 #include "Updater.h"
 #endif
@@ -51,7 +54,11 @@ int main(int argc, char *argv[]) {
 	#endif
 
 	// the names above decide the folder of the log:
+	#ifndef NO_BUILD_NUMBER
+	DiagnosticLog::install(APP_FULL_VERSION);
+	#else
 	DiagnosticLog::install(VERSION_STRING);
+	#endif
 
 	// ----------- Show Splash Screen --------
 	QPixmap pixmap(":/images/icons/splash.png");
@@ -67,6 +74,9 @@ int main(int argc, char *argv[]) {
 	// create QmlEngine and MainController:
 	QQmlApplicationEngine engine;
     MainController* controller = new MainController(&engine);
+	#ifndef NO_BUILD_NUMBER
+	controller->setBuildInfo({APP_VERSION, APP_CHANNEL, APP_BUILD, APP_SOURCE});
+	#endif
 
 	// set global QML variable "controller" to a pointer to the MainController:
     engine.rootContext()->setContextProperty("controller", controller);
