@@ -343,3 +343,10 @@ void SyncController::start()
 	if (m_source.canSend()) for (EffectSync* effect : m_effects) effect->start();
 	emit stateChanged();
 }
+
+void SyncController::restart()
+{
+	m_held = false;
+	if (m_source.canSend()) for (EffectSync* effect : m_effects) effect->restart();
+	emit stateChanged();
+}

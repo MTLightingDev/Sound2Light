@@ -117,6 +117,8 @@ public:
 	void markBeat();
 	// moves all effects to the beat, and starts the ones that don't follow yet
 	void start();
+	// the same, but all of them begin their cycle again. For a press that says where the first beat is.
+	void restart();
 	// stops all effects until they are started again. To be called while messages can still be sent.
 	void stop();
 

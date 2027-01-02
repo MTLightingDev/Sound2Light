@@ -384,7 +384,9 @@ Click **Resync**, or press **R**, on the first beat of a bar. If there is no tem
 
 #### Good to know
 
-- An effect starts on a first beat. With more than four beats for a cycle it starts at once and catches up.
+- **Resync** always begins the effects again, with their first light. They are off for a few hundredths of a second, start at once and catch up with the beat. Effects with a cycle of one beat or less start on the next beat.
+- An effect that runs in a cue can't begin again. **Resync** doesn't move it to its first light, so use **Adjust by eye**, or start it by a submaster or channels.
+- An effect that starts by itself waits for a first beat. With more than four beats for a cycle it starts at once and catches up.
 - Eos ignores the decimals of a tempo, so for 31.5 BPM the tool sends 31 and 32 in turn.
 - A BPM target for the same effect is not sent while Effect Sync follows the beat.
 - The effects stop following when you switch the output off, lose the connection or click **Stop Sync**. They keep running at the console.

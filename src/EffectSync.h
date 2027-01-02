@@ -116,6 +116,9 @@ public:
 	double getBeats() const { return getBeats(m_clock()) - m_shift; }
 	// moves the effect to the beat: small differences are corrected smoothly, for others it is restarted
 	void start();
+	// begins the cycle of the effect again, to be called after markFirstBeat(). It doesn't matter where the effect seems
+	// to be, because the user sees that it is wrong. An effect that can't be restarted is only moved, like with start().
+	void restart();
 
 	// replaces the clock and the function that waits (in seconds), for the tests
 	void setClock(const std::function<double()>& clock, const std::function<void(double)>& wait)

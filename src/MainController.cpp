@@ -370,7 +370,7 @@ void MainController::resync()
         if (!m_effectSync.isActive()) m_effectSync.start();
     } else {
         m_effectSync.markFirstBeat();
-        m_effectSync.start();
+        m_effectSync.restart();
     }
 }
 
@@ -380,7 +380,8 @@ void MainController::tapFromConsole()
     if (pause >= 0 && pause < 100) return;  // the same press, nobody is that fast
     m_consoleTaps.start();
     const int delay = m_effectSync.getTapDelay();
-    if (pause < 0 || pause >= 60000 / BpmConstants::MIN_BPM) {
+    const bool isFirst = pause < 0 || pause >= 60000 / BpmConstants::MIN_BPM;
+    if (isFirst) {
         // a single press doesn't change the tempo, so Auto BPM stays on:
         m_bpmTap.triggerBeat();
         m_effectSync.markFirstBeat(delay);
@@ -391,7 +392,8 @@ void MainController::tapFromConsole()
         });
         m_effectSync.markNextTap(delay);
     }
-    if (getOscEnabled() && !getBPMMute()) m_effectSync.start();
+    // (further taps only adjust the effects, they would begin again with each tap otherwise)
+    if (getOscEnabled() && !getBPMMute()) isFirst ? m_effectSync.restart() : m_effectSync.start();
     emit consoleTapped();
 }
 

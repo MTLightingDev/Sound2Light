@@ -85,6 +85,7 @@ struct Setup
 		sync.setOnMessage("/on");
 	}
 	void press() { firstBeat = console.now; sync.markFirstBeat(); sync.start(); }
+	void resync() { firstBeat = console.now; sync.markFirstBeat(); sync.restart(); }
 	void run(double seconds, double step = 0.01)
 	{
 		for (double end = console.now + seconds; console.now < end;) { console.advance(step); sync.update(); }
@@ -240,6 +241,36 @@ private slots:
 		QCOMPARE(s.console.log.filter("sub").size(), 4);
 		QVERIFY2(qAbs(s.lateness(8)) <= 45, qPrintable(QString::number(s.lateness(8))));
 	}
+	// Resync has to begin the cycle again, also if the effect seems to be on the beat already: only the lights show where
+	// it really is, and somebody else may have started it again at the console
+	void resyncRestarts_data()
+	{
+		QTest::addColumn<QString>("speed");
+		QTest::addColumn<double>("beats");
+		QTest::addColumn<double>("away");  // in cycles
+		for (const char* speed : {"1/1", "1/2", "1/4", "1/8", "1/16"}) {
+			for (double away : {0.0, 0.25, 0.5}) {
+				QTest::addRow("%s, %g away", speed, away) << speed << QString(speed).mid(2).toDouble() << away;
+			}
+		}
+	}
+	void resyncRestarts()
+	{
+		QFETCH(QString, speed); QFETCH(double, beats); QFETCH(double, away);
+		Setup s(speed);
+		s.press();
+		s.run(s.firstBeat + 32 * 0.5 - s.console.now);  // the first beat of a cycle, in all of them
+		s.console.position += away;
+		s.console.log.clear();
+		s.resync();
+		s.run(0.6);  // at the latest on the next beat
+		QCOMPARE(s.console.log.filter("sub"), QStringList({"/eos/user/0/sub/9=0", "/eos/user/0/sub/9=1"}));
+		QVERIFY(s.console.running);
+		QVERIFY2(s.console.position < 1.7 / beats, qPrintable(QString::number(s.console.position)));  // the first light
+		s.run(4);
+		QVERIFY2(qAbs(s.lateness(beats)) <= 45, qPrintable(QString::number(s.lateness(beats))));
+		QCOMPARE(s.console.log.filter("sub").size(), 2);  // only once
+	}
 	void speedList()
 	{
 		const QStringList speeds = EffectSync::getSpeeds();
@@ -258,7 +289,7 @@ private slots:
 		QVERIFY(s.console.log.last().endsWith("Effect 916 BPM 030 #"));
 	}
 
-	// a second press corrects a small difference without a restart
+	// a small difference is corrected without a restart, if nobody has pressed Resync
 	void nudge()
 	{
 		Setup s;
@@ -271,6 +302,50 @@ private slots:
 		s.run(2);
 		QVERIFY(s.console.log.filter("sub").isEmpty());
 		QVERIFY2(qAbs(s.lateness(1)) <= 20, qPrintable(QString::number(s.lateness(1))));
+	}
+	// an effect in a cue can't begin again, Resync must not stop it
+	void resyncInCue()
+	{
+		Setup s("1/4", "none");
+		s.console.running = true;
+		s.resync();
+		s.run(2);
+		s.resync();
+		s.run(2);
+		QVERIFY(s.console.running);
+		QVERIFY(s.console.log.filter("sub").isEmpty());
+		QVERIFY(s.sync.isActive());
+	}
+	// with the beat of the music, all effects begin again on the beat that is closest to the press
+	void resyncWithMusic_data()
+	{
+		QTest::addColumn<double>("pressed");  // in s, after the beat
+		QTest::newRow("early") << -0.1;
+		QTest::newRow("exact") << 0.0;
+		QTest::newRow("late") << 0.1;
+	}
+	void resyncWithMusic()
+	{
+		QFETCH(double, pressed);
+		Music m;
+		m.tempo = m.bpm;
+		m.run(8);
+		const double beat = 60 / m.bpm;
+		for (int i = 0; i < 4; ++i) {  // on each beat of a bar
+			const double first = m.start + (std::ceil((m.console.now + 1 - m.start) / beat / 4) * 4 + i) * beat;
+			m.run(first + pressed - m.console.now);
+			m.log.clear();
+			m.sync.markFirstBeat();
+			m.sync.restart();
+			m.run(beat);
+			for (const char* sub : {"8", "9"}) {
+				const QString path = QString("/eos/user/0/sub/") + sub;
+				QCOMPARE(m.log.filter(path), QStringList({path + "=0", path + "=1"}));
+			}
+			QVERIFY2(m.console.position < 0.3, qPrintable(QString::number(m.console.position)));  // the first light
+			m.run(5);
+			QVERIFY2(qAbs(m.lateness(first, false)) < 45, qPrintable(QString::number(m.lateness(first, false))));
+		}
 	}
 	// a large one restarts it
 	void restartsIfFarAway()

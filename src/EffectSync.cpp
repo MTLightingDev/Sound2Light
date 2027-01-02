@@ -287,6 +287,19 @@ void EffectSync::start()
 	update();
 }
 
+void EffectSync::restart()
+{
+	if (m_restart == "none") { start(); return; }
+	advance();
+	if (!isReady() || m_tempo <= 0 || m_muted) return;
+	const double earliest = getBeats(m_time + PAUSE + m_leadTime / 1000.0), cycle = getBeatsPerCycle();
+	// Cycles of up to a beat start exactly on the next one. Longer ones don't wait for their next cycle, which may be some
+	// bars away: they start at once and catch up, or on the first beat if the press was a little early.
+	m_startBeat = cycle <= 1 + 1e-6 ? std::ceil(earliest - 1e-6) : qMax(0.0, earliest);
+	setRunning(Waiting);
+	update();
+}
+
 void EffectSync::shift(double beats)
 {
 	update();
