@@ -60,6 +60,7 @@ Everything is driven by timers and signals in the Qt event loop, with no worker 
 | `PlotItem` | Draws the spectrum and the waveform with the graphics card |
 | `OSCNetworkManager` | UDP and TCP sockets, framing, reconnecting |
 | `MessageLog` | Recorded messages, and the filtered list for the OSC Monitor |
+| `AboutInfo` | The version, build and license texts for the About and Licenses windows |
 | `OSCParser` | ETC's low-level OSC packet reader and writer |
 | `OSCMessage` | A received message as Qt types |
 | `OSCMapping` | Maps `/s2l/...` commands to actions and sends feedback |
@@ -145,6 +146,8 @@ A change of a setting in `LIVE_KEYS` is written to all states, so undo leaves it
 `MessageLog` keeps every message and, in a second list, one entry for all level messages to the same address. With only one list, a level trigger would push everything else out within seconds. The code that sends a message says where it comes from with a `MessageLog::Origin`, which is valid until the end of its scope. The model is updated ten times per second and only while the monitor is open.
 
 `OscMessageDialog.qml` is a tool window that belongs to the main window, so it stays in front without blocking it. `openDialog()` calls its `request()` function if it is already open. The form of each console type doesn't know if it was edited, so the window compares `getMessages()` with the result it had after loading. Everything that `getMessages()` returns must therefore depend on the controls of the form only.
+
+`LicensesDialog.qml` shows the files in `packaging/licenses` and `packaging/macos/licenses`, which are also part of every package. To add a library, add its notice there, and its license text also to `src/licenses.qrc` or `src/licenses-macos.qrc`. About only shows the copyright of Sound2Light itself.
 
 Dialogs are loaded by `MainController::openDialog()`, which shows an error message if a file or QML module is missing. On macOS, dialogs with drop-down lists must not be modal, because native menus are disabled while a modal window is open. Reusable controls are in `qml/style/`. All web addresses are in `qml/links.js`. QML reaches the C++ side through the global objects `controller`, `bassController`, `loMidController`, `hiMidController`, `highController`, `envelopeController` and `silenceController`.
 

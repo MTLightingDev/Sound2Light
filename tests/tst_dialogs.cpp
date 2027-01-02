@@ -1584,7 +1584,7 @@ private slots:
 		c().initBeforeQmlIsLoaded();
 		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
 		c().setOscIpAddress("127.0.0.4");
-		for (const char* name : {"EffectSyncDialog", "TapButtonDialog", "SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog",
+		for (const char* name : {"EffectSyncDialog", "TapButtonDialog", "SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog", "LicensesDialog",
 				"PresetsDialog", "BPMOscMessageDialog", "OscMessageDialog", "GetStartedDialog"}) {
 			QPointer<QObject> dialog = QByteArray(name) == "OscMessageDialog"
 					? open(name, "trigger", triggerColumn(*m_app->engine, "Bass")) : open(name);
@@ -1676,8 +1676,8 @@ private slots:
 		QObject* dialog = TestAccess::dialogs(c()).value("qrc:/qml/AboutDialog.qml");
 		QVERIFY(dialog);
 		// the window has no size without a screen:
-		contentItem(dialog)->window()->resize(600, 540);
-		contentItem(dialog)->setSize(QSizeF(600, 540));
+		contentItem(dialog)->window()->resize(600, 520);
+		contentItem(dialog)->setSize(QSizeF(600, 520));
 		QTest::qWait(100);
 		for (const char* text : {"www.Sound2Light.app", "GitHub Repository"}) {
 			QQuickItem* link = findByType(dialog, "LinkText", text);
@@ -1690,9 +1690,52 @@ private slots:
 		// nothing is cut off:
 		QQuickItem* text = findItem(contentItem(dialog), [](QQuickItem* i) { return i->property("text").toString().startsWith("Turns live audio"); });
 		QVERIFY(text);
-		for (const char* owner : {"Electronic Theatre Controls", "Proactive LLC", "The Qt Company"}) QVERIFY(text->property("text").toString().contains(owner));
+		for (const char* owner : {"Electronic Theatre Controls", "Proactive LLC"}) QVERIFY(text->property("text").toString().contains(owner));
+		QVERIFY(!text->property("text").toString().contains("The Qt Company"));  // in the Licenses window
 		QVERIFY2(text->property("contentHeight").toDouble() <= text->height(),
 				 qPrintable(QString("%1 > %2").arg(text->property("contentHeight").toDouble()).arg(text->height())));
+	}
+
+	// About shows a release without its build, and opens the licenses of the others in a window of their own
+	void aboutAndLicenses()
+	{
+		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
+		auto buildLines = [&](const QString& channel) {
+			c().setBuildInfo({"1.0.5", channel, "20270101142233", "3f9a1c2"});
+			QObject* dialog = open("AboutDialog");
+			QQuickItem* version = findByType(dialog, "GreyText", channel == "release" ? "Version 1.0.5" : "Version 1.0.5 beta 2");
+			QQuickItem* lines = findItem(contentItem(dialog), [](QQuickItem* i) { return i->objectName() == "buildLines"; });
+			const QString result = !version ? QString("no version") : lines->isVisible() ? lines->property("text").toString() : QString();
+			c().dialogIsClosed(dialog);
+			return result;
+		};
+		QCOMPARE(buildLines("release"), QString());
+		QVERIFY(buildLines("beta.2").contains("\nBuild 20270101142233 "));
+
+		auto licenses = [&] {
+			QTest::qWait(100);
+			QObject* dialog = TestAccess::dialogs(c()).value("qrc:/qml/LicensesDialog.qml");
+			QQuickItem* text = findItem(contentItem(dialog), [](QQuickItem* i) { return i->objectName() == "licenseText"; });
+			if (!text) return QStringList();
+			QVariant plain;
+			QMetaObject::invokeMethod(text, "getText", Q_RETURN_ARG(QVariant, plain), Q_ARG(QVariant, 0), Q_ARG(QVariant, text->property("length")));
+			return QStringList({dialog->property("title").toString(), plain.toString()});
+		};
+		QQuickItem* button = findByType(open("AboutDialog"), "DarkButton", "View Third-Party && Open Source Licenses");
+		QVERIFY(button);
+		QMetaObject::invokeMethod(button, "clicked");
+		const QStringList others = licenses();
+		QCOMPARE(others.value(0), QString("Third-Party & Open Source Licenses"));
+		QVERIFY(others.value(1).startsWith("Sound2Light includes the software below.") && others.value(1).contains("The Qt Company"));
+
+		// the Help menu has both, one after the other:
+		QObject* item = menuItem(qobject_cast<QQuickWindow*>(m_app->engine->rootObjects().value(0)), "Licenses...");
+		QVERIFY(item);
+		QMetaObject::invokeMethod(item, "trigger");
+		const QString all = licenses().value(1);
+		QVERIFY(all.startsWith("Sound2Light license") && all.contains("Permission is hereby granted"));
+		QVERIFY(all.indexOf("Electronic Theatre Controls") < all.indexOf("Third-party and open source licenses"));
+		QVERIFY(all.indexOf("Third-party and open source licenses") < all.indexOf("The Qt Company"));
 	}
 
 	// the settings show what is used, and open the dialogs to change it
@@ -1893,7 +1936,7 @@ private slots:
 	void openWithoutError_data()
 	{
 		QTest::addColumn<QString>("name");
-		for (const char* name : {"EffectSyncDialog", "TapButtonDialog", "SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog", "PresetsDialog",
+		for (const char* name : {"EffectSyncDialog", "TapButtonDialog", "SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog", "LicensesDialog", "PresetsDialog",
 				"BPMOscMessageDialog", "OscMessageDialog", "GetStartedDialog"}) QTest::newRow(name) << name;
 	}
 

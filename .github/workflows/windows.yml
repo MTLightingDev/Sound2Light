@@ -48,6 +48,9 @@ jobs:
     # windows-latest has Visual Studio 2026, which can't compile the headers of Qt 5.15.2
     runs-on: windows-2022
     timeout-minutes: 45
+    env:
+      # The package made after merging a release goes to the Store. See "Build numbers" in doc/building.md.
+      APP_BUILD_CHANNEL: ${{ github.event_name == 'push' && 'release' || 'dev' }}
     steps:
       # Actions are pinned to a commit, because a tag can be changed later.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -77,6 +80,14 @@ jobs:
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
           $env:VCINSTALLDIR = "$vs\VC\"
           cmake --build build --config Release --target package_store
+
+      - name: Check the build number
+        shell: bash
+        run: |
+          full=$(sed -n 's/.*APP_FULL_VERSION "\(.*\)".*/\1/p' build/build-stamp/Sound2Light/BuildStamp.h)
+          [ -n "$full" ] && grep -qaF "$full" build/package/store/Sound2Light.exe || { echo "::error::The package doesn't have the build number $full"; exit 1; }
+          if [ "$APP_BUILD_CHANNEL" = release ] && [[ "$full" == *-* ]]; then echo "::error::$full isn't a release build"; exit 1; fi
+          echo "Build: \`$full\`" >> "$GITHUB_STEP_SUMMARY"
 
       # Users get the app from the Microsoft Store, which signs it. So only the unsigned package for
       # submitting it to the Store is kept, and no ZIP file that Windows would warn about.

@@ -1,18 +1,36 @@
-The macOS version also contains these libraries, which Qt uses. They are unmodified builds from Homebrew
-(https://formulae.brew.sh), where each formula names the source code it was built from.
+The macOS version also contains these libraries, which Qt uses. They are unmodified builds from Homebrew (https://formulae.brew.sh), where each formula names the source code it was built from. The libraries with an LGPL license are separate files in Contents/Frameworks, which you may replace with your own build.
 
-FreeType (libfreetype)       FreeType License, FreeType.txt
-                             Portions of this software are copyright (C) The FreeType Project (www.freetype.org).
-GLib (libglib, libgthread)   GNU LGPL, version 2.1 or later, LGPL-2.1.txt
-gettext (libintl)            GNU LGPL, version 2.1 or later, LGPL-2.1.txt
-libjpeg-turbo (libjpeg)      libjpeg-turbo.txt
-                             This software is based in part on the work of the Independent JPEG Group.
-libtiff                      libtiff.txt
-libpng                       libpng.txt
-libwebp                      libwebp.txt
-md4c                         md4c.txt
-PCRE2                        PCRE2.txt
-XZ Utils (liblzma)           xz.txt, 0BSD.txt
-Zstandard (libzstd)          zstd.txt
+FreeType (libfreetype)
+  FreeType License, the text is in FreeType.txt.
+  Portions of this software are copyright (C) The FreeType Project (www.freetype.org).
 
-The libraries with an LGPL license are separate files in Contents/Frameworks, which you may replace with your own build.
+GLib (libglib, libgthread)
+  GNU LGPL, version 2.1 or later, the text is in LGPL-2.1.txt.
+
+gettext (libintl)
+  GNU LGPL, version 2.1 or later, the text is in LGPL-2.1.txt.
+
+libjpeg-turbo (libjpeg)
+  The license texts are in libjpeg-turbo.txt.
+  This software is based in part on the work of the Independent JPEG Group.
+
+libtiff
+  The license text is in libtiff.txt.
+
+libpng
+  The license text is in libpng.txt.
+
+libwebp
+  The license text is in libwebp.txt.
+
+md4c
+  The license text is in md4c.txt.
+
+PCRE2
+  The license texts are in PCRE2.txt.
+
+XZ Utils (liblzma)
+  The license texts are in xz.txt and 0BSD.txt.
+
+Zstandard (libzstd)
+  The license text is in zstd.txt.

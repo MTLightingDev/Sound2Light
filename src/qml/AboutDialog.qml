@@ -33,7 +33,7 @@ Dialog {
 
 	contentItem: Item {
 		implicitWidth: 600
-		implicitHeight: 540
+		implicitHeight: 520
 
 		DarkBlueStripedBackground {}
 		EscapeToClose { target: dialog }
@@ -45,7 +45,7 @@ Dialog {
 
 			Row {
 				width: parent.width
-				height: parent.height - 30*2 - 40
+				height: parent.height - 30 - 2*40
 
 				// ------------------------ Left Area with Text --------------------
 				Column {
@@ -61,29 +61,29 @@ Dialog {
 					}
 					GreyText {
 						width: parent.width
-						height: 30
-						font.pointSize: 10
-						text: "Version: " + controller.getVersionString()
+						height: 20
+						text: controller.getVersionLine()
 					}
 					GreyText {
+						objectName: "buildLines"
+						width: parent.width
+						height: 40
+						visible: text !== ""  // a release only shows its version
+						text: controller.getBuildLines()
+					}
+					Item { width: 1; height: 10 }
+					GreyText {
 						width: parent.width - 20
-						height: parent.height - 70
-						font.pointSize: 10
+						height: parent.height - 110
 						fontSizeMode: Text.Fit  // the text is longer with some fonts
 						minimumPointSize: 6
 						wrapMode: Text.WordWrap
 						verticalAlignment: Text.AlignTop
-						// the LGPL requires the notice about Qt, because this window shows a copyright notice
 						text: "Turns live audio into OSC messages for lighting consoles.\n\n"
 							+ "Independently maintained continuation of the original Sound2Light by ETCLabs, "
 							+ "created by Tim Henning and Hendrik Noeller.\n\n"
-							+ "Copyright © 2016 Electronic Theatre Controls, Inc. (original software)\n"
-							+ "Copyright © 2025 Proactive LLC, Billings, Montana, USA (changes)\n"
-							+ "Developed by MTLightingDev. Available under the MIT License.\n\n"
-							+ "Unofficial software, not made or supported by ETC.\n\n"
-							+ "Uses Qt 5.15, Copyright © The Qt Company Ltd. and other contributors, "
-							+ "under the GNU LGPL version 3, FFTReal by Laurent de Soras, and EosSyncKit, Copyright © 2026 Proactive LLC. "
-							+ "The license texts are included with the app and linked below."
+							+ controller.getOwnCopyright() + "\n\n"
+							+ "Unofficial software, not made or supported by ETC."
 					}
 				}
 
@@ -125,21 +125,13 @@ Dialog {
 					url: Links.REPOSITORY
 				}
 			}
-			Row {
-				width: parent.width
-				height: 30
-				LinkText {
-					height: parent.height
-					width: parent.width / 2
-					text: "MIT License"
-					url: Links.LICENSE
-				}
-				LinkText {
-					height: parent.height
-					width: parent.width / 2
-					text: "Third-Party Licenses"
-					url: Links.THIRD_PARTY_LICENSES
-				}
+			// The LGPL requires the notice about Qt, because this window shows a copyright notice. It is in that window.
+			DarkButton {
+				height: 40
+				width: 330
+				anchors.horizontalCenter: parent.horizontalCenter
+				text: "View Third-Party && Open Source Licenses"
+				onClicked: controller.openDialog("qrc:/qml/LicensesDialog.qml", "withOwnLicense", false)
 			}
 
 			// ------------------------------ OK Button ------------------------

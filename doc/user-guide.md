@@ -46,7 +46,7 @@ For other brands than Eos, step 3 is done in the main window: click **Not assign
 
 | Area | Contents |
 |---|---|
-| Menu bar | **File**: open and save presets, Settings, Exit. **Edit**: Undo, Redo. **Tempo**: [Effect Sync](#effect-sync), [Tap Button at the Console](#tap-button-at-the-console), BPM Target. **View**: Live View, Show View. **Help**: [Get Started](#get-started), this guide, troubleshooting, reporting a problem, website, GitHub repository, About. On a Mac it is at the top of the screen. |
+| Menu bar | **File**: open and save presets, Settings, Exit. **Edit**: Undo, Redo. **Tempo**: [Effect Sync](#effect-sync), [Tap Button at the Console](#tap-button-at-the-console), BPM Target. **View**: Live View, Show View. **Help**: [Get Started](#get-started), this guide, troubleshooting, reporting a problem, website, GitHub repository, licenses, About. On a Mac it is at the top of the screen. |
 | Bar at the top | Preset, Undo and Redo, audio input, console, Monitor, view and output |
 | Top left | BPM display and controls |
 | Top centre | Waveform (optional), spectrum with the four bands. Without Live View: one field for each trigger. |

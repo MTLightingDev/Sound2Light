@@ -171,8 +171,8 @@ bool DiagnosticLog::install(const QString& appVersion)
 			return false;
 		}
 		s.installed = true;
+		writeLine(s, "INFO ", QString("Started %1 on %2").arg(appVersion, QSysInfo::prettyProductName()));
 		if (s.lastRunCrashed) writeLine(s, "WARN ", "The previous run did not close normally");
-		writeLine(s, "INFO ", QString("Started version %1 on %2").arg(appVersion, QSysInfo::prettyProductName()));
 	}
 	s.previousHandler = qInstallMessageHandler(handler);
 	qAddPostRoutine(uninstall);

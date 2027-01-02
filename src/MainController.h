@@ -21,6 +21,7 @@
 #ifndef MAINCONTROLLER_H
 #define MAINCONTROLLER_H
 
+#include "AboutInfo.h"
 #include "FFTAnalyzer.h"
 #include "BPMDetector.h"
 #include "BPMTapDetector.h"
@@ -121,6 +122,9 @@ public:
 
 	// ends editing a number when something else is clicked, because buttons don't take the focus
 	bool eventFilter(QObject* object, QEvent* event) override;
+
+	// sets what the About window shows
+	void setBuildInfo(const BuildInfo& build) { m_buildInfo = build; }
 
 signals:
 	// emitted when the input device was changed
@@ -314,8 +318,12 @@ public slots:
         if (changed) emit presetChanged();
     }
 
-	// returns the current version string
-	QString getVersionString() { return VERSION_STRING; }
+	// the texts of the About and Licenses windows, see AboutInfo.h
+	QString getVersionLine() const { return AboutInfo::versionLine(m_buildInfo); }
+	QString getBuildLines() const { return AboutInfo::buildLines(m_buildInfo); }
+	QString getOwnCopyright() const { return AboutInfo::ownCopyright(); }
+	QString getOwnLicense() const { return AboutInfo::ownLicense(); }
+	QString getThirdPartyLicenses() const { return AboutInfo::thirdPartyLicenses(); }
 
     // Triggers a BPM Tap
     void triggerBeat();
@@ -568,6 +576,7 @@ protected:
 	bool						m_replacingPreset;  // true while many settings are replaced at once, these are not single changes
 	std::function<bool(const QString&)> m_moveToTrash;  // the tests replace it, to keep the Trash of the user clean
 	QHash<QString, QVariantMap>	m_savedPresets;  // settings that were saved in or loaded from a file (file name -> settings)
+	BuildInfo					m_buildInfo{VERSION_STRING, "dev", QString(), QString()};  // for the About window
 	bool						m_isFirstStart = false;  // true if there were no settings when the app was started
 	int64_t						m_levelSamples = 0;  // number of samples at the last call of getInputLevel()
 	QMap<QString, QObject*>		m_dialogs;  // list of all open dialogs (QML-filename -> GUI element instance)

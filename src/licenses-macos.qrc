@@ -1,0 +1,16 @@
+<RCC>
+    <qresource prefix="/licenses/macos">
+        <file alias="0BSD.txt">../packaging/macos/licenses/0BSD.txt</file>
+        <file alias="FreeType.txt">../packaging/macos/licenses/FreeType.txt</file>
+        <file alias="LGPL-2.1.txt">../packaging/macos/licenses/LGPL-2.1.txt</file>
+        <file alias="PCRE2.txt">../packaging/macos/licenses/PCRE2.txt</file>
+        <file alias="THIRD-PARTY-NOTICES-macOS.txt">../packaging/macos/licenses/THIRD-PARTY-NOTICES-macOS.txt</file>
+        <file alias="libjpeg-turbo.txt">../packaging/macos/licenses/libjpeg-turbo.txt</file>
+        <file alias="libpng.txt">../packaging/macos/licenses/libpng.txt</file>
+        <file alias="libtiff.txt">../packaging/macos/licenses/libtiff.txt</file>
+        <file alias="libwebp.txt">../packaging/macos/licenses/libwebp.txt</file>
+        <file alias="md4c.txt">../packaging/macos/licenses/md4c.txt</file>
+        <file alias="xz.txt">../packaging/macos/licenses/xz.txt</file>
+        <file alias="zstd.txt">../packaging/macos/licenses/zstd.txt</file>
+    </qresource>
+</RCC>

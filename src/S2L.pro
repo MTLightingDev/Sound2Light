@@ -36,6 +36,7 @@ SOURCES += main.cpp \
     SyncController.cpp \
     BeatTracker.cpp \
     MessageLog.cpp \
+    AboutInfo.cpp \
     ../third_party/EosSyncKit/src/discovery.cpp
 
 INCLUDEPATH += ../third_party/EosSyncKit/include
@@ -44,7 +45,12 @@ win32: LIBS += -lws2_32 -liphlpapi
 win32: DEFINES += NOMINMAX _WIN32_WINNT=0x0601
 
 RESOURCES += qml.qrc \
-    images.qrc
+    images.qrc \
+    licenses.qrc
+macos: RESOURCES += licenses-macos.qrc
+
+# only CMake makes build numbers
+DEFINES += NO_BUILD_NUMBER
 
 # Additional import path used to resolve QML modules in Qt Creator's code model
 QML_IMPORT_PATH =
@@ -106,6 +112,7 @@ HEADERS += \
     SyncController.h \
     BeatTracker.h \
     MessageLog.h \
+    AboutInfo.h \
     ../third_party/EosSyncKit/include/eossynckit/discovery.h \
     ../third_party/EosSyncKit/src/address_choice.h \
     ../third_party/EosSyncKit/src/slp_questions.h

@@ -79,6 +79,29 @@ On Windows, the `package_store` target also creates an MSIX package for the Micr
 - To avoid this, set `-DCODESIGN_IDENTITY=<Developer ID identity>` and `-DNOTARY_PROFILE=<notarytool profile>`. The app and the DMG are then signed and notarized. `release.sh` does this for releases.
 - If the Qt libraries need a newer macOS version than the app, so does the package. The required version is shown at the end of the packaging.
 
+## Build numbers
+
+Every build of changed code gets its own build number: the UTC time, as `YYYYMMDDhhmmss`. Building unchanged code again in the same folder keeps the number. `cmake/BuildStamp.cmake` makes it when building and writes it into the program and, on a Mac, into `Info.plist`. Never set it by hand.
+
+| | Shows |
+|---|---|
+| First line of the log at each start, and the diagnostic report | Everything: `1.0.6-beta.2+20270101142233.3f9a1c2` is the version, the channel, the build number and the commit. A release has no channel. |
+| About window | The version. Other builds than a release also show their channel, build time, build number and commit. |
+| `Info.plist` | `CFBundleVersion` is the build number, which Sparkle compares. Also `AppBuildChannel` and `AppBuildSource`. |
+| Properties of the Windows program, MSIX package | Only the version, because these fields can't hold the number |
+
+`modified` after the commit means that the build contains changes that are not committed.
+
+These environment variables are for release scripts:
+
+| Variable | Meaning |
+|---|---|
+| `APP_BUILD_CHANNEL` | `dev` (default), `alpha.1`, `beta.2` or `release`. All but `dev` refuse uncommitted changes. |
+| `APP_BUILD_NUMBER` | The number to use, instead of the current time |
+| `APP_BUILD_ALLOW_MODIFIED` | `1` to try a release build with uncommitted changes. Never for a build that others get. |
+
+`release.sh` and the Windows workflow after merging a release set the channel `release`. The Mac version is built before merging and the Windows version after it, so they have different build numbers. All other builds are `dev`, also the packages of pull requests. A build with qmake has no build number.
+
 ## The qmake project
 
 `src/S2L.pro` is the older project file. It still compiles, with a harmless warning about a missing `QCircularBuffer.h`, but CMake is the supported way to build. **Do not use qmake for a macOS app:** its bundle has no microphone permission text, which macOS requires before an app may use audio input.
@@ -99,7 +122,7 @@ A pull request with the label **`release`** publishes a new version when it is m
 2. Increase `SETTINGS_FORMAT_VERSION` only if old presets can no longer be read. Files with a lower number are rejected.
 3. Update [the changelog](s2l_changelog.md) and write the release notes in `doc/releases/<version>.md`. Mac users see them before they update.
 4. Update [the Store listing](../packaging/windows/store/listing.md): the version, **What's new in this version**, and texts and screenshots if they changed.
-5. Build the macOS release, then test the DMG in `release/<version>/`. Nothing is published yet.
+5. Commit everything, because a release is only built from committed code. Build the macOS release, then test the DMG in `release/<version>/`. Nothing is published yet.
 
    ```bash
    packaging/macos/release.sh build
@@ -173,7 +196,7 @@ The tests need no audio device or console, and no screen except on Windows, wher
 | `triggers` | On and off messages, muting, remote control |
 | `presets` | Saving, loading, resetting, unsaved changes |
 | `dialogs` | The main window and all dialogs, message templates of each console type |
-| `diagnostics` | The log and the diagnostic report, hiding addresses and the home folder |
+| `diagnostics` | The log and the diagnostic report, hiding addresses and the home folder, the texts of the About and Licenses windows |
 | `audio` | Generated tones and beats and the built-in test signals, from the audio samples to the OSC message |
 
 To add a suite, create `tests/tst_<name>.cpp` and add the name in `tests/CMakeLists.txt`.

@@ -1,0 +1,12 @@
+<RCC>
+    <qresource prefix="/licenses">
+        <file alias="LICENSE.txt">../LICENSE.txt</file>
+    </qresource>
+    <qresource prefix="/licenses/all">
+        <file alias="EosSyncKit.txt">../packaging/licenses/EosSyncKit.txt</file>
+        <file alias="GPL-3.0.txt">../packaging/licenses/GPL-3.0.txt</file>
+        <file alias="LGPL-3.0.txt">../packaging/licenses/LGPL-3.0.txt</file>
+        <file alias="Sparkle.txt">../packaging/licenses/Sparkle.txt</file>
+        <file alias="THIRD-PARTY-NOTICES.txt">../packaging/licenses/THIRD-PARTY-NOTICES.txt</file>
+    </qresource>
+</RCC>
