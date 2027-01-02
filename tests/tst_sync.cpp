@@ -85,6 +85,7 @@ struct Setup
 		sync.setOnMessage("/on");
 	}
 	void press() { firstBeat = console.now; sync.markFirstBeat(); sync.start(); }
+	void resync() { firstBeat = console.now; sync.markFirstBeat(); sync.restart(); }
 	void run(double seconds, double step = 0.01)
 	{
 		for (double end = console.now + seconds; console.now < end;) { console.advance(step); sync.update(); }
@@ -104,6 +105,49 @@ struct Setup
 	{
 		const double cycle = beatsPerCycle * 60 / tempo;
 		double difference = (console.now - firstBeat) / cycle - console.position;
+		return (difference - std::round(difference)) * cycle * 1000;
+	}
+};
+
+// two effects, the simulated console and clock, and music with the beat at every full 60 / tempo
+struct Music
+{
+	Console console;
+	double tempo = 0;  // that was detected
+	double bpm = 126, start = 100.1;  // of the music
+	bool autoBpm = true, output = true;
+	QStringList log;
+	SyncController sync{[this](const QString& p, const QString& a) { log << p + '=' + a; console.receive(p, a); },
+		{[this] { return tempo; }, [this] { return autoBpm; }, [this] { return output; }}};
+	EffectSync* effect;
+
+	Music()
+	{
+		console.now = 100;
+		sync.setClock([this] { return console.now; }, [this](double s) { console.advance(s); });
+		effect = sync.addEffect(916, "1/4");
+		effect->setSubmaster(9);
+		sync.addEffect(917, "1/1")->setSubmaster(8);
+	}
+	void run(double seconds)
+	{
+		for (double end = console.now + seconds, next = console.now; console.now < end;) {
+			console.advance(0.01);
+			for (EffectSync* e : sync.getEffects()) e->update();
+			if (console.now < next) continue;
+			next += 0.25;
+			BPMDetector::Beat beat;
+			beat.bpm = tempo > 0 ? bpm : 0;
+			beat.age = std::fmod(console.now - start, 60 / bpm);
+			beat.clarity = 8;
+			sync.addBeat(beat);
+		}
+	}
+	// how late the output of the first effect is, in ms. If any is true, each beat may be the first one.
+	double lateness(double firstBeat, bool any) const
+	{
+		const double cycle = (any ? 1 : 4) * 60 / bpm;
+		double difference = (console.now - firstBeat) / cycle - console.position * (any ? 4 : 1);
 		return (difference - std::round(difference)) * cycle * 1000;
 	}
 };
@@ -197,6 +241,36 @@ private slots:
 		QCOMPARE(s.console.log.filter("sub").size(), 4);
 		QVERIFY2(qAbs(s.lateness(8)) <= 45, qPrintable(QString::number(s.lateness(8))));
 	}
+	// Resync has to begin the cycle again, also if the effect seems to be on the beat already: only the lights show where
+	// it really is, and somebody else may have started it again at the console
+	void resyncRestarts_data()
+	{
+		QTest::addColumn<QString>("speed");
+		QTest::addColumn<double>("beats");
+		QTest::addColumn<double>("away");  // in cycles
+		for (const char* speed : {"1/1", "1/2", "1/4", "1/8", "1/16"}) {
+			for (double away : {0.0, 0.25, 0.5}) {
+				QTest::addRow("%s, %g away", speed, away) << speed << QString(speed).mid(2).toDouble() << away;
+			}
+		}
+	}
+	void resyncRestarts()
+	{
+		QFETCH(QString, speed); QFETCH(double, beats); QFETCH(double, away);
+		Setup s(speed);
+		s.press();
+		s.run(s.firstBeat + 32 * 0.5 - s.console.now);  // the first beat of a cycle, in all of them
+		s.console.position += away;
+		s.console.log.clear();
+		s.resync();
+		s.run(0.6);  // at the latest on the next beat
+		QCOMPARE(s.console.log.filter("sub"), QStringList({"/eos/user/0/sub/9=0", "/eos/user/0/sub/9=1"}));
+		QVERIFY(s.console.running);
+		QVERIFY2(s.console.position < 1.7 / beats, qPrintable(QString::number(s.console.position)));  // the first light
+		s.run(4);
+		QVERIFY2(qAbs(s.lateness(beats)) <= 45, qPrintable(QString::number(s.lateness(beats))));
+		QCOMPARE(s.console.log.filter("sub").size(), 2);  // only once
+	}
 	void speedList()
 	{
 		const QStringList speeds = EffectSync::getSpeeds();
@@ -215,7 +289,7 @@ private slots:
 		QVERIFY(s.console.log.last().endsWith("Effect 916 BPM 030 #"));
 	}
 
-	// a second press corrects a small difference without a restart
+	// a small difference is corrected without a restart, if nobody has pressed Resync
 	void nudge()
 	{
 		Setup s;
@@ -228,6 +302,50 @@ private slots:
 		s.run(2);
 		QVERIFY(s.console.log.filter("sub").isEmpty());
 		QVERIFY2(qAbs(s.lateness(1)) <= 20, qPrintable(QString::number(s.lateness(1))));
+	}
+	// an effect in a cue can't begin again, Resync must not stop it
+	void resyncInCue()
+	{
+		Setup s("1/4", "none");
+		s.console.running = true;
+		s.resync();
+		s.run(2);
+		s.resync();
+		s.run(2);
+		QVERIFY(s.console.running);
+		QVERIFY(s.console.log.filter("sub").isEmpty());
+		QVERIFY(s.sync.isActive());
+	}
+	// with the beat of the music, all effects begin again on the beat that is closest to the press
+	void resyncWithMusic_data()
+	{
+		QTest::addColumn<double>("pressed");  // in s, after the beat
+		QTest::newRow("early") << -0.1;
+		QTest::newRow("exact") << 0.0;
+		QTest::newRow("late") << 0.1;
+	}
+	void resyncWithMusic()
+	{
+		QFETCH(double, pressed);
+		Music m;
+		m.tempo = m.bpm;
+		m.run(8);
+		const double beat = 60 / m.bpm;
+		for (int i = 0; i < 4; ++i) {  // on each beat of a bar
+			const double first = m.start + (std::ceil((m.console.now + 1 - m.start) / beat / 4) * 4 + i) * beat;
+			m.run(first + pressed - m.console.now);
+			m.log.clear();
+			m.sync.markFirstBeat();
+			m.sync.restart();
+			m.run(beat);
+			for (const char* sub : {"8", "9"}) {
+				const QString path = QString("/eos/user/0/sub/") + sub;
+				QCOMPARE(m.log.filter(path), QStringList({path + "=0", path + "=1"}));
+			}
+			QVERIFY2(m.console.position < 0.3, qPrintable(QString::number(m.console.position)));  // the first light
+			m.run(5);
+			QVERIFY2(qAbs(m.lateness(first, false)) < 45, qPrintable(QString::number(m.lateness(first, false))));
+		}
 	}
 	// a large one restarts it
 	void restartsIfFarAway()
@@ -385,10 +503,13 @@ private slots:
 	void preset()
 	{
 		TestApp app;
-		EffectSync& sync = TestAccess::sync(app.c);
+		SyncController& sync = TestAccess::sync(app.c);
 		const QVariantMap defaults = sync.getState();
-		sync.setEffect(916); sync.setSpeed("1/8"); sync.setRestart("channels"); sync.setChannels("1 Thru 4"); sync.setLeadTime(40);
-		sync.setTapMacro(101); sync.setTapDelay(95);
+		QCOMPARE(sync.isAutomatic(), true);
+		EffectSync& effect = *sync.addEffect(916, "1/8");
+		effect.setRestart("channels"); effect.setChannels("1 Thru 4");
+		sync.addEffect(917, "2/1")->setSubmaster(3);
+		sync.setLeadTime(40); sync.setTapMacro(101); sync.setTapDelay(95); sync.setAutomatic(false); sync.setRenewMinutes(5);
 		const QVariantMap state = sync.getState();
 		QVERIFY(app.c.savePresetAs(app.path("a.s2l")));
 		app.c.resetPreset();
@@ -402,25 +523,40 @@ private slots:
 		settings.sync();
 		app.c.loadPreset(app.path("a.s2l"));
 		QCOMPARE(sync.getState(), defaults);
+		// or have a single effect:
+		settings.setValue("sync/effect", 5);
+		settings.setValue("sync/speed", "1/16");
+		settings.setValue("sync/submaster", 12);
+		settings.setValue("sync/leadTime", 33);
+		settings.sync();
+		app.c.loadPreset(app.path("a.s2l"));
+		QCOMPARE(sync.getCount(), 1);
+		QCOMPARE(sync.getEffects().first()->getEffect(), 5.0);
+		QCOMPARE(sync.getEffects().first()->getSpeed(), QString("1/16"));
+		QCOMPARE(sync.getEffects().first()->getSubmaster(), 12);
+		QCOMPARE(sync.getLeadTime(), 33);
 	}
 
 	void undo()
 	{
 		TestApp app;
 		connect(&app.c, &MainController::presetChanged, &app.c, &MainController::onPresetChanged);
-		EffectSync& sync = TestAccess::sync(app.c);
-		sync.setSpeed("1/8");
+		SyncController& sync = TestAccess::sync(app.c);
+		sync.addEffect(916);
+		sync.getEffects().first()->setSpeed("1/8");
 		QCOMPARE(app.c.getUndoName(), QString("Effect sync"));
+		QTest::qWait(1200);  // quick changes are a single step
+		sync.removeEffect(0);
+		QCOMPARE(sync.getCount(), 0);
 		app.c.undo();
-		QCOMPARE(sync.getSpeed(), QString("1/4"));
-		app.c.redo();
-		QCOMPARE(sync.getSpeed(), QString("1/8"));
+		QCOMPARE(sync.getCount(), 1);
+		QCOMPARE(sync.getEffects().first()->getSpeed(), QString("1/8"));
 	}
 
 	void remoteControl()
 	{
 		TestApp app;
-		EffectSync& sync = TestAccess::sync(app.c);
+		EffectSync& sync = TestAccess::newEffect(app.c);
 		sync.setEffect(916); sync.setSubmaster(9); sync.setSpeed("1/1");
 		app.c.setBPMOscCommands({"/eos/user/0/newcmd/Effect/916/BPM/<BPM1>/#", "/eos/user/0/newcmd/Effect/91/BPM/<BPM1>/#"});
 		app.c.setBPM(120);
@@ -455,7 +591,7 @@ private slots:
 	{
 		QFETCH(QString, action);
 		TestApp app;
-		EffectSync& sync = TestAccess::sync(app.c);
+		EffectSync& sync = TestAccess::newEffect(app.c);
 		sync.setEffect(916); sync.setSubmaster(9); sync.setSpeed("1/1");
 		app.c.setBPM(120);
 		app.sent("/eos/");
@@ -487,10 +623,10 @@ private slots:
 			app.c.setOscTcpPort(server.serverPort());
 			app.c.setUseTcp(true);
 			QTRY_VERIFY(app.c.isConnected());
-			EffectSync& sync = TestAccess::sync(app.c);
+			EffectSync& sync = TestAccess::newEffect(app.c);
 			sync.setEffect(916); sync.setSubmaster(9);
 			app.c.setBPM(120);
-			sync.start();
+			TestAccess::sync(app.c).start();
 			QVERIFY(sync.isActive());
 			connect(&app.c, &MainController::isConnectedChanged, [&] { ++changes; });
 		}
@@ -518,17 +654,17 @@ private slots:
 		for (double delay : {0.08, 0.2}) {
 			for (int taps : {4, 9}) {
 				Setup s(speed);
-				s.sync.setTapDelay(qRound(delay * 1000));
+				const int tapDelay = qRound(delay * 1000);
 				s.tempo = before;
 				s.sync.update();
 				s.run(delay);
 				s.firstBeat = s.console.now - delay;
-				s.sync.markFirstBeat(s.sync.getTapDelay());
+				s.sync.markFirstBeat(tapDelay);
 				s.sync.start();
 				for (int i = 1; i < taps; ++i) {
 					s.run(s.firstBeat + i * 60 / tapped + delay - s.console.now, 0.001);
 					s.tempo = tempo;
-					s.sync.markNextTap(s.sync.getTapDelay());
+					s.sync.markNextTap(tapDelay);
 					s.sync.start();
 				}
 				s.run(20);
@@ -546,7 +682,7 @@ private slots:
 		s.press();
 		s.run(3.2 + 0.08);
 		s.firstBeat = s.console.now - 0.08;
-		s.sync.markFirstBeat(s.sync.getTapDelay());
+		s.sync.markFirstBeat(80);
 		s.sync.start();
 		s.run(5);
 		QVERIFY2(qAbs(s.lateness(1)) <= 20, qPrintable(QString::number(s.lateness(1))));
@@ -555,9 +691,10 @@ private slots:
 	void consoleMacro()
 	{
 		TestApp app;
-		EffectSync& sync = TestAccess::sync(app.c);
-		QCOMPARE(sync.getTapMacro(), 0);
-		QCOMPARE(sync.getTapDelay(), 80);
+		SyncController& all = TestAccess::sync(app.c);
+		EffectSync& sync = TestAccess::newEffect(app.c);
+		QCOMPARE(all.getTapMacro(), 0);
+		QCOMPARE(all.getTapDelay(), 80);
 		QSignalSpy tapped(&app.c, &MainController::consoleTapped);
 		auto receive = [&](const QString& path, int argument = -1) {
 			TestAccess::mapping(app.c).handleMessage(OSCMessage(oscPacket(path, argument))); };
@@ -566,7 +703,7 @@ private slots:
 		QCOMPARE(tapped.count(), 0);  // none is chosen
 
 		sync.setEffect(916); sync.setSubmaster(9); sync.setSpeed("1/1");
-		sync.setTapMacro(101);
+		all.setTapMacro(101);
 		app.c.setAutoBpm(false);
 		app.c.setBPM(100);
 		receive("/eos/out/event/macro/10");
@@ -612,12 +749,164 @@ private slots:
 	void tapWithResync()
 	{
 		TestApp app;
-		EffectSync& sync = TestAccess::sync(app.c);
+		EffectSync& sync = TestAccess::newEffect(app.c);
 		sync.setEffect(916); sync.setSubmaster(9);
 		app.c.resync();
 		QVERIFY(!sync.isActive());
 		for (int i = 0; i < 3; ++i) { QTest::qWait(500); app.c.resync(); QVERIFY(sync.isActive()); }
 		QVERIFY2(qAbs(app.c.getBPM() - 120) < 8, qPrintable(QString::number(app.c.getBPM())));
+	}
+
+	// ------------------------------ Beat of the music ------------------------------
+
+	void tracker()
+	{
+		BeatTracker t;
+		double now = 50, bpm = 120, start = 0;  // a beat is at "start"
+		auto beat = [&](double lateness = 0, double clarity = 8) {
+			BPMDetector::Beat b;
+			b.bpm = bpm;
+			b.age = std::fmod(now - start, 60 / bpm) - lateness;
+			b.clarity = clarity;
+			now += 0.25;
+			return t.add(now - 0.25, b);
+		};
+		auto error = [&] { const double x = t.getBeats(now) - (now - start) * bpm / 60; return x - std::round(x); };
+		// it needs some results that fit together:
+		for (int i = 0; i < 3; ++i) QCOMPARE(int(beat()), int(BeatTracker::Nothing));
+		QVERIFY(!t.isLocked());
+		QCOMPARE(int(beat()), int(BeatTracker::Found));
+		QVERIFY(qAbs(error()) < 0.01);
+		// jitter is smoothed:
+		for (int i = 0; i < 40; ++i) QCOMPARE(int(beat(i % 2 ? 0.02 : -0.02)), int(BeatTracker::Nothing));
+		QVERIFY(qAbs(error()) < 0.02);
+		// a break and single wrong results change nothing:
+		for (int i = 0; i < 40; ++i) QCOMPARE(int(beat(0.25, 1)), int(BeatTracker::Nothing));
+		for (int i = 0; i < 5; ++i) QCOMPARE(int(beat(0.25)), int(BeatTracker::Nothing));
+		QVERIFY(qAbs(error()) < 0.02);
+		// another song:
+		bpm = 97; start = 0.3;
+		int count = 0;
+		while (beat() != BeatTracker::Moved) QVERIFY(++count < 12);
+		QVERIFY(qAbs(error()) < 0.01);
+		// after a press between the beats it stays there:
+		t.moveByHalf();
+		for (int i = 0; i < 40; ++i) QCOMPARE(int(beat()), int(BeatTracker::Nothing));
+		QVERIFY(qAbs(qAbs(error()) - 0.5) < 0.01);
+	}
+
+	void automatic()
+	{
+		Music m;
+		m.run(3);
+		QVERIFY(!m.sync.isActive());
+		QVERIFY(m.sync.getStatus().contains("tempo"));
+		QVERIFY(m.log.isEmpty());
+
+		// nobody has to press anything:
+		m.tempo = 126.4;
+		m.run(4);
+		QCOMPARE(m.sync.getActiveEffects(), QList<double>({916, 917}));
+		QVERIFY(m.log.contains("/eos/user/0/sub/8=1") && m.log.contains("/eos/user/0/sub/9=1"));
+		QCOMPARE(m.sync.getStatus(), QString("On the beat of the music"));
+		m.run(4);
+		QVERIFY2(qAbs(m.lateness(m.start, true)) < 30, qPrintable(QString::number(m.lateness(m.start, true))));
+
+		// a press chooses the first beat, and doesn't have to be exact:
+		const double beat = 60 / m.bpm;
+		const double first = m.start + std::ceil((m.console.now + 1 - m.start) / beat) * beat;
+		m.run(first + 0.07 - m.console.now);
+		m.sync.markFirstBeat();
+		m.sync.start();
+		m.run(8);
+		QVERIFY2(qAbs(m.lateness(first, false)) < 30, qPrintable(QString::number(m.lateness(first, false))));
+
+		// between two beats, it moves all of them:
+		const double off = first + 40.5 * beat;
+		m.run(off - m.console.now);
+		m.sync.markFirstBeat();
+		m.sync.start();
+		m.run(10);
+		QVERIFY2(qAbs(m.lateness(off, false)) < 30, qPrintable(QString::number(m.lateness(off, false))));
+
+		// another song:
+		m.bpm = 98; m.tempo = 98; m.start = m.console.now + 0.2;
+		m.run(12);
+		QVERIFY2(qAbs(m.lateness(m.start, true)) < 30, qPrintable(QString::number(m.lateness(m.start, true))));
+	}
+
+	void automaticStops()
+	{
+		Music m;
+		m.tempo = m.bpm;
+		m.run(4);
+		QVERIFY(m.sync.isActive());
+		// after the output was off, it starts again:
+		m.sync.stop();
+		m.output = false;
+		m.run(2);
+		QVERIFY(!m.sync.isActive());
+		m.output = true;
+		m.run(1);
+		QVERIFY(m.sync.isActive());
+		// but not after Stop, until the next press:
+		m.sync.hold();
+		m.run(3);
+		QVERIFY(!m.sync.isActive());
+		QVERIFY(m.sync.getStatus().contains("Stopped"));
+		m.sync.markFirstBeat(); m.sync.start();
+		m.run(3);
+		QVERIFY(m.sync.isActive());
+		// a new effect joins by itself, but only if it is complete:
+		EffectSync* effect = m.sync.addEffect(918);
+		m.run(1);
+		QVERIFY(!effect->isActive());
+		QCOMPARE(effect->getStatus(), QString("Not set up"));
+		effect->setSubmaster(7);
+		m.run(1);
+		QVERIFY(effect->isActive());
+		// without the automatic nothing starts:
+		m.sync.stop();
+		m.sync.setAutomatic(false);
+		m.run(4);
+		QVERIFY(!m.sync.isActive());
+		QCOMPARE(m.sync.getStatus(), QString("Press Resync on the first beat"));
+	}
+
+	// the restart against the drift comes at the beginning of a cycle, and only then
+	void renew()
+	{
+		Setup s("1/4");
+		s.sync.setRenewTime(60);
+		s.press();
+		s.run(59);
+		const QString off = "/eos/user/0/sub/9=0", on = "/eos/user/0/sub/9=1";
+		QCOMPARE(s.console.log.count(on), 1);
+		s.run(7);
+		QCOMPARE(s.console.log.count(off), 2);
+		QCOMPARE(s.console.log.count(on), 2);
+		QVERIFY2(qAbs(s.lateness(4)) <= 20, qPrintable(QString::number(s.lateness(4))));
+		s.run(50);
+		QCOMPARE(s.console.log.count(on), 2);
+		s.sync.setRenewTime(0);
+		s.run(100);
+		QCOMPARE(s.console.log.count(on), 2);
+	}
+
+	void addFromTempoMessages()
+	{
+		TestApp app;
+		SyncController& sync = TestAccess::sync(app.c);
+		sync.addEffect(902);
+		const QStringList messages{"/eos/user/0/newcmd/Effect/901/BPM/<BPM1-4>/#", "/eos/user/0/newcmd/Effect/902/BPM/<BPM1>/#",
+			"/eos/user/0/newcmd/Effect/903/BPM/<BPM2>/#", "/eos/user/0/newcmd/Effect/904/BPM/<BPM32>/#", "/effects/bpm/5=<BPM1>"};
+		QCOMPARE(sync.addFromMessages(messages, true), 2);
+		QCOMPARE(sync.getCount(), 1);
+		QCOMPARE(sync.addFromMessages(messages), 2);
+		QCOMPARE(sync.getEffects()[1]->getEffect(), 901.0);
+		QCOMPARE(sync.getEffects()[1]->getSpeed(), QString("1/4"));
+		QCOMPARE(sync.getEffects()[2]->getSpeed(), QString("2/1"));
+		QCOMPARE(sync.addFromMessages(messages), 0);
 	}
 };
 

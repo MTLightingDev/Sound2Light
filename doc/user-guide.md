@@ -46,7 +46,7 @@ For other brands than Eos, step 3 is done in the main window: click **Not assign
 
 | Area | Contents |
 |---|---|
-| Menu bar | **File**: open and save presets, Settings, Exit. **Edit**: Undo, Redo. **View**: Live View, Show View. **Help**: [Get Started](#get-started), this guide, troubleshooting, reporting a problem, website, GitHub repository, About. On a Mac it is at the top of the screen. |
+| Menu bar | **File**: open and save presets, Settings, Exit. **Edit**: Undo, Redo. **Tempo**: [Effect Sync](#effect-sync), [Tap Button at the Console](#tap-button-at-the-console), BPM Target. **View**: Live View, Show View. **Help**: [Get Started](#get-started), this guide, troubleshooting, reporting a problem, website, GitHub repository, About. On a Mac it is at the top of the screen. |
 | Bar at the top | Preset, Undo and Redo, audio input, console, Monitor, view and output |
 | Top left | BPM display and controls |
 | Top centre | Waveform (optional), spectrum with the four bands. Without Live View: one field for each trigger. |
@@ -342,46 +342,71 @@ The button below BPM Target mutes the tempo output.
 
 ### Effect Sync
 
-BPM Target sends only the speed, so an effect can run at the right speed and still be off the beat. **Effect Sync** keeps one effect of an Eos console on the beat as well. Click the pencil beside **Resync** to set it up:
+BPM Target sends only the speed, so an effect can run at the right speed and still be off the beat. **Effect Sync** also keeps effects of an Eos console on the beat.
+
+With **Auto BPM**, there is nothing to press: the tool finds the beat in the music, starts the effects on it and keeps them there. **Resync** is only needed if they begin on the wrong beat of a bar.
+
+#### Set it up
+
+1. Click **Sync Effects...** below the tempo, or choose **Effect Sync** in the **Tempo** menu. Once there is an effect, this button is **Resync**, and the pencil beside it opens the window.
+2. Click **Add Effect** and enter its number. **From BPM Target** adds the effects that already get the tempo.
+3. Choose its **Effect speed**. For a chase with one light on each beat, choose the number of lights, for example **1/8** for 8 lights.
+4. Choose how it is **Started by**, and enter the submaster or the channels. The effect has to be switched off and on to begin on a beat.
+5. Tick **Auto BPM** in the main window and play music. When the line at the top says **On the beat of the music**, the effects run.
+
+These settings belong to the selected effect:
 
 | Setting | Meaning |
 |---|---|
 | Effect | Number of the effect at the console |
-| Effect speed | Part of the tempo, normally slower. At 120 BPM, **1/4** runs the effect at 30 BPM, which is one cycle for each bar in 4/4 time. For a chase, choose the number of lights: with **1/8** the effect runs at 15 BPM, and each of 8 lights gets one beat. The most common ones come first. The window shows the resulting speed. |
-| Restart with | How the effect is switched off and on to begin its cycle. **Submaster** is the most precise: record the effect to a submaster and use it only there. **Channels** takes the channels over from their cue. **Own messages** can be two cues, for example. |
-| Send earlier by | Makes up for the delay of the console, the network and the lights. 27 ms was measured for ETCnomad on the same computer. |
-| Eos tap macro | Number of an empty macro that is a [tap button at the console](#tap-button-at-the-console) |
-| Button delay | Time from pressing that button until the tool receives it. The default of 80 ms is an estimate. |
+| Effect speed | Part of the tempo, normally slower. At 120 BPM, **1/4** runs the effect at 30 BPM, which is one cycle for each bar in 4/4 time. The most common ones come first. The window shows the resulting speed. |
+| Started by | **Submaster** is the most precise: record the effect to a submaster and use it only there. **Channels** takes the channels over from their cue. **Own messages** can be two cues, for example. For an effect that runs in a cue, choose **A cue (adjusted by eye)**. |
+| Adjust by eye | **Earlier** and **Later** move the effect by 1/16 of a beat. The tool can't know where an effect in a cue is, so line it up with these two buttons. |
 
-Then click **Resync**, or press **R**, on the first beat. The effect starts again on the next first beat. With more than four beats for a cycle it starts at once and catches up. If there is no tempo yet, keep clicking in time with the music: the clicks set the tempo as well.
+These apply to all effects:
 
-From then on the tool compares the effect with the beat. If it is a little off, it runs slightly faster or slower for a moment, without a visible jump. Eos ignores the decimals of a tempo, so for 31.5 BPM the tool sends 31 and 32 in turn. Click **Resync** again whenever the beat has moved. A tapped tempo also moves the effect to the taps, without changing which beat is the first.
+| Setting | Meaning |
+|---|---|
+| Sync automatically while Auto BPM is on | Finds the beat in the music. Without it, only **Resync** says where the beat is. |
+| Correct drift | Eos doesn't keep every speed exactly. In a test with ETCnomad, an effect at 31.5 BPM was about 60 ms late after 50 seconds, while 60 and 120 BPM stayed exact. So the effects are started again every 2 minutes, at the moment when their cycle begins. They are off for a few hundredths of a second then. Choose **Never restart the effects** if you can see that. Effects in a cue are not restarted. |
+| Send earlier by | Makes up for the delay of the audio input, the console, the network and the lights. 27 ms was measured from the message to the output of ETCnomad on the same computer. Increase it if all effects are late. |
 
-**Earlier** and **Later** move the effect by 1/16 of a beat, to adjust it by eye. If the effect runs in a cue, choose **Nothing (runs in a cue)**: the tool can't know where such an effect is, so line it up with these two buttons.
+#### With Auto BPM
 
-Good to know:
+- **The beat** is known a few seconds after the tempo. The effects start then, and again by themselves after another song, after the output was off or after the connection was lost.
+- **During the music**, small differences are made up for by running slightly faster or slower for a moment, without a visible jump. In a break without a beat, the effects go on at the same tempo.
+- **The first beat of a bar** can't be found by the tool. If a chase begins on the wrong beat, click **Resync** or press **R** on the first beat. You don't have to be exact, because the tool uses the beat of the music that is closest to your click. If the effects are exactly between the beats, a click on the beat moves them too.
+- **Stop Sync** stops until you click **Resync**, or switch **Auto BPM** off and on.
 
-- The tool can't find the first beat of a bar by itself, and **Auto BPM** finds only the tempo. It may drift away slowly if the detected tempo is not exact.
-- Eos doesn't keep every speed exactly. In a test with ETCnomad, an effect at 31.5 BPM was about 60 ms late after 50 seconds, while 60 and 120 BPM stayed exact. Click **Resync** on a first beat now and then.
+#### Without Auto BPM
+
+Click **Resync**, or press **R**, on the first beat of a bar. If there is no tempo yet, keep clicking in time with the music: the clicks set the tempo as well. Click again whenever the effects are off the beat. A tapped tempo also moves the effects to the taps, without changing which beat is the first.
+
+#### Good to know
+
+- **Resync** always begins the effects again, with their first light. They are off for a few hundredths of a second, start at once and catch up with the beat. Effects with a cycle of one beat or less start on the next beat.
+- An effect that runs in a cue can't begin again. **Resync** doesn't move it to its first light, so use **Adjust by eye**, or start it by a submaster or channels.
+- An effect that starts by itself waits for a first beat. With more than four beats for a cycle it starts at once and catches up.
+- Eos ignores the decimals of a tempo, so for 31.5 BPM the tool sends 31 and 32 in turn.
 - A BPM target for the same effect is not sent while Effect Sync follows the beat.
-- It stops following when you switch the output off, lose the connection or click **Stop Following**. The effect keeps running at the console.
+- The effects stop following when you switch the output off, lose the connection or click **Stop Sync**. They keep running at the console.
 
-#### Tap button at the console
+### Tap button at the console
 
-A macro of an Eos console can tap the tempo and resync the effect:
+A button at an Eos console can do the same as **Resync** and the tap field, also without any effect in Effect Sync. To set it up, choose **Tap Button at the Console** in the **Tempo** menu:
 
 1. At the console, record an empty macro with a number that is not used yet, for example 101. It needs no content, because Eos reports each macro that is fired.
-2. In the console's **Setup > System > Show Control > OSC**, switch **OSC TX** on. The tool must be connected, and **OSC Input** must be ticked in the tool.
-3. In Effect Sync, enter the number as **Eos tap macro**.
-4. Put the macro on a button, for example a direct select, and press it. The Effect Sync window shows when the last press was received.
+2. In the tool, enter the number as **Macro**.
+3. In the console's **Setup > System > Show Control > OSC**, switch **OSC TX** on. The tool must be connected, and **OSC Input** must be ticked in the tool.
+4. Put the macro on a button, for example a direct select, and press it. The window shows when the last press was received.
 
 How it works:
 
-- **One press** is a resync: this is the first beat, and the tempo stays the same. **Auto BPM** stays on.
-- **More presses** in time with the music also tap the tempo, and switch **Auto BPM** off. Begin on the first beat. After a pause of 2 seconds, the next press is a first beat again.
-- If no effect is chosen in Effect Sync, the button only taps the tempo.
+- **One press** is a resync: this is the first beat of a bar, and the tempo stays the same. **Auto BPM** stays on.
+- **Several presses** in time with the music also tap the tempo, and switch **Auto BPM** off. Begin on the first beat. After a pause of 2 seconds, the next press is a first beat again.
+- If there is no effect in Effect Sync, the button only taps the tempo.
 
-A press arrives late, because it goes through the button, the macro and the network. The tool subtracts the **Button delay** to find out when you really pressed, and sends the next start early enough to be on the beat. If the effect is late after a tap, increase the delay. If it is early, reduce it. Set **Send earlier by** first, with the **Resync** button of the tool, because it applies to every start.
+A press arrives late, because it goes through the button, the macro and the network. The tool subtracts the **Button delay** to find out when you really pressed. The default of 80 ms is an estimate. If the effects are late after a press, increase it. If they are early, reduce it. Set **Send earlier by** in Effect Sync first, because it applies to every start.
 
 ### Live View
 
@@ -441,7 +466,7 @@ The list follows new messages. Scroll up to read older ones, and it stays there.
 | Input | Action |
 |---|---|
 | Return | Tap tempo |
-| R | Resync the effect, if one is chosen in Effect Sync |
+| R | Resync the effects, if there are any in Effect Sync |
 | Escape | Close a window, or stop editing a number without applying it |
 | Ctrl/Cmd + B | Turn **Auto BPM** on or off |
 | Ctrl/Cmd + Z | Undo |

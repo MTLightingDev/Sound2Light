@@ -30,21 +30,27 @@ static const double PAUSE = 0.06;  // Eos ignores the start if it follows the st
 static const double MAX_NUDGE = 0.2;  // part of a cycle, larger differences need a restart
 static const double NUDGE_SPEED = 0.2;  // how much faster or slower the effect is while it is corrected
 static const double MAX_NUDGE_TIME = 0.4;  // in s, the same for long cycles, because the correction takes 5 times as long
+const int EffectSync::DEFAULT_LEAD_TIME = 27;  // measured from the message to the output of Eos
 static const double MAX_WAIT = 4;  // in beats, slower effects start at once and catch up
 
-EffectSync::EffectSync(const Send& send, const std::function<double()>& tempo, QObject* parent)
+EffectSync::EffectSync(const Send& send, const std::function<double()>& tempo, const std::function<double()>& clock,
+					   QObject* parent)
 	: QObject(parent)
 	, m_send(send)
 	, m_getTempo(tempo)
 	, m_usesTimer(true)
 	, m_effect(0)
 	, m_rate(1)
+	, m_leadTime(DEFAULT_LEAD_TIME)
+	, m_renewTime(0)
 	, m_state(Stopped)
 	, m_muted(false)
 	, m_time(0)
 	, m_tempo(0)
 	, m_beats(0)
 	, m_beatTime(0)
+	, m_shift(0)
+	, m_startTime(0)
 	, m_tapBeat(0)
 	, m_tapTime(0)
 	, m_startBeat(0)
@@ -57,7 +63,8 @@ EffectSync::EffectSync(const Send& send, const std::function<double()>& tempo, Q
 {
 	QElapsedTimer timer;
 	timer.start();
-	m_clock = [timer] { return timer.nsecsElapsed() / 1e9; };
+	m_clock = clock ? clock : [timer] { return timer.nsecsElapsed() / 1e9; };
+	m_time = m_beatTime = m_clock();
 	m_wait = [](double seconds) { QThread::usleep(ulong(seconds * 1e6)); };
 	m_timer.setTimerType(Qt::PreciseTimer);
 	m_timer.setInterval(UPDATE_INTERVAL);
@@ -122,14 +129,20 @@ void EffectSync::setChannels(const QString& value)
 void EffectSync::setOffMessage(const QString& value) { change(m_offMessage, value.trimmed()); }
 void EffectSync::setOnMessage(const QString& value) { change(m_onMessage, value.trimmed()); }
 void EffectSync::setLeadTime(int value) { change(m_leadTime, qBound(0, value, 500)); }
-void EffectSync::setTapMacro(int value) { change(m_tapMacro, qBound(0, value, 99999)); }
-void EffectSync::setTapDelay(int value) { change(m_tapDelay, qBound(0, value, 500)); }
+
+bool EffectSync::isReady() const
+{
+	if (m_effect <= 0) return false;
+	if (m_restart == "submaster") return m_submaster > 0;
+	if (m_restart == "channels") return !m_channels.isEmpty();
+	if (m_restart == "messages") return !m_offMessage.isEmpty() && !m_onMessage.isEmpty();
+	return true;
+}
 
 QVariantMap EffectSync::getState() const
 {
 	return {{"effect", m_effect}, {"speed", m_speed}, {"restart", m_restart}, {"submaster", m_submaster},
-			{"channels", m_channels}, {"offMessage", m_offMessage}, {"onMessage", m_onMessage}, {"leadTime", m_leadTime},
-			{"tapMacro", m_tapMacro}, {"tapDelay", m_tapDelay}};
+			{"channels", m_channels}, {"offMessage", m_offMessage}, {"onMessage", m_onMessage}};
 }
 
 void EffectSync::setState(const QVariantMap& state)
@@ -143,24 +156,6 @@ void EffectSync::setState(const QVariantMap& state)
 	setChannels(state.value("channels").toString());
 	setOffMessage(state.value("offMessage").toString());
 	setOnMessage(state.value("onMessage").toString());
-	setLeadTime(state.value("leadTime", 27).toInt());  // measured from the message to the output of Eos
-	setTapMacro(state.value("tapMacro", 0).toInt());
-	setTapDelay(state.value("tapDelay", 80).toInt());  // estimated
-}
-
-void EffectSync::restore(const QSettings& settings)
-{
-	QVariantMap state;
-	for (const QString& key : getState().keys()) {
-		if (settings.contains("sync/" + key)) state[key] = settings.value("sync/" + key);
-	}
-	setState(state);
-}
-
-void EffectSync::save(QSettings& settings) const
-{
-	const QVariantMap state = getState();
-	for (auto i = state.begin(); i != state.end(); ++i) settings.setValue("sync/" + i.key(), i.value());
 }
 
 // ------------------------------ State ------------------------------
@@ -176,6 +171,7 @@ void EffectSync::setRunning(State state)
 QString EffectSync::getStatus() const
 {
 	if (m_effect <= 0) return tr("No effect chosen");
+	if (!isReady()) return tr("Not set up");
 	if (m_state == Stopped) return tr("Not following the beat");
 	if (m_muted) return tr("Muted");
 	if (m_state != Following) return tr("Waiting for the beat");
@@ -228,7 +224,7 @@ void EffectSync::settle()
 void EffectSync::markFirstBeat(int delay)
 {
 	update();
-	m_beats = m_tapBeat = 0;
+	m_beats = m_tapBeat = m_shift = 0;
 	m_beatTime = m_tapTime = m_clock() - delay / 1000.0;
 }
 
@@ -243,6 +239,13 @@ void EffectSync::markNextTap(int delay)
 	m_tapBeat += beats > 0.75 ? std::round(beats) : std::pow(2, std::round(std::log2(beats)));
 	m_beats = m_tapBeat;
 	m_beatTime = m_tapTime = time;
+}
+
+void EffectSync::setBeats(double beats)
+{
+	advance();
+	m_beats = beats + m_shift;
+	m_beatTime = m_time;
 }
 
 void EffectSync::markBeat()
@@ -264,7 +267,7 @@ double EffectSync::getError() const
 void EffectSync::start()
 {
 	advance();  // (update() would correct the speed, although the effect may be restarted)
-	if (m_effect <= 0 || m_tempo <= 0 || m_muted) return;
+	if (!isReady() || m_tempo <= 0 || m_muted) return;
 	const bool canRestart = m_restart != "none";
 	if (m_state == Following && (!canRestart || qAbs(getError()) <= qMin(MAX_NUDGE, MAX_NUDGE_TIME * m_tempo * m_rate / 60))) {
 		m_direction = getError() > 0 ? 1 : -1;
@@ -284,6 +287,19 @@ void EffectSync::start()
 	update();
 }
 
+void EffectSync::restart()
+{
+	if (m_restart == "none") { start(); return; }
+	advance();
+	if (!isReady() || m_tempo <= 0 || m_muted) return;
+	const double earliest = getBeats(m_time + PAUSE + m_leadTime / 1000.0), cycle = getBeatsPerCycle();
+	// Cycles of up to a beat start exactly on the next one. Longer ones don't wait for their next cycle, which may be some
+	// bars away: they start at once and catch up, or on the first beat if the press was a little early.
+	m_startBeat = cycle <= 1 + 1e-6 ? std::ceil(earliest - 1e-6) : qMax(0.0, earliest);
+	setRunning(Waiting);
+	update();
+}
+
 void EffectSync::shift(double beats)
 {
 	update();
@@ -294,6 +310,7 @@ void EffectSync::shift(double beats)
 		setRunning(Following);
 	}
 	m_beats += beats;
+	m_shift += beats;
 	m_direction = beats > 0 ? 1 : -1;  // also if it is less than the usual tolerance
 	update();
 }
@@ -320,6 +337,14 @@ void EffectSync::update()
 	if (m_muted) return;
 
 	const double startTime = m_time + m_leadTime / 1000.0;
+	if (m_state == Following && m_renewTime > 0 && m_restart != "none" && !m_isFast && m_time - m_startTime >= m_renewTime) {
+		// just before the cycle begins, so that nobody sees it:
+		const double cycle = getBeatsPerCycle(), now = getBeats(startTime + PAUSE), next = std::ceil(now / cycle) * cycle;
+		if ((next - now) * 60 / m_tempo < 0.05) {
+			m_startBeat = next;
+			setRunning(Waiting);
+		}
+	}
 	if (m_state == Waiting && getBeats(startTime + PAUSE) >= m_startBeat) {
 		switchEffect(false);
 		// (at least the pause has to follow, even if this was called late)
@@ -369,7 +394,7 @@ void EffectSync::switchEffect(bool on)
 {
 	m_isOff = !on;
 	if (m_isOff) m_offTime = m_time;
-	else m_sentBpm = 0;  // it begins with the speed stored in the console
+	else { m_sentBpm = 0; m_startTime = m_time; }  // it begins with the speed stored in the console
 	if (m_restart == "submaster") {
 		if (m_submaster > 0) m_send("/eos/user/0/sub/" + QString::number(m_submaster), on ? "1" : "0");
 	} else if (m_restart == "channels") {

@@ -51,6 +51,18 @@ This page is for the version in this repository. ETC and ETCLabs do not support 
 - Dark grey number: no clear beat was found for more than 5 seconds. Tap or type the tempo.
 - The tempo is shown but the console does not follow: tick **Auto BPM**, check that **BPM Target** has an entry, and check the tempo mute. On Eos, the console language must be English.
 
+### Synchronized effects are not on the beat
+
+The line at the top of the [Effect Sync](user-guide.md#effect-sync) window says what is missing.
+
+- An effect doesn't start: the list shows **Not set up** if its number, submaster or channels are missing. The output must be on and connected.
+- **Looking for the beat** stays: the music has no clear beat, or the tempo is wrong. Choose a different **BPM Range**, or switch **Auto BPM** off and click **Resync** on the first beat.
+- The effects run, but begin on the wrong beat of a bar: click **Resync** on the first beat.
+- **Resync** corrects the speed, but the effect doesn't begin with its first light: it still runs from somewhere else, for example from a cue as well as from the submaster. It must only run from what is chosen under **Started by**. With **A cue (adjusted by eye)**, it can't begin again.
+- All effects are a little late or early: change **Send earlier by**. If this is only so after a press at the console, change the **Button delay** in **Tempo > Tap Button at the Console**.
+- A press at the console does nothing: check that **OSC Input** is ticked, that **OSC TX** is on at the console, and that the macro number is the same in the tool.
+- A chase looks wrong although it starts on the beat: choose the number of its lights as **Effect speed**.
+
 ### Remote commands are ignored
 
 - Tick **OSC Input**.

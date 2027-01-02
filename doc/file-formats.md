@@ -72,7 +72,18 @@ Presets are INI text files. A file with `formatVersion` missing or below 1 is ig
 
 ### `[sync]`
 
-Effect Sync. Presets of older versions don't have this section, the defaults are used then.
+Effect Sync and the tap button at the console. Presets of older versions don't have this section, the defaults are used then.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `automatic` | Boolean | Follow the beat of the music while Auto BPM is on (default `true`) |
+| `renewMinutes` | Integer | Restart the effects after this many minutes, 0 for never (default 2) |
+| `leadTime` | Integer | Time in ms by which everything is sent earlier (default 27) |
+| `tapMacro` | Integer | Eos macro that is a tap button, 0 if none (default) |
+| `tapDelay` | Integer | Time in ms from pressing its button until the message arrives (default 80) |
+| `count` | Integer | Number of effects, up to 20 |
+
+Each effect has these keys, beginning with its index, for example `0\effect`:
 
 | Key | Type | Meaning |
 |---|---|---|
@@ -80,9 +91,8 @@ Effect Sync. Presets of older versions don't have this section, the defaults are
 | `speed` | Text | Part of the tempo, for example `1/4` (default) for one cycle in 4 beats, or `2/1` for two cycles per beat |
 | `restart` | Text | `submaster` (default), `channels`, `messages` or `none` |
 | `submaster`, `channels`, `offMessage`, `onMessage` | Integer, text | What is used to restart the effect |
-| `leadTime` | Integer | Time in ms by which everything is sent earlier (default 27) |
-| `tapMacro` | Integer | Eos macro that taps the tempo and resyncs the effect, 0 if none (default) |
-| `tapDelay` | Integer | Time in ms from pressing its button until the message arrives (default 80) |
+
+Without `count`, the keys of a single effect are read without an index.
 
 ### Example
 

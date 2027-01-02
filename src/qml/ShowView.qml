@@ -191,7 +191,7 @@ Item {
 		ResyncButton {
 			id: resyncButton
 			objectName: "showResyncButton"
-			visible: effectSync.effect > 0
+			visible: effectSync.count > 0
 			anchors.left: tapButton.right
 			anchors.leftMargin: 10
 			width: visible ? parent.width * 0.2 : 0

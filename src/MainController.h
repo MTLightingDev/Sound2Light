@@ -31,7 +31,7 @@
 #include "ConnectionCheck.h"
 #include "OSCMapping.h"
 #include "UndoHistory.h"
-#include "EffectSync.h"
+#include "SyncController.h"
 #include "versionInfo.h"
 
 #include <QObject>
@@ -223,7 +223,7 @@ public slots:
     void updateFFT() { m_fft.calculateFFT(m_lowSoloMode); }
 
     // update function passed to the BPMDetector
-    void updateBPM() { m_bpm.detectBPM(); }
+    void updateBPM();
 
 	// ------------------- Presets --------------------------------
 
@@ -320,12 +320,12 @@ public slots:
     // Triggers a BPM Tap
     void triggerBeat();
 
-    // this moment is the first beat of the synchronized effect, it is moved there
+    // this moment is the first beat of the synchronized effects, they are moved there
     // - without a tempo, it has to be called in time with the music and taps the tempo as well
     void resync();
 
     // Called when the tap button at the console was pressed. The first press is the first beat of the synchronized
-    // effect, further ones in time with the music also tap the tempo.
+    // effects, further ones in time with the music also tap the tempo.
     void tapFromConsole();
     // Returns the number of the macro that is this button, or 0 if there is none
     int getTapMacro() const { return m_effectSync.getTapMacro(); }
@@ -580,7 +580,8 @@ protected:
     BPMDetector                 m_bpm; // BPMDetector instance
     BPMTapDetector              m_bpmTap; // BPMTapDetector instance
     bool                        m_bpmActive; // true if the bpm detection is active
-    EffectSync                  m_effectSync; // keeps an effect on the beat
+    SyncController              m_effectSync; // keeps effects on the beat
+    int                         m_beatUpdates; // calls of updateBPM() since the last search for the beat
     QElapsedTimer               m_consoleTaps; // time since the last call of tapFromConsole()
     QElapsedTimer               m_resyncTaps; // time since the last call of resync() that tapped the tempo
     QTimer                      m_bpmUpdatetimer; // Timer to trigger bpm update

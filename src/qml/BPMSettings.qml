@@ -296,6 +296,7 @@ Item {
             height: minimalModeButton.height
             ResyncButton {
                 objectName: "resyncButton"
+                compact: minimalMode
                 anchors.left: parent.left
                 anchors.leftMargin: 10
                 anchors.right: syncSettingsButton.visible ? syncSettingsButton.left : minimalModeButton.left
@@ -311,7 +312,7 @@ Item {
                 width: 25
                 height: width
                 text: ""
-                tooltip: "Choose the effect that is kept on the beat, and its speed"
+                tooltip: "Choose the effects that are kept on the beat, and their speed"
                 Accessible.name: tooltip
                 onClicked: controller.openDialog("qrc:/qml/EffectSyncDialog.qml")
                 Image {

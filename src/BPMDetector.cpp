@@ -27,6 +27,7 @@
 #include "FFTRealWrapper.h"
 #include "CircularBuffer.h"
 
+#include <cmath>
 #include <QElapsedTimer>
 #include <QColor>
 
@@ -175,6 +176,9 @@ static const int INTERVALS_TO_STORE = SECONDS_OF_INTERVALS_TO_STORE * BPM_UPDATE
 
 
 
+// time from a hit until it has the most effect on the spectral flux in s (measured with the test signals)
+static const double FLUX_DELAY = 0.023;
+
 // ------------------------------- Utility Functions for BPM Detection -------------------------------
 inline float bpmToMs(const float bpm) {
     return 60000.0 / bpm;
@@ -234,6 +238,7 @@ BPMDetector::BPMDetector(const MonoAudioBuffer &buffer, BPMOscControler *osc) :
   , m_window(NUM_BPM_FFT_SAMPLES)
   , m_onsetBuffer(FRAMES_TO_CACHE)
   , m_spectralFluxBuffer(FRAMES_TO_CACHE)
+  , m_bassFluxBuffer(FRAMES_TO_CACHE)
   , m_spectralFluxNormalized(FRAMES_TO_CACHE)
   , m_waveColors(FRAMES_TO_CACHE)
   , m_buffer(NUM_BPM_FFT_SAMPLES)
@@ -259,6 +264,7 @@ void BPMDetector::resetCache()
     m_bpm = 0.0;
     m_onsetBuffer.fill(false);
     m_spectralFluxBuffer.clear();
+    m_bassFluxBuffer.clear();
     m_waveColors.clear();
     m_lastInputBufferNumSamples = m_inputBuffer.getNumPutSamples();
 }
@@ -363,6 +369,15 @@ void BPMDetector::updateSpectralFluxes(const int fromIndex)
 
     // Store the new spectral flux value
     m_spectralFluxBuffer.push_back(flux);
+
+    // The same with the amplitudes of the low frequencies (the second half of the output has the imaginary parts)
+    float bassFlux = 0.0;
+    auto amplitude = [](const QVector<float>& spectrum, int i) {
+        return std::hypot(spectrum[i], spectrum[NUM_BPM_FFT_SAMPLES / 2 + i]); };
+    for (int i = 1; i <= frequencyToIndex(200); ++i) {
+        bassFlux += qMax(0.0f, amplitude(m_fftOutput, i) - amplitude(m_lastSpectrum, i));
+    }
+    m_bassFluxBuffer.push_back(bassFlux);
 
     // Store the spectrum for comparison in the next iteration
     m_lastSpectrum = m_fftOutput;
@@ -794,4 +809,71 @@ void BPMDetector::evaluateStrings()
         }
     }
     m_framesSinceLastBPMDetection += CALLS_TO_WAIT;
+}
+
+// --------------------------------------------------- Beats ------------------------------------------
+
+// Lays a comb with one tooth per beat over the spectral flux of the last seconds, and looks for the position and the
+// tempo at which the teeth meet the most of it. The tempo is only varied a little around the one that was detected.
+BPMDetector::Beat BPMDetector::findBeat() const
+{
+    Beat result;
+    if (m_bpm <= 0 || m_spectralFluxBuffer.count() < FRAMES_TO_CACHE || m_bassFluxBuffer.count() < FRAMES_TO_CACHE) return result;
+
+    // Loud and quiet parts should count alike, so both are divided by their average. The noise floor of an input is no beat.
+    float average = 0, bassAverage = 0;
+    for (int i = 0; i < FRAMES_TO_CACHE; ++i) { average += m_spectralFluxBuffer[i]; bassAverage += m_bassFluxBuffer[i]; }
+    average = qMax(average / FRAMES_TO_CACHE, 1.0f);
+    bassAverage = qMax(bassAverage / FRAMES_TO_CACHE, 0.2f);
+    QVector<float> flux(FRAMES_TO_CACHE);
+    for (int i = 0; i < FRAMES_TO_CACHE; ++i) {
+        // (limited, so that a single loud hit doesn't decide)
+        flux[i] = qMin(m_spectralFluxBuffer[i] / average, 6.0f) + 2 * qMin(m_bassFluxBuffer[i] / bassAverage, 6.0f);
+    }
+    // a beat is never exactly on time, so a tooth also meets what is a little beside it:
+    QVector<float> smooth(FRAMES_TO_CACHE);
+    for (int i = 0; i < FRAMES_TO_CACHE; ++i) {
+        float sum = 0, weights = 0;
+        for (int k = -3; k <= 3; ++k) {
+            if (i + k < 0 || i + k >= FRAMES_TO_CACHE) continue;
+            sum += (4 - qAbs(k)) * flux[i + k];
+            weights += 4 - qAbs(k);
+        }
+        smooth[i] = sum / weights;
+    }
+
+    const double framesPerSecond = double(SAMPLE_RATE) / NUM_BPM_SAMPLES;
+    auto score = [&](double interval, double age) {
+        float sum = 0;
+        int count = 0;
+        for (double position = FRAMES_TO_CACHE - 1 - age; position >= 0; position -= interval) {
+            const int index = int(position);
+            const float part = float(position - index);
+            sum += smooth[index] * (1 - part) + (index + 1 < FRAMES_TO_CACHE ? smooth[index + 1] * part : 0);
+            ++count;
+        }
+        return sum / count;
+    };
+    double bestScore = -1, bestInterval = 0, bestAge = 0;
+    for (int step = -10; step <= 10; ++step) {
+        const double interval = framesPerSecond * 60 / (m_bpm * (1 + step * 0.002));
+        for (double age = 0; age < interval; age += 1) {
+            const double value = score(interval, age);
+            if (value > bestScore) { bestScore = value; bestInterval = interval; bestAge = age; }
+        }
+    }
+    // the exact position is between the frames:
+    const double before = score(bestInterval, qMax(0.0, bestAge - 1)), after = score(bestInterval, bestAge + 1);
+    const double curve = before - 2 * bestScore + after;
+    if (curve < 0 && bestAge >= 1) bestAge += qBound(-0.5, 0.5 * (before - after) / curve, 0.5);
+
+    double sum = 0;
+    int count = 0;
+    for (double age = 0; age < bestInterval; age += 1) { sum += score(bestInterval, age); ++count; }
+    result.bpm = framesPerSecond * 60 / bestInterval;
+    result.clarity = sum > 0 ? bestScore * count / sum : 0;
+    // the newest frame ends this much before the newest sample, and a hit is found when it is some way into the window:
+    const int64_t frameEnd = m_lastInputBufferNumSamples - NUM_BPM_SAMPLES + NUM_BPM_FFT_SAMPLES;
+    result.age = bestAge / framesPerSecond + double(m_inputBuffer.getNumPutSamples() - frameEnd) / SAMPLE_RATE + FLUX_DELAY;
+    return result;
 }

@@ -88,6 +88,25 @@ DarkMenuBar {
 	}
 
 	Menu {
+		title: "&Tempo"
+		onAboutToShow: root.menuIsOpen = true
+		onAboutToHide: root.menuIsOpen = false
+
+		MenuItem {
+			text: "&Effect Sync..."
+			onTriggered: controller.openDialog("qrc:/qml/EffectSyncDialog.qml")
+		}
+		MenuItem {
+			text: "&Tap Button at the Console..."
+			onTriggered: controller.openDialog("qrc:/qml/TapButtonDialog.qml")
+		}
+		MenuItem {
+			text: "&BPM Target..."
+			onTriggered: controller.openDialog("qrc:/qml/BPMOscMessageDialog.qml")
+		}
+	}
+
+	Menu {
 		title: "&View"
 		onAboutToShow: root.menuIsOpen = true
 		onAboutToHide: root.menuIsOpen = false

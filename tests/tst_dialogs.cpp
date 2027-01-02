@@ -1198,47 +1198,65 @@ private slots:
 	// the effect that is kept on the beat
 	void effectSync()
 	{
-		EffectSync& sync = TestAccess::sync(c());
+		SyncController& all = TestAccess::sync(c());
 		QQuickWindow* window = openMainWindow();
 		QVERIFY(window);
 		c().setAutoBpm(false);
 		c().setBPM(120);
 
 		// without an effect, the button opens the settings instead of sending something:
+		QCOMPARE(named(window, "resyncButton")->property("text").toString(), QString("Sync Effects..."));
 		click(window, named(window, "resyncButton"));
-		QVERIFY(!sync.isActive());
+		QVERIFY(!all.isActive());
 		QObject* dialog = TestAccess::dialogs(c()).value("qrc:/qml/EffectSyncDialog.qml");
 		QVERIFY(dialog && dialog->property("visible").toBool());
 		auto item = [&](const QString& name) {
 			return findItem(contentItem(dialog), [&](QQuickItem* i) { return i->objectName() == name; }); };
-		QVERIFY(!item("dialogResyncButton")->isEnabled() && !item("syncEarlier")->isEnabled());
+		auto text = [&](const QString& name) { return item(name)->property("text").toString(); };
+		auto set = [&](const QString& name, double value) {
+			c().setPropertyWithoutChangingBindings(QVariant::fromValue(item(name)), "value", value); };
+		QVERIFY(!item("dialogResyncButton")->isEnabled() && !item("syncDetails")->isVisible());
+		QCOMPARE(text("syncStatus"), QString("Add an effect to begin"));
 
-		c().setPropertyWithoutChangingBindings(QVariant::fromValue(item("syncEffect")), "value", 916);
-		c().setPropertyWithoutChangingBindings(QVariant::fromValue(item("syncSubmaster")), "value", 9);
+		// the effects that already follow the tempo can be used:
+		QVERIFY(!item("syncImport")->isEnabled());
+		c().setBPMOscCommands({"/eos/user/0/newcmd/Effect/901/BPM/<BPM1-8>/#"});
+		QTRY_VERIFY(item("syncImport")->isEnabled());
+		QMetaObject::invokeMethod(item("syncImport"), "clicked");
+		QCOMPARE(all.getCount(), 1);
+		QCOMPARE(item("syncEffect")->property("value").toDouble(), 901.0);
+		QCOMPARE(item("syncSpeed")->property("currentText").toString(), QString("1/8 (1 cycle in 8 beats)"));
+		QCOMPARE(text("syncStatus"), QString("Finish the settings of the effect"));
+
+		QMetaObject::invokeMethod(item("syncAdd"), "clicked");
+		QCOMPARE(all.getCount(), 2);
+		EffectSync& sync = *all.getEffects()[1];  // the new one is selected
+		set("syncEffect", 916);
+		set("syncSubmaster", 9);
 		QCOMPARE(sync.getEffect(), 916.0);
 		QCOMPARE(sync.getSubmaster(), 9);
+		QCOMPARE(all.getEffects()[0]->getEffect(), 901.0);
 		QCOMPARE(sync.getSpeed(), QString("1/4"));
-		QCOMPARE(item("syncBpm")->property("text").toString(), QString("120.0 BPM, effect at 30.0 BPM\nOne beat for each of 4 lights"));
+		QCOMPARE(text("syncBpm"), QString("120.0 BPM, effect at 30.0 BPM\nOne beat for each of 4 lights"));
 		QMetaObject::invokeMethod(item("syncSpeed"), "activated", Q_ARG(int, 1));
 		QCOMPARE(sync.getSpeed(), QString("1/8"));
-		QCOMPARE(item("syncSpeed")->property("currentText").toString(), QString("1/8 (1 cycle in 8 beats)"));
-		QCOMPARE(item("syncBpm")->property("text").toString(), QString("120.0 BPM, effect at 15.0 BPM\nOne beat for each of 8 lights"));
+		QCOMPARE(text("syncBpm"), QString("120.0 BPM, effect at 15.0 BPM\nOne beat for each of 8 lights"));
 
-		// the tap button at the console:
-		c().setPropertyWithoutChangingBindings(QVariant::fromValue(item("syncTapMacro")), "value", 101);
-		c().setPropertyWithoutChangingBindings(QVariant::fromValue(item("syncTapDelay")), "value", 95);
-		QCOMPARE(sync.getTapMacro(), 101);
-		QCOMPARE(sync.getTapDelay(), 95);
-		QVERIFY(item("syncTapText")->property("text").toString().contains("Fire macro 101"));
-		emit c().consoleTapped();
-		QVERIFY(item("syncTapText")->property("text").toString().startsWith("Last press received at "));
+		// selecting another one must not change any of them:
+		const QVariantMap state = all.getState();
+		dialog->setProperty("selected", 0);
+		QCOMPARE(item("syncEffect")->property("value").toDouble(), 901.0);
+		QCOMPARE(item("syncSubmaster")->property("value").toDouble(), 0.0);
+		dialog->setProperty("selected", 1);
+		QCOMPARE(item("syncEffect")->property("value").toDouble(), 916.0);
+		QCOMPARE(all.getState(), state);
 
 		// only the fields of the chosen way are shown:
 		QVERIFY(item("syncSubmaster")->isVisible() && !item("syncChannels")->isVisible());
 		sync.setRestart("channels");
 		QVERIFY(!item("syncSubmaster")->isVisible() && item("syncChannels")->isVisible());
 		sync.setChannels("1 Thru 4");
-		QCOMPARE(item("syncChannels")->property("text").toString(), QString("1 Thru 4"));
+		QCOMPARE(text("syncChannels"), QString("1 Thru 4"));
 
 		// changes made elsewhere are shown, also after editing here:
 		sync.setEffect(5); sync.setSpeed("2/1");
@@ -1249,15 +1267,21 @@ private slots:
 		QQuickItem* last = item("syncStop");
 		QQuickItem* content = contentItem(dialog);
 		content->setSize(QSizeF(content->implicitWidth(), content->implicitHeight()));  // the window has no size without a screen
+		QVERIFY(last->mapToItem(content, QPointF(0, last->height())).y() <= content->height() - 5);
+		QQuickItem* details = item("syncLater");
 		for (const char* restart : {"none", "messages", "channels", "submaster"}) {
 			sync.setRestart(restart);
 			QTest::qWait(20);
-			QVERIFY(last->mapToItem(content, QPointF(0, last->height())).y() <= content->height());
+			QVERIFY(details->mapToItem(content, QPointF(0, details->height())).y() <= item("syncRenew")->mapToItem(content, QPointF()).y());
 		}
 
+		// by hand:
+		QCOMPARE(text("syncStatus"), QString("Press Resync on the first beat"));
+		QVERIFY(text("syncHint").startsWith("Auto BPM is off"));
+		QCOMPARE(named(window, "resyncButton")->property("text").toString(), QString("Resync"));
 		click(window, named(window, "resyncButton"));
 		QVERIFY(sync.isActive());
-		QTRY_COMPARE(item("syncStatus")->property("text").toString(), QString("Following the beat"));
+		QCOMPARE(text("syncStatus"), QString("Following the tempo"));
 		QVERIFY(named(window, "resyncButton")->property("highlighted").toBool());
 		QMetaObject::invokeMethod(item("syncStop"), "clicked");
 		QVERIFY(!sync.isActive());
@@ -1266,21 +1290,61 @@ private slots:
 		QTest::keyClick(window, Qt::Key_R);
 		QVERIFY(sync.isActive());
 		c().toggleBPMMute();
-		QCOMPARE(item("syncStatus")->property("text").toString(), QString("The tempo is muted"));
+		QCOMPARE(text("syncStatus"), QString("The tempo is muted"));
 		c().toggleBPMMute();
 		c().setOscEnabled(false);
-		QCOMPARE(item("syncStatus")->property("text").toString(), QString("The output is off"));
+		QCOMPARE(text("syncStatus"), QString("The output is off, or not connected"));
 		c().setOscEnabled(true);
+		QVERIFY(text("syncStatus").startsWith("Press Resync"));
+
+		// with Auto BPM:
+		c().setAutoBpm(true);
+		QCOMPARE(text("syncStatus"), QString("Looking for the beat..."));  // the last tempo is kept until then
+		QVERIFY(text("syncHint").startsWith("Only needed"));
+		all.setAutomatic(false);
+		QVERIFY(!item("syncAutomatic")->property("checked").toBool());
+		QVERIFY(text("syncHint").startsWith("Press it"));
+		c().setAutoBpm(false);
+
+		QMetaObject::invokeMethod(item("syncRenew"), "activated", Q_ARG(int, 0));
+		QCOMPARE(all.getRenewMinutes(), 0);
+		QMetaObject::invokeMethod(item("syncRemove"), "clicked");
+		QCOMPARE(all.getCount(), 1);
+		QCOMPARE(item("syncEffect")->property("value").toDouble(), 901.0);
 
 		// in the show view, the button is only there if an effect is chosen:
 		c().setShowView(true);
 		QTRY_VERIFY(named(window, "showResyncButton"));
 		QVERIFY(named(window, "showResyncButton")->isVisible());
-		click(window, named(window, "showResyncButton"));
-		QVERIFY(sync.isActive());
-		sync.setEffect(0);
+		all.removeEffect(0);
 		QVERIFY(!named(window, "showResyncButton")->isVisible());
 		c().setShowView(false);
+	}
+
+	void tapButton()
+	{
+		SyncController& all = TestAccess::sync(c());
+		QObject* dialog = open("TapButtonDialog");
+		QVERIFY(dialog);
+		auto item = [&](const QString& name) {
+			return findItem(contentItem(dialog), [&](QQuickItem* i) { return i->objectName() == name; }); };
+		auto text = [&] { return item("tapText")->property("text").toString(); };
+		QCOMPARE(text(), QString("Enter the number of the macro."));
+		c().setPropertyWithoutChangingBindings(QVariant::fromValue(item("tapMacro")), "value", 101);
+		c().setPropertyWithoutChangingBindings(QVariant::fromValue(item("tapDelay")), "value", 95);
+		QCOMPARE(all.getTapMacro(), 101);
+		QCOMPARE(all.getTapDelay(), 95);
+		QVERIFY(text().contains("Fire macro 101"));
+		emit c().consoleTapped();
+		QVERIFY(text().startsWith("Last press received at "));
+		c().setOscInputEnabled(false);
+		QTRY_VERIFY(text().startsWith("OSC Input is off"));
+		c().setOscInputEnabled(true);
+		QQuickItem* content = contentItem(dialog);
+		content->setSize(QSizeF(content->implicitWidth(), content->implicitHeight()));
+		QTest::qWait(20);
+		const qreal bottom = item("tapClose")->mapToItem(content, QPointF(0, item("tapClose")->height())).y();
+		QVERIFY2(bottom <= content->height() - 5, qPrintable(QString::number(bottom)));
 	}
 
 	// a muted trigger must not light up, and its button must show the state
@@ -1520,7 +1584,7 @@ private slots:
 		c().initBeforeQmlIsLoaded();
 		m_app->engine->load(QUrl("qrc:/qml/main.qml"));
 		c().setOscIpAddress("127.0.0.4");
-		for (const char* name : {"SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog",
+		for (const char* name : {"EffectSyncDialog", "TapButtonDialog", "SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog",
 				"PresetsDialog", "BPMOscMessageDialog", "OscMessageDialog", "GetStartedDialog"}) {
 			QPointer<QObject> dialog = QByteArray(name) == "OscMessageDialog"
 					? open(name, "trigger", triggerColumn(*m_app->engine, "Bass")) : open(name);
@@ -1829,7 +1893,7 @@ private slots:
 	void openWithoutError_data()
 	{
 		QTest::addColumn<QString>("name");
-		for (const char* name : {"SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog", "PresetsDialog",
+		for (const char* name : {"EffectSyncDialog", "TapButtonDialog", "SettingsDialog", "AudioInputDialog", "ConsoleDialog", "OscLogDialog", "AboutDialog", "PresetsDialog",
 				"BPMOscMessageDialog", "OscMessageDialog", "GetStartedDialog"}) QTest::newRow(name) << name;
 	}
 

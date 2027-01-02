@@ -57,6 +57,8 @@ set(SOURCES
     src/ConnectionCheck.cpp
     src/UndoHistory.cpp
     src/EffectSync.cpp
+    src/SyncController.cpp
+    src/BeatTracker.cpp
     src/MessageLog.cpp
     third_party/EosSyncKit/src/discovery.cpp
 )
@@ -113,6 +115,8 @@ set(HEADERS
     src/ConnectionCheck.h
     src/UndoHistory.h
     src/EffectSync.h
+    src/SyncController.h
+    src/BeatTracker.h
     src/MessageLog.h
     third_party/EosSyncKit/include/eossynckit/discovery.h
     third_party/EosSyncKit/src/address_choice.h

@@ -59,8 +59,8 @@ ApplicationWindow {
 
     Action {
         id: resyncAction
-        enabled: !mainMenuBar.menuIsOpen && effectSync.effect > 0
-        text: "Resync Effect"
+        enabled: !mainMenuBar.menuIsOpen && effectSync.count > 0
+        text: "Resync Effects"
         shortcut: "R"
         onTriggered: controller.resync()
     }
