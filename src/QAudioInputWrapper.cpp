@@ -59,17 +59,16 @@ QAudioInputWrapper::~QAudioInputWrapper()
 
 void QAudioInputWrapper::closeInput()
 {
-	m_testTimer.stop();
-	if (m_audioInput) {
-		m_audioInput->stop();
-	}
-	if (m_audioIODevice && m_audioIODevice->isOpen()) {
-		disconnect(m_audioIODevice, &QIODevice::readyRead, this, &QAudioInputWrapper::audioDataReady);
-		m_audioIODevice->close();
-	}
-	delete m_audioInput;
-	m_audioInput = nullptr;
-	m_audioIODevice = nullptr;
+    m_testTimer.stop();
+    if (m_audioIODevice) {
+        disconnect(m_audioIODevice, &QIODevice::readyRead, this, &QAudioInputWrapper::audioDataReady);
+        m_audioIODevice = nullptr;
+    }
+    if (m_audioInput) {
+        m_audioInput->stop();
+        delete m_audioInput;
+        m_audioInput = nullptr;
+    }
 }
 
 QStringList QAudioInputWrapper::getAvailableInputs() const
