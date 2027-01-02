@@ -23,15 +23,17 @@ import QtQuick 2.5
 
 import "style"  // import all files in style dir
 
-// ------------------ Moves the synchronized effect to the beat ------------------
+// ------------------ Moves the synchronized effects to the beat ------------------
 DarkButton {
-	text: "Resync"
-	fontPointSize: width < 60 ? 7 : 10
+	property bool compact: false  // true if there is only space for a short text
+
+	text: effectSync.count > 0 ? "Resync" : compact ? "Sync..." : "Sync Effects..."
+	fontPointSize: compact ? 7 : 10
 	highlighted: effectSync.active
-	tooltip: effectSync.effect > 0
-			 ? "Click on the first beat to move effect " + effectSync.effect + " there, or press R. " + effectSync.status + "."
-			 : "Keeps an effect of the console on the beat. Click to choose it."
-	Accessible.name: "Resync effect. " + effectSync.status
+	tooltip: effectSync.count > 0
+			 ? effectSync.status + ". Click on the first beat of a bar to begin the effects there, or press R."
+			 : "Keeps effects of the console on the beat. Click to choose them."
+	Accessible.name: effectSync.count > 0 ? "Resync effects. " + effectSync.status : "Sync effects"
 	// like a tap, it counts when the button goes down and not when it is released:
 	onPressedChanged: if (pressed) controller.resync()
 	Accessible.onPressAction: controller.resync()

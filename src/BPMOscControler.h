@@ -37,8 +37,8 @@ public:
     // Called by the bpm detector to make the controller send the new bpm to the clients
     void transmitBPM(float bpm);
 
-    // This effect gets its speed from EffectSync, so its command is skipped (0 if there is none)
-    void setSyncedEffect(double effect) { m_syncedEffect = effect; }
+    // These effects get their speed from EffectSync, so their commands are skipped
+    void setSyncedEffects(const QList<double>& effects) { m_syncedEffects = effects; }
 
     // Restores the state from e.g. a preset
     void restore(QSettings& settings);
@@ -59,7 +59,7 @@ public:
 protected:
     bool                m_bpmMute; // If the bpm osc is muted
     OSCNetworkManager&  m_osc; // The network manager to send network signals thorugh
-    double              m_syncedEffect; // The effect that is controlled by EffectSync, or 0
+    QList<double>       m_syncedEffects; // The effects that are controlled by EffectSync
     QStringList         m_oscCommands; // The osc messages to be sent on a tempo changed. Delivered as finished strings with the <BPM> (<BPM1-2>, <BPM4> etc. for fractions from 1/4 to 4) qualifier to be changed. The message is generated in the qml because thats the way tim did it with the other osc messages
 };
 

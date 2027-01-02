@@ -58,6 +58,16 @@ public:
 
     int getMinBPM() const { return m_minBPM; } // Returns the minium bpm of the range
 
+    // Where the beats are in the last seconds
+    struct Beat
+    {
+        double bpm = 0;  // more exact than getBPM(), 0 if nothing was found
+        double age = 0;  // time since the last beat in s, seen from the newest sample
+        double clarity = 0;  // how much the beats stand out, 1 if they don't
+    };
+    // Returns the beats that fit the current tempo. This is expensive, so it should only be called a few times per second.
+    Beat findBeat() const;
+
     void setTransmitBpm(bool value) { m_transmitBpm = value; }
 
     // Helper functions to display a nice GUI
@@ -94,6 +104,7 @@ protected:
     QVector<float>                      m_window; // array with window data
     QVector<bool>                       m_onsetBuffer; // a boolen buffer indicating wether there was a onset i frames ago
     Qt3DCore::QCircularBuffer<float>    m_spectralFluxBuffer; // a float buffer caching the spectral flux of the bands of the last frames
+    Qt3DCore::QCircularBuffer<float>    m_bassFluxBuffer; // the same for the low frequencies only, where the beat is the clearest
     QVector<float>                      m_spectralFluxNormalized; // a vector to copy the normalized spectral flux data into
     Qt3DCore::QCircularBuffer<QColor>   m_waveColors; // the color for each sample to give spectral information in the GUI
     QVector<float>                      m_buffer;  // buffer for prepared data (intermediate result)

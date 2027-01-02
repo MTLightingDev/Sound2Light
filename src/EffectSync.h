@@ -22,14 +22,13 @@
 #define EFFECTSYNC_H
 
 #include <QObject>
-#include <QSettings>
 #include <QStringList>
 #include <QTimer>
 #include <QVariantMap>
 
 #include <functional>
 
-// Keeps an effect of an Eos console on the beat.
+// Keeps one effect of an Eos console on the beat.
 //
 // Tested with Eos 3.3.11: the BPM of an effect are its cycles per minute, a new value changes the speed but not the
 // position, and decimals are ignored. A restarted effect begins its cycle, with the speed stored in the console.
@@ -37,7 +36,10 @@
 // So the position of the effect is known after a restart, by adding up the speeds that were sent. It is compared with
 // the beat all the time, and corrected by sending a slightly different speed for a while. This can't be seen as a jump,
 // and it also makes up for the missing decimals: 31.5 BPM are sent as 31 and 32 in turn.
-// What it can't see is that Eos is up to 0.2 % off at some speeds, so a slow drift remains until the next resync.
+// What it can't see is that Eos is up to 0.2 % off at some speeds. So the effect is restarted from time to time, at the
+// moment its cycle begins anyway.
+//
+// SyncController has one of these for each effect.
 class EffectSync : public QObject
 {
 	Q_OBJECT
@@ -52,22 +54,21 @@ class EffectSync : public QObject
 	Q_PROPERTY(QString channels READ getChannels WRITE setChannels NOTIFY settingsChanged)
 	Q_PROPERTY(QString offMessage READ getOffMessage WRITE setOffMessage NOTIFY settingsChanged)
 	Q_PROPERTY(QString onMessage READ getOnMessage WRITE setOnMessage NOTIFY settingsChanged)
-	// everything is sent this much earlier, because the console and the lights need some time (in ms)
-	Q_PROPERTY(int leadTime READ getLeadTime WRITE setLeadTime NOTIFY settingsChanged)
-
-	// a macro of this number is a tap button at the console, 0 if there is none
-	Q_PROPERTY(int tapMacro READ getTapMacro WRITE setTapMacro NOTIFY settingsChanged)
-	// time from the finger on the button at the console until the message arrives here (in ms)
-	Q_PROPERTY(int tapDelay READ getTapDelay WRITE setTapDelay NOTIFY settingsChanged)
+	// false if something is missing, then it is not started
+	Q_PROPERTY(bool ready READ isReady NOTIFY settingsChanged)
 
 	Q_PROPERTY(bool active READ isActive NOTIFY stateChanged)
 	Q_PROPERTY(QString status READ getStatus NOTIFY stateChanged)
 
 public:
+	static const int DEFAULT_LEAD_TIME;  // in ms
+
 	using Send = std::function<void(const QString& path, const QString& argument)>;
 
 	// tempo returns the current tempo, or 0 if there is none
-	EffectSync(const Send& send, const std::function<double()>& tempo, QObject* parent = nullptr);
+	// - clock returns the time in s
+	EffectSync(const Send& send, const std::function<double()>& tempo, const std::function<double()>& clock = nullptr,
+			   QObject* parent = nullptr);
 
 	double getEffect() const { return m_effect; }
 	void setEffect(double value);
@@ -83,18 +84,18 @@ public:
 	void setOffMessage(const QString& value);
 	QString getOnMessage() const { return m_onMessage; }
 	void setOnMessage(const QString& value);
+	bool isReady() const;
+
+	// these are the same for all effects, so they don't belong to the state:
+	// everything is sent this much earlier, because the console and the lights need some time (in ms)
 	int getLeadTime() const { return m_leadTime; }
 	void setLeadTime(int value);
-	int getTapMacro() const { return m_tapMacro; }
-	void setTapMacro(int value);
-	int getTapDelay() const { return m_tapDelay; }
-	void setTapDelay(int value);
+	// the effect is restarted after this time (in s, 0 = never)
+	void setRenewTime(double value) { m_renewTime = value; }
 
-	// all settings, for undo
+	// all settings
 	QVariantMap getState() const;
 	void setState(const QVariantMap& state);
-	void restore(const QSettings& settings);
-	void save(QSettings& settings) const;
 
 	// returns if the effect follows the beat, or is about to start
 	bool isActive() const { return m_state != Stopped; }
@@ -109,6 +110,10 @@ public:
 	void markNextTap(int delay);
 	// this moment is a beat, but it is not known which one
 	void markBeat();
+	// sets the number of beats since the first one, i.e. from the detected beats. The effect moves there smoothly.
+	void setBeats(double beats);
+	// the same number, without what was moved by hand
+	double getBeats() const { return getBeats(m_clock()) - m_shift; }
 	// moves the effect to the beat: small differences are corrected smoothly, for others it is restarted
 	void start();
 
@@ -177,14 +182,15 @@ private:
 	QString m_offMessage;
 	QString m_onMessage;
 	int m_leadTime;
-	int m_tapMacro;
-	int m_tapDelay;
+	double m_renewTime;
 
 	State m_state;
 	bool m_muted;
 	double m_time;  // of the last update
 	double m_tempo;  // 0 if it was never known
 	double m_beats, m_beatTime;  // number of beats at this time
+	double m_shift;  // part of m_beats that was added by hand
+	double m_startTime;  // when the effect was started the last time
 	double m_tapBeat, m_tapTime;  // the same for the last tap that was counted
 	double m_startBeat;  // the effect starts at this beat
 	double m_position;  // of the effect, in cycles

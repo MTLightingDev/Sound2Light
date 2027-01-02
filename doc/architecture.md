@@ -51,10 +51,12 @@ Everything is driven by timers and signals in the Qt event loop, with no worker 
 | `TriggerFilter` | Applies On Delay, Off Delay and Max on time, and sends On and Off messages |
 | `TriggerOscParameters` | Stores one trigger's messages |
 | `TriggerGuiController` | Exposes one trigger to QML |
-| `BPMDetector` | Finds the tempo |
+| `BPMDetector` | Finds the tempo, and with `findBeat()` the time of the last beat |
+| `BeatTracker` | Counts the beats from these results, and ignores single wrong ones |
 | `BPMTapDetector` | Tapped and typed tempo |
 | `BPMOscControler` | Fills in the tempo placeholders and sends the messages |
-| `EffectSync` | Keeps an Eos effect on the beat. It adds up the speeds it has sent to know the position of the effect, see the comment in `EffectSync.h` |
+| `SyncController` | Keeps all chosen effects on the beat, which comes from the `BeatTracker` or from a press. Also the settings of the tap button at the console |
+| `EffectSync` | Keeps one Eos effect on the beat. It adds up the speeds it has sent to know the position of the effect, see the comment in `EffectSync.h` |
 | `PlotItem` | Draws the spectrum and the waveform with the graphics card |
 | `OSCNetworkManager` | UDP and TCP sockets, framing, reconnecting |
 | `MessageLog` | Recorded messages, and the filtered list for the OSC Monitor |

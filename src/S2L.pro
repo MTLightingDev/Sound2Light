@@ -33,6 +33,8 @@ SOURCES += main.cpp \
     ConnectionCheck.cpp \
     UndoHistory.cpp \
     EffectSync.cpp \
+    SyncController.cpp \
+    BeatTracker.cpp \
     MessageLog.cpp \
     ../third_party/EosSyncKit/src/discovery.cpp
 
@@ -101,6 +103,8 @@ HEADERS += \
     ConnectionCheck.h \
     UndoHistory.h \
     EffectSync.h \
+    SyncController.h \
+    BeatTracker.h \
     MessageLog.h \
     ../third_party/EosSyncKit/include/eossynckit/discovery.h \
     ../third_party/EosSyncKit/src/address_choice.h \

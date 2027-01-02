@@ -22,6 +22,8 @@
 #include "TestApp.h"
 #include "TestSignal.h"
 
+#include <cmath>
+
 #include <QtMath>
 
 class TestAudio : public QObject
@@ -240,6 +242,38 @@ private slots:
 		for (const QString& message : messages) {
 			QVERIFY2(qAbs(message.section('=', 1).toInt() - bpm) <= 1, qPrintable(messages.join(' ')));
 		}
+	}
+
+	// the beats must be found where they are in the signal, also while the instruments change
+	void testSignalBeats_data() { testSignalTempo_data(); }
+	void testSignalBeats()
+	{
+		QFETCH(int, type);
+		QFETCH(int, bpm);
+		c().setAutoBpm(true);
+		int found = 0;
+		for (int second = 0; second < 34; ++second) {
+			playTestSignal(TestSignal::Type(type), 1);
+			const BPMDetector::Beat beat = TestAccess::findBeat(c());
+			if (second < 10) continue;
+			++found;
+			const double beats = (double(m_sample) / RATE - beat.age) * bpm / 60;
+			const double late = (beats - std::round(beats)) * 60000 / bpm;
+			QVERIFY2(qAbs(late) <= 15, qPrintable(QString("%1 ms at %2 s").arg(late).arg(second)));
+			QVERIFY2(qAbs(beat.bpm - bpm) < 0.6, qPrintable(QString::number(beat.bpm)));
+			QVERIFY2(beat.clarity > 3, qPrintable(QString::number(beat.clarity)));
+		}
+		QCOMPARE(found, 24);
+	}
+
+	// noise and silence have no beat
+	void noBeats()
+	{
+		c().setAutoBpm(true);
+		play(12, [](double) { return 0.3 * (qrand() / double(RAND_MAX) * 2 - 1); });
+		QVERIFY(TestAccess::findBeat(c()).clarity < 2);
+		playSilence(12);
+		QVERIFY(TestAccess::findBeat(c()).clarity < 2);
 	}
 
 	// every four bars of the music, one more trigger must react

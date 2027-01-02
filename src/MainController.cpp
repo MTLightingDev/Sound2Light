@@ -72,7 +72,9 @@ MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent
     , m_effectSync([this](const QString& path, const QString& argument) {
         const MessageLog::Origin origin(m_osc.getLog(), "Tempo");
         argument.isEmpty() ? m_osc.sendMessage(path) : m_osc.sendMessage(path, argument);
-    }, [this] { return double(getBPM()); })
+    }, {[this] { return double(getBPM()); }, [this] { return m_autoBpm; },
+        [this] { return m_osc.getEnabled() && m_osc.isConnected(); }})
+    , m_beatUpdates(0)
     , m_waveformVisible(true)
     , m_autoBpm(false)
     , m_triggerValuesVisible(false)
@@ -100,10 +102,12 @@ MainController::MainController(QQmlApplicationEngine* qmlEngine, QObject *parent
 
 	m_qmlEngine->rootContext()->setContextProperty("messageLog", &m_osc.getLog());
 	m_qmlEngine->rootContext()->setContextProperty("effectSync", &m_effectSync);
-	connect(&m_effectSync, &EffectSync::settingsChanged, this, &MainController::presetChanged);
-	connect(&m_effectSync, &EffectSync::stateChanged, this, [this] {
-		m_bpmOSC.setSyncedEffect(m_effectSync.isActive() ? m_effectSync.getEffect() : 0);
+	connect(&m_effectSync, &SyncController::settingsChanged, this, &MainController::presetChanged);
+	connect(&m_effectSync, &SyncController::stateChanged, this, [this] {
+		m_bpmOSC.setSyncedEffects(m_effectSync.getActiveEffects());
 	});
+	connect(this, &MainController::settingsChanged, &m_effectSync, &SyncController::updateStatus);
+	connect(&m_osc, &OSCNetworkManager::isConnectedChanged, &m_effectSync, &SyncController::updateStatus);
 	connect(this, &MainController::bpmMuteChanged, this, [this] { m_effectSync.setMuted(getBPMMute()); });
 	updateDisplayTimer();
 }
@@ -331,6 +335,14 @@ qreal MainController::getInputLevel()
 	return peak;
 }
 
+void MainController::updateBPM()
+{
+    m_bpm.detectBPM();
+    if (!m_effectSync.needsBeat() || ++m_beatUpdates < BPM_UPDATE_RATE / 4) return;
+    m_beatUpdates = 0;
+    m_effectSync.addBeat(m_bpm.findBeat());
+}
+
 void MainController::triggerBeat()
 {
     // all taps of one measurement are a single step, a longer pause starts a new one:
@@ -339,11 +351,12 @@ void MainController::triggerBeat()
         m_bpmTap.triggerBeat();
     });
     if (m_effectSync.isActive()) m_effectSync.markBeat();
+    m_effectSync.updateStatus();
 }
 
 void MainController::resync()
 {
-    if (m_effectSync.getEffect() <= 0) {
+    if (m_effectSync.getCount() == 0) {
         openDialog("qrc:/qml/EffectSyncDialog.qml");
         return;
     }
@@ -388,6 +401,7 @@ void MainController::setBPM(float value)
         setAutoBpm(false);
         m_bpmTap.setBpm(value);
     });
+    m_effectSync.updateStatus();
 }
 
 void MainController::activateBPM()
@@ -453,6 +467,7 @@ void MainController::setAutoBpm(bool value) {
     m_autoBpm = value;
     qDebug() << "Auto BPM:" << m_autoBpm;
     m_bpm.setTransmitBpm(m_autoBpm);
+    m_effectSync.resetBeat();
     setBPMActive(m_autoBpm || (m_waveformVisible && getGraphsVisible()));
     emit autoBpmChanged();
     emit presetChanged();

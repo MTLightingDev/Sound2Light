@@ -16,6 +16,7 @@
         <file>qml/ShowView.qml</file>
         <file>qml/ResyncButton.qml</file>
         <file>qml/EffectSyncDialog.qml</file>
+        <file>qml/TapButtonDialog.qml</file>
         <file>qml/GetStartedDialog.qml</file>
         <file>qml/SetupStep.qml</file>
         <file>qml/AudioInputDialog.qml</file>
